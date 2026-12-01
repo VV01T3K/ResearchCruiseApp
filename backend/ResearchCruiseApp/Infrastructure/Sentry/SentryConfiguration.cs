@@ -97,7 +97,8 @@ public static class SentryConfiguration
             return null;
         try
         {
-            return QueryString.Replace(value, query => "?"
+            return QueryString.Replace(value, query =>
+                "?"
                 + string.Join(
                     '&',
                     query
@@ -113,7 +114,8 @@ public static class SentryConfiguration
                                 ? $"{name}={Filtered}"
                                 : parameter;
                         })
-                ));
+                )
+            );
         }
         catch
         {
