@@ -24,7 +24,7 @@ jobs:
           bun-version-file: package.json
 
       - name: Audit JavaScript dependencies
-        run: bun audit --audit-level=high --ignore=GHSA-ghv9-86vm-4v8m
+        run: bun audit --audit-level=high
 
   frontend-checks:
     name: Frontend checks
