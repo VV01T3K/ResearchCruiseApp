@@ -140,7 +140,7 @@ Dział IT uczelni korzysta z [instrukcji aktualizacji produkcji](docs/wdrozenie-
 
 ## Zespół
 
-ResearchCruiseApp tworzą studenci Uniwersytetu Gdańskiego w ramach projektu grupowego i pracy
-inżynierskiej dla Biura Armatora uczelni. Autorzy są wymienieni w pliku [LICENSE](LICENSE).
+ResearchCruiseApp tworzą studenci Politechniki Gdańskiej w ramach projektu grupowego i pracy
+inżynierskiej dla Biura Armatora Uniwersytetu Gdańskiego. Autorzy są wymienieni w pliku [LICENSE](LICENSE).
 
 Udostępnione na [licencji MIT](LICENSE).
