@@ -140,8 +140,8 @@ Polish).
 
 ## Team
 
-ResearchCruiseApp is built by students of the University of Gdańsk as a group project and
-engineering thesis for the university's shipowner's office. The contributors are listed in
+ResearchCruiseApp is built by students of the Gdańsk University of Technology as a group project
+and engineering thesis for the University of Gdańsk shipowner's office. The contributors are listed in
 [LICENSE](LICENSE).
 
 Released under the [MIT License](LICENSE).
