@@ -1,0 +1,20 @@
+{
+  "name": "research-cruise-deploy",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare": "bun --bun effect-tsgo patch --tsrs --no-typescript --skip-missing",
+    "typecheck": "tsrs --noEmit"
+  },
+  "dependencies": {
+    "@alchemy.run/docker": "2.0.0-beta.88",
+    "@effect/platform-bun": "4.2.0",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.74.1",
+    "@types/bun": "1.4.5",
+    "tsrs": "7.1.0-beta.tsrs5"
+  }
+}
