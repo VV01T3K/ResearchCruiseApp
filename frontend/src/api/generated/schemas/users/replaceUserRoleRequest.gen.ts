@@ -1,7 +1,10 @@
 import * as zod from 'zod';
 
+
+
+
 export const ReplaceUserRoleRequest = zod.object({
-  "roleName": zod.string()
+  "roleName": zod.string().min(1)
 });
 
 export type ReplaceUserRoleRequest = zod.input<typeof ReplaceUserRoleRequest>;

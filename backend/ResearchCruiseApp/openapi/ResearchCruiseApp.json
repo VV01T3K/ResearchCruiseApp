@@ -3929,9 +3929,11 @@
         "type": "object",
         "properties": {
           "password": {
+            "minLength": 1,
             "type": "string"
           },
           "newPassword": {
+            "minLength": 1,
             "type": "string"
           }
         }
@@ -4012,9 +4014,11 @@
         "type": "object",
         "properties": {
           "startDate": {
+            "minLength": 1,
             "type": "string"
           },
           "endDate": {
+            "minLength": 1,
             "type": "string"
           },
           "mainManagerId": {
@@ -4053,15 +4057,20 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
+            "minLength": 1,
+            "type": "string",
+            "format": "email"
           },
           "firstName": {
+            "minLength": 1,
             "type": "string"
           },
           "lastName": {
+            "minLength": 1,
             "type": "string"
           },
           "roles": {
+            "minItems": 1,
             "type": "array",
             "items": {
               "type": "string"
@@ -5325,9 +5334,12 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
+            "minLength": 1,
+            "type": "string",
+            "format": "email"
           },
           "password": {
+            "minLength": 1,
             "type": "string"
           }
         }
@@ -5596,15 +5608,20 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
+            "minLength": 1,
+            "type": "string",
+            "format": "email"
           },
           "password": {
+            "minLength": 1,
             "type": "string"
           },
           "firstName": {
+            "minLength": 1,
             "type": "string"
           },
           "lastName": {
+            "minLength": 1,
             "type": "string"
           }
         }
@@ -5616,6 +5633,7 @@
         "type": "object",
         "properties": {
           "roleName": {
+            "minLength": 1,
             "type": "string"
           }
         }
@@ -5627,7 +5645,9 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
+            "minLength": 1,
+            "type": "string",
+            "format": "email"
           }
         }
       },
@@ -5885,7 +5905,9 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
+            "minLength": 1,
+            "type": "string",
+            "format": "email"
           }
         }
       },
@@ -5899,12 +5921,15 @@
         "type": "object",
         "properties": {
           "emailBase64": {
+            "minLength": 1,
             "type": "string"
           },
           "resetCode": {
+            "minLength": 1,
             "type": "string"
           },
           "password": {
+            "minLength": 1,
             "type": "string"
           },
           "passwordConfirm": {
@@ -6186,9 +6211,11 @@
         "type": "object",
         "properties": {
           "startDate": {
+            "minLength": 1,
             "type": "string"
           },
           "endDate": {
+            "minLength": 1,
             "type": "string"
           },
           "mainManagerId": {

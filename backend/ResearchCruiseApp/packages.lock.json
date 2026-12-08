@@ -20,6 +20,17 @@
           "MimeKit": "4.18.2"
         }
       },
+      "MicroElements.AspNetCore.OpenApi.FluentValidation": {
+        "type": "Direct",
+        "requested": "[7.3.3, )",
+        "resolved": "7.3.3",
+        "contentHash": "aHiFhGViIOUvOs2PJUiTE+Gt57TcC4eQG40OhOuc5ZCU1XCOTXgGvPGKPr5I7x++T/eh1P5LkDBlDd+7h3Dp/A==",
+        "dependencies": {
+          "MicroElements.OpenApi.FluentValidation": "7.3.3",
+          "Microsoft.AspNetCore.OpenApi": "[10.0.0, 11.0.0)",
+          "Microsoft.OpenApi": "2.7.5"
+        }
+      },
       "Microsoft.AspNetCore.Authentication.JwtBearer": {
         "type": "Direct",
         "requested": "[10.0.15, )",
@@ -173,6 +184,14 @@
         "type": "Transitive",
         "resolved": "2.14.1",
         "contentHash": "lQKvtaTDOXnoVJ20ibTuSIOf2i0uO0MPbDhd1jm238I+U/2ZnRENj0cktKZhtchBMtCUSRQ5v4xBCUbKNmyVMw=="
+      },
+      "MicroElements.OpenApi.FluentValidation": {
+        "type": "Transitive",
+        "resolved": "7.3.3",
+        "contentHash": "RLVCo0wFEzGsFo+Adm+i7YKwd6/JHARGYja5FeTC/Badh3a8ZKXeOv/By8wofroHThuJDp9mqA7eX2ZNKEZTaQ==",
+        "dependencies": {
+          "FluentValidation": "12.0.0"
+        }
       },
       "Microsoft.Bcl.Cryptography": {
         "type": "Transitive",

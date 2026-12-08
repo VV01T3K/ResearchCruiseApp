@@ -1,9 +1,14 @@
 import * as zod from 'zod';
 
+
+
+
+
+
 export const ResetPasswordRequest = zod.object({
-  "emailBase64": zod.string(),
-  "resetCode": zod.string(),
-  "password": zod.string(),
+  "emailBase64": zod.string().min(1),
+  "resetCode": zod.string().min(1),
+  "password": zod.string().min(1),
   "passwordConfirm": zod.string()
 });
 
