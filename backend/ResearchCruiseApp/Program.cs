@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MailKit.Security;
+using MicroElements.AspNetCore.OpenApi.FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -36,8 +37,10 @@ builder.Services.AddProblemDetails(options =>
 );
 const string dotNetGuidPattern =
     "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
+builder.Services.AddFluentValidationRulesToOpenApi();
 builder.Services.AddOpenApi(options =>
 {
+    options.AddFluentValidationRules();
     options.AddSchemaTransformer(
         (schema, context, _) =>
         {
