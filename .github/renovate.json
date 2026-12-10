@@ -73,6 +73,7 @@
     {
       "matchPackageNames": [
         "dotnet-ef",
+        "Microsoft.Bcl.Cryptography",
         "Microsoft.AspNetCore.*",
         "Microsoft.EntityFrameworkCore.*",
         "Microsoft.Extensions.ApiDescription.Server",
