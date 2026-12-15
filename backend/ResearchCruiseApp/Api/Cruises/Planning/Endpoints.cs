@@ -60,28 +60,6 @@ public static class PlanningEndpoints
             .Cruises.IncludeCruiseApplications()
             .ToListAsync(cancellationToken);
 
-        var timeZone = globalizationService.GetTimeZoneInfo();
-        var occupied = cruises
-            .Where(cruise =>
-                cruise.Status != CruiseStatus.Ended
-                || !cruise.ShipUnavailable && ParsePeriod(cruise) is not null
-            )
-            .Select(cruise =>
-                ParsePeriod(cruise) is var (start, end)
-                    ? (
-                        Start: start,
-                        End: end,
-                        Reason: cruise.ShipUnavailable
-                            ? "Termin koliduje z blokadą statku."
-                            : "Termin koliduje z istniejącym rejsem."
-                    )
-                    : (
-                        Start: DateTime.MinValue,
-                        End: DateTime.MaxValue,
-                        Reason: $"Rejs nr {cruise.Number} ma niepoprawny termin."
-                    )
-            )
-            .ToList();
         var newCruises = new List<DomainCruise>();
         var skipped = new List<SkippedApplicationResponse>();
         foreach (
@@ -103,7 +81,7 @@ public static class PlanningEndpoints
 
             if (
                 GetAutoCalculatedDates(application.FormA, globalizationService)
-                is not var (start, end, windowEnd)
+                is not var (start, end)
             )
             {
                 logger.LogError(
@@ -119,24 +97,6 @@ public static class PlanningEndpoints
                 continue;
             }
 
-            var reason =
-                end > windowEnd
-                    ? "Czas trwania rejsu nie mieści się w terminie zgłoszenia."
-                    : occupied
-                        .Where(interval =>
-                            interval.Start < interval.End
-                            && interval.Start < end
-                            && start < interval.End
-                        )
-                        .Select(interval => interval.Reason)
-                        .FirstOrDefault();
-            if (reason is not null)
-            {
-                skipped.Add(SkippedApplicationResponse.From(application, reason));
-                continue;
-            }
-
-            occupied.Add((start, end, "Termin koliduje z innym rejsem dodanym automatycznie."));
             newCruises.Add(
                 new DomainCruise
                 {
@@ -210,7 +170,7 @@ public static class PlanningEndpoints
             .ToList();
     }
 
-    private static (DateTime Start, DateTime End, DateTime WindowEnd)? GetAutoCalculatedDates(
+    private static (DateTime Start, DateTime End)? GetAutoCalculatedDates(
         FormA formA,
         GlobalizationService globalizationService
     )
@@ -229,33 +189,26 @@ public static class PlanningEndpoints
             return null;
 
         DateTime start;
-        DateTime windowEnd;
         if (formA is { PrecisePeriodStart: not null, PrecisePeriodEnd: not null })
         {
             start = globalizationService.GetPolishTimeUtc(
                 formA.PrecisePeriodStart.Value,
                 formA.PrecisePeriodStartTime ?? new TimeOnly(8, 0)
             );
-            windowEnd = globalizationService.GetPolishTimeUtc(
-                formA.PrecisePeriodEnd.Value,
-                formA.PrecisePeriodEndTime,
-                1
-            );
         }
         else if (
             TryParsePeriodEdge(formA.OptimalPeriodBeg, out var startEdge)
-            && TryParsePeriodEdge(formA.OptimalPeriodEnd, out var endEdge)
+            && TryParsePeriodEdge(formA.OptimalPeriodEnd, out _)
         )
         {
             start = ToUtcAtEight(GetPeriodEdgeDate(year, startEdge), timeZone);
-            windowEnd = ToUtcAtEight(GetPeriodEdgeDate(year, endEdge), timeZone);
         }
         else
         {
             return null;
         }
 
-        return (start, start.AddHours(hours), windowEnd);
+        return (start, start.AddHours(hours));
     }
 
     private static DateTime GetPeriodEdgeDate(int year, int edge) =>
