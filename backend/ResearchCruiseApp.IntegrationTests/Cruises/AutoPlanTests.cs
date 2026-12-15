@@ -108,7 +108,7 @@ public sealed class AutoPlanTests(SqlFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AutoPlan_UsesCruiseHoursAndSkipsOccupiedTime()
+    public async Task AutoPlan_UsesCruiseHoursAndPlansOverlappingApplications()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var app = new TestApplication(fixture.ConnectionString);
@@ -146,11 +146,8 @@ public sealed class AutoPlanTests(SqlFixture fixture) : IAsyncLifetime
         using var repeated = await client.PostAsync("/cruises/auto-plan", null, ct);
 
         var result = await response.Content.ReadFromJsonAsync<AutoPlanResponse>(ct);
-        Assert.Equal(2, result!.PlannedCount);
-        Assert.Equal(
-            [juneAgain.Id, overlapping.Id, blocked.Id],
-            result.Skipped.Select(skipped => skipped.ApplicationId)
-        );
+        Assert.Equal(5, result!.PlannedCount);
+        Assert.Empty(result.Skipped);
         Assert.Equal(
             0,
             (await repeated.Content.ReadFromJsonAsync<AutoPlanResponse>(ct))!.PlannedCount
@@ -176,18 +173,36 @@ public sealed class AutoPlanTests(SqlFixture fixture) : IAsyncLifetime
                     },
                     new
                     {
+                        juneAgain.Id,
+                        StartDate = "2030-06-01T06:00:00.000Z",
+                        EndDate = "2030-06-02T09:00:00.000Z",
+                    },
+                    new
+                    {
                         touching.Id,
                         StartDate = "2030-07-01T06:00:00.000Z",
                         EndDate = "2030-07-02T09:00:00.000Z",
                     },
+                    new
+                    {
+                        overlapping.Id,
+                        StartDate = "2030-08-01T06:00:00.000Z",
+                        EndDate = "2030-08-02T09:00:00.000Z",
+                    },
+                    new
+                    {
+                        blocked.Id,
+                        StartDate = "2030-09-01T06:00:00.000Z",
+                        EndDate = "2030-09-02T09:00:00.000Z",
+                    },
                 ],
-                planned.OrderBy(cruise => cruise.StartDate)
+                planned.OrderBy(cruise => cruise.StartDate).ThenBy(cruise => cruise.Id != june.Id)
             );
         });
     }
 
     [Fact]
-    public async Task AutoPlan_SkipsCandidatesWhenAStoredCruiseHasMalformedDates()
+    public async Task AutoPlan_PlansCandidatesWhenAStoredCruiseHasMalformedDates()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var app = new TestApplication(fixture.ConnectionString);
@@ -219,8 +234,8 @@ public sealed class AutoPlanTests(SqlFixture fixture) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
         var result = await response.Content.ReadFromJsonAsync<AutoPlanResponse>(ct);
-        Assert.Equal(0, result!.PlannedCount);
-        Assert.Equal([candidate.Id], result.Skipped.Select(skipped => skipped.ApplicationId));
+        Assert.Equal(1, result!.PlannedCount);
+        Assert.Empty(result.Skipped);
     }
 
     [Fact]

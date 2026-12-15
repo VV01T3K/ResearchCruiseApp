@@ -60,28 +60,6 @@ public static class PlanningEndpoints
             .Cruises.IncludeCruiseApplications()
             .ToListAsync(cancellationToken);
 
-        var timeZone = globalizationService.GetTimeZoneInfo();
-        var occupied = cruises
-            .Where(cruise =>
-                cruise.Status != CruiseStatus.Ended
-                || !cruise.ShipUnavailable && ParsePeriod(cruise) is not null
-            )
-            .Select(cruise =>
-                ParsePeriod(cruise) is var (start, end)
-                    ? (
-                        Start: start,
-                        End: end,
-                        Reason: cruise.ShipUnavailable
-                            ? "Termin koliduje z blokadą statku."
-                            : "Termin koliduje z istniejącym rejsem."
-                    )
-                    : (
-                        Start: DateTime.MinValue,
-                        End: DateTime.MaxValue,
-                        Reason: $"Rejs nr {cruise.Number} ma niepoprawny termin."
-                    )
-            )
-            .ToList();
         var newCruises = new List<DomainCruise>();
         var skipped = new List<SkippedApplicationResponse>();
         foreach (
@@ -119,24 +97,17 @@ public static class PlanningEndpoints
                 continue;
             }
 
-            var reason =
-                end > windowEnd
-                    ? "Czas trwania rejsu nie mieści się w terminie zgłoszenia."
-                    : occupied
-                        .Where(interval =>
-                            interval.Start < interval.End
-                            && interval.Start < end
-                            && start < interval.End
-                        )
-                        .Select(interval => interval.Reason)
-                        .FirstOrDefault();
-            if (reason is not null)
+            if (end > windowEnd)
             {
-                skipped.Add(SkippedApplicationResponse.From(application, reason));
+                skipped.Add(
+                    SkippedApplicationResponse.From(
+                        application,
+                        "Czas trwania rejsu nie mieści się w terminie zgłoszenia."
+                    )
+                );
                 continue;
             }
 
-            occupied.Add((start, end, "Termin koliduje z innym rejsem dodanym automatycznie."));
             newCruises.Add(
                 new DomainCruise
                 {
