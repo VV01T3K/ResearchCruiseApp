@@ -81,7 +81,7 @@ public static class PlanningEndpoints
 
             if (
                 GetAutoCalculatedDates(application.FormA, globalizationService)
-                is not var (start, end, windowEnd)
+                is not var (start, end)
             )
             {
                 logger.LogError(
@@ -92,17 +92,6 @@ public static class PlanningEndpoints
                     SkippedApplicationResponse.From(
                         application,
                         "Część danych tego zgłoszenia (rok, termin lub czas trwania) jest błędna. Skontaktuj się z Biurem Armatora lub zgłoś problem."
-                    )
-                );
-                continue;
-            }
-
-            if (end > windowEnd)
-            {
-                skipped.Add(
-                    SkippedApplicationResponse.From(
-                        application,
-                        "Czas trwania rejsu nie mieści się w terminie zgłoszenia."
                     )
                 );
                 continue;
@@ -181,7 +170,7 @@ public static class PlanningEndpoints
             .ToList();
     }
 
-    private static (DateTime Start, DateTime End, DateTime WindowEnd)? GetAutoCalculatedDates(
+    private static (DateTime Start, DateTime End)? GetAutoCalculatedDates(
         FormA formA,
         GlobalizationService globalizationService
     )
@@ -200,33 +189,26 @@ public static class PlanningEndpoints
             return null;
 
         DateTime start;
-        DateTime windowEnd;
         if (formA is { PrecisePeriodStart: not null, PrecisePeriodEnd: not null })
         {
             start = globalizationService.GetPolishTimeUtc(
                 formA.PrecisePeriodStart.Value,
                 formA.PrecisePeriodStartTime ?? new TimeOnly(8, 0)
             );
-            windowEnd = globalizationService.GetPolishTimeUtc(
-                formA.PrecisePeriodEnd.Value,
-                formA.PrecisePeriodEndTime,
-                1
-            );
         }
         else if (
             TryParsePeriodEdge(formA.OptimalPeriodBeg, out var startEdge)
-            && TryParsePeriodEdge(formA.OptimalPeriodEnd, out var endEdge)
+            && TryParsePeriodEdge(formA.OptimalPeriodEnd, out _)
         )
         {
             start = ToUtcAtEight(GetPeriodEdgeDate(year, startEdge), timeZone);
-            windowEnd = ToUtcAtEight(GetPeriodEdgeDate(year, endEdge), timeZone);
         }
         else
         {
             return null;
         }
 
-        return (start, start.AddHours(hours), windowEnd);
+        return (start, start.AddHours(hours));
     }
 
     private static DateTime GetPeriodEdgeDate(int year, int edge) =>

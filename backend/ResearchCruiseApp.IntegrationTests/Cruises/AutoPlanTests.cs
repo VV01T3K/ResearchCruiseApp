@@ -61,7 +61,7 @@ public sealed class AutoPlanTests(SqlFixture fixture) : IAsyncLifetime
     [InlineData(5, 31, 22, 6, 29, 22)]
     [InlineData(6, 1, 0, 6, 2, 0)]
     [InlineData(6, 1, 0, 6, 2, 0, "10:00", "13:00", "2030-06-01T08:00:00.000Z")]
-    [InlineData(6, 1, 0, 6, 2, 0, "10:00", "12:30", null)]
+    [InlineData(6, 1, 0, 6, 2, 0, "10:00", "12:30", "2030-06-01T08:00:00.000Z")]
     public async Task AutoPlan_ReadsPrecisePeriodAsPolishDays(
         int startMonth,
         int startDay,
