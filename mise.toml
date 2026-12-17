@@ -11,7 +11,6 @@ npm.package_manager = "bun"
 bun = "1.4.5"
 dotnet = '''{{ read_file(path=config_root ~ '/backend/global.json') | regex_replace(pattern='(?s).*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*', rep='$1') | trim }}'''
 
-
 [hooks]
 preinstall = '''
     test -f .mise-setup-done && exit 0
