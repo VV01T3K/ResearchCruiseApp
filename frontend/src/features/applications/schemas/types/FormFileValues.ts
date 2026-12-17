@@ -9,5 +9,3 @@ export const FormFileValuesSchema = z.object(
   },
   { error: 'Plik jest wymagany' }
 );
-
-export type FormFileValues = z.input<typeof FormFileValuesInputSchema>;

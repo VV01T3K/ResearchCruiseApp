@@ -21,7 +21,7 @@ const signatures: Array<{ contentType: AttachmentContentType; bytes: Array<numbe
   { contentType: 'application/pdf', bytes: [0x25, 0x50, 0x44, 0x46, 0x2d] },
 ];
 
-export function detectContentType(bytes: Uint8Array): AttachmentContentType | undefined {
+function detectContentType(bytes: Uint8Array): AttachmentContentType | undefined {
   return signatures.find(({ bytes: signature }) =>
     signature.every((byte, index) => byte === null || bytes[index] === byte)
   )?.contentType;

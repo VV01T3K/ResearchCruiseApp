@@ -23,7 +23,7 @@ type Props = StyleProps & {
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
 };
-export type ButtonVariant = keyof typeof variants;
+type ButtonVariant = keyof typeof variants;
 export function Button({ variant, size, className, type = 'button', children, loading, disabled, ...props }: Props) {
   return (
     <BaseButton

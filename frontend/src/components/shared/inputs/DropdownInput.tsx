@@ -11,7 +11,7 @@ import { InputHelper } from '@/components/shared/inputs/parts/InputHelper';
 import { InputLabel } from '@/components/shared/inputs/parts/InputLabel';
 import { cn } from '@/lib/utils';
 
-export type DropdownInputOption = {
+type DropdownInputOption = {
   value: string;
   inlineLabel: React.ReactNode;
   richLabel?: React.ReactNode;

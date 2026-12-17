@@ -91,7 +91,7 @@ Run commands from the repository root.
 | Command                           | What it does                                                      |
 | --------------------------------- | ----------------------------------------------------------------- |
 | `vp run dev`                      | Backend with `dotnet watch` and the Vite dev server               |
-| `vp run check`                    | Formatting, lint and type checks; rebuilds the OpenAPI document   |
+| `vp run check`                    | Checks format, lint, types and dead code. Rebuilds OpenAPI.       |
 | `vp run fix`                      | Applies formatting and lint fixes                                 |
 | `vp run gen`                      | Regenerates the frontend API client from the OpenAPI document     |
 | `vp run -F backend test`          | Backend unit and integration tests (run `vp run check` first)     |

@@ -2,8 +2,7 @@ import config from '@/config';
 import type { HttpValidationProblemDetails } from '@/api/generated/schemas';
 import { connectionStatus } from '@/features/connection/status';
 import { getValidAccessToken, refreshSession } from '@/integrations/auth/session';
-import { classifyError } from '@/integrations/sentry/mutations';
-import { ApiError, responseErrorMessage } from './errors';
+import { ApiError, classifyError, responseErrorMessage } from './errors';
 
 export type ErrorType<_Error> = ApiError;
 

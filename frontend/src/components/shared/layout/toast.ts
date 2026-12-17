@@ -1,6 +1,6 @@
 import { Toast } from '@base-ui/react/toast';
 
-export const TOAST_TIMEOUT = 5000; // 5 seconds
+const TOAST_TIMEOUT = 5000; // 5 seconds
 
 export const toastManager = Toast.createToastManager<{ count?: number }>();
 

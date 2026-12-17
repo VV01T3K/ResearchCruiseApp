@@ -2,13 +2,8 @@ import * as Sentry from '@sentry/react';
 import { CancelledError } from '@tanstack/react-query';
 import { notFound, redirect } from '@tanstack/react-router';
 import { expect, it, vi } from 'vite-plus/test';
-import { ApiError } from '@/api/errors';
-import {
-  captureHandledRefusal,
-  captureMutationFailure,
-  classifyError,
-  isReportableFailure,
-} from '@/integrations/sentry/mutations';
+import { ApiError, classifyError } from '@/api/errors';
+import { captureHandledRefusal, captureMutationFailure, isReportableFailure } from '@/integrations/sentry/mutations';
 
 vi.mock('@sentry/browser', () => ({ captureException: vi.fn() }));
 vi.mock('@sentry/react', async (importOriginal) => ({

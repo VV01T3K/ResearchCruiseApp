@@ -3,7 +3,7 @@ import { manager, deputy } from './accounts';
 
 export const applicationId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const unitId = '33333333-3333-4333-8333-333333333333';
-export const areaId = '44444444-4444-4444-8444-444444444444';
+const areaId = '44444444-4444-4444-8444-444444444444';
 
 export function formOptions(): FormAOptions {
   return {
