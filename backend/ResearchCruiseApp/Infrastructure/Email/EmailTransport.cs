@@ -36,7 +36,7 @@ internal sealed class SmtpEmailTransport(IOptions<SmtpSettings> options) : IEmai
             settings.SmtpPassword,
             cancellationToken
         );
-        await client.SendAsync(message, cancellationToken);
+        await client.SendAsync(new MailKit.SendRequest(message), cancellationToken);
         // Delivery has succeeded. A failed QUIT must not schedule another delivery.
     }
 }
