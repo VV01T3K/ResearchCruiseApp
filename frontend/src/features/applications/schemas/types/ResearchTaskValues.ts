@@ -150,7 +150,7 @@ export const ResearchTaskValuesSchema = z
   ])
   .refine((task) => !('endDate' in task && parseCalendarDate(task.endDate) < parseCalendarDate(task.startDate)), {
     path: ['endDate'],
-    message: 'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia',
+    error: 'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia',
   });
 export const ResearchTaskValuesInputSchema = z.discriminatedUnion('type', [
   ThesisResearchTaskInputSchema,
