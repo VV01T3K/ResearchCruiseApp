@@ -29,19 +29,13 @@
     "@typescript-eslint/typescript-estree": {
       "minimatch": "^11.0.8"
     },
-    "cross-spawn": "^7.1.2",
-    "fast-uri": "^3.1.9",
     "glob": "^14.0.3",
-    "js-yaml": "^4.3.2",
     "playwright": "1.65.2",
     "seroval": "~1.9.0",
     "seroval-plugins": "~1.9.0",
-    "source-map-js": "^1.2.2",
-    "tinypool": "~2.2.0",
     "undici": "^7.30.1",
     "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1",
-    "vitest": "5.1.0",
-    "ws": "^8.23.0"
+    "vitest": "5.1.0"
   },
   "packageManager": "bun@1.4.5"
 }
