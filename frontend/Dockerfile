@@ -6,7 +6,8 @@ ENV API_URL="/api" \
     APP_ENVIRONMENT=$APP_ENVIRONMENT
 
 WORKDIR /app
-RUN npm install --global vite-plus@1.10.0
+COPY package.json ./
+RUN npm install --global "$(node -p "require('./package.json').packageManager")"
 
 ARG SENTRY_ORG="cruiseteam"
 ARG SENTRY_PROJECT="frontend-staging"
@@ -14,11 +15,11 @@ ARG SENTRY_PROJECT="frontend-staging"
 ENV SENTRY_ORG=$SENTRY_ORG \
     SENTRY_PROJECT=$SENTRY_PROJECT
 
-COPY package.json bun.lock bunfig.toml ./
+COPY bun.lock bunfig.toml ./
 COPY frontend/package.json frontend/package.json
 COPY backend/package.json backend/package.json
 RUN --mount=type=cache,id=bun,target=/root/.bun/install/cache \
-    vp install --frozen-lockfile
+    bun install --frozen-lockfile
 
 COPY .oxfmtrc.json ./
 COPY frontend ./frontend
@@ -26,7 +27,7 @@ WORKDIR /app/frontend
 ARG APP_VERSION
 RUN --mount=type=secret,id=sentry_auth_token,required=false \
     export SENTRY_AUTH_TOKEN=$(cat /run/secrets/sentry_auth_token 2>/dev/null || true) && \
-    vp run build
+    bun run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine-slim
 
