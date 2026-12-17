@@ -76,8 +76,7 @@
         "Microsoft.Bcl.Cryptography",
         "Microsoft.AspNetCore.*",
         "Microsoft.EntityFrameworkCore.*",
-        "Microsoft.Extensions.ApiDescription.Server",
-        "System.Security.Cryptography.Pkcs"
+        "Microsoft.Extensions.ApiDescription.Server"
       ],
       "allowedVersions": "<11.0.0"
     },

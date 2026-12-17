@@ -673,7 +673,6 @@
           "MimeKit": "[4.18.2, )",
           "Scalar.AspNetCore": "[2.21.0, )",
           "Sentry.AspNetCore": "[6.13.0, )",
-          "System.Security.Cryptography.Pkcs": "[10.0.16, )",
           "UrlBase64": "[2.0.0, )"
         }
       }
