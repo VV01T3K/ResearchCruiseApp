@@ -16,7 +16,7 @@ public class CruiseApplication : Entity
 
     public CruiseApplicationStatus Status { get; set; }
 
-    public byte[] SupervisorCode { get; init; } = [];
+    public byte[] SupervisorCode { get; set; } = [];
 
     public Cruise? Cruise { get; set; }
 

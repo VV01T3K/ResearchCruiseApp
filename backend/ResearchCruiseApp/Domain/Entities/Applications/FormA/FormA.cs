@@ -41,5 +41,5 @@ public class FormA : Entity
     public List<FormAPublication> FormAPublications { get; init; } = [];
 
     public List<FormASpubTask> FormASpubTasks { get; init; } = [];
-    public string SupervisorEmail { get; init; } = null!;
+    public string SupervisorEmail { get; set; } = null!;
 }

@@ -280,6 +280,166 @@ public sealed class SupervisorReviewTests(SqlFixture fixture) : IAsyncLifetime
         );
     }
 
+    [Fact]
+    public async Task EmailCorrection_ByManagerWhileWaiting_SendsFreshLinkAndRetiresOldOne()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new TestApplication(fixture.ConnectionString);
+        var (target, _) = await Seed(app);
+        await TestUsers.Create(app, "office@example.invalid", RoleName.Shipowner);
+        await TestUsers.Create(app, "stranger@example.invalid", RoleName.CruiseManager);
+        using var office = await TestApplications.Login(app, "office@example.invalid");
+        using var stranger = await TestApplications.Login(app, "stranger@example.invalid");
+        using var manager = await TestApplications.Login(app, "review-owner@example.invalid");
+        using var supervisor = app.CreateApiClient();
+        var oldCode = WebEncoders.Base64UrlEncode(target.SupervisorCode);
+        var review = $"/applications/{target.Id}/supervisor-review";
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await supervisor.GetAsync(review + $"?code={oldCode}", ct)).StatusCode
+        );
+        var revision = await FormRequests.ApplicationRevision(manager, target.Id);
+        var correction = new SupervisorEmailUpdateRequest("fixed@example.invalid", revision);
+
+        foreach (
+            var (client, expected) in new[]
+            {
+                (office, HttpStatusCode.NotFound),
+                (stranger, HttpStatusCode.NotFound),
+                (supervisor, HttpStatusCode.Unauthorized),
+            }
+        )
+            Assert.Equal(
+                expected,
+                (await client.PutAsJsonAsync(review + "/email", correction, ct)).StatusCode
+            );
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (
+                await manager.PutAsJsonAsync(
+                    review + "/email",
+                    correction with
+                    {
+                        SupervisorEmail = "not-an-email",
+                    },
+                    ct
+                )
+            ).StatusCode
+        );
+        using var saved = await manager.PutAsJsonAsync(review + "/email", correction, ct);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        await app.InDatabase(async db =>
+        {
+            var stored = await db
+                .CruiseApplications.Include(a => a.FormA)
+                .SingleAsync(a => a.Id == target.Id, ct);
+            Assert.Equal(CruiseApplicationStatus.WaitingForSupervisor, stored.Status);
+            Assert.Equal(target.Number, stored.Number);
+            Assert.Equal("Original", stored.Note);
+            Assert.Equal("fixed@example.invalid", stored.FormA!.SupervisorEmail);
+            Assert.NotEqual(target.SupervisorCode, stored.SupervisorCode);
+            Assert.Equal(2, await db.FormsA.CountAsync(ct));
+        });
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await supervisor.GetAsync(review + $"?code={oldCode}", ct)).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (
+                await supervisor.PutAsJsonAsync(
+                    review + "/decision",
+                    new SupervisorDecisionRequest(true, oldCode),
+                    ct
+                )
+            ).StatusCode
+        );
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await office.PostAsync(review + "/invitation", null, ct)).StatusCode
+        );
+        await app.Dispatch(ct);
+        Assert.Equal(2, app.Transport.Messages.Count);
+        Assert.All(app.Transport.Messages, mail =>
+            Assert.Equal("fixed@example.invalid", mail.Payload.Recipient)
+        );
+        var newCode = QueryHelpers
+            .ParseQuery(
+                PasswordRecoveryTests
+                    .Link(app.Transport.Messages[0].Payload.Body, "cruise-approval")
+                    .Query
+            )["supervisorCode"]
+            .ToString();
+        using var decision = await supervisor.PutAsJsonAsync(
+            review + "/decision",
+            new SupervisorDecisionRequest(true, newCode),
+            ct
+        );
+        Assert.Equal(HttpStatusCode.NoContent, decision.StatusCode);
+
+        var late = correction with
+        {
+            SupervisorEmail = "late@example.invalid",
+            Revision = await FormRequests.ApplicationRevision(manager, target.Id),
+        };
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await manager.PutAsJsonAsync(review + "/email", late, ct)).StatusCode
+        );
+        await app.Dispatch(ct);
+        Assert.Equal(2, app.Transport.Messages.Count);
+    }
+
+    [Fact]
+    public async Task EmailCorrection_WhileSupervisorDecides_KeepsDecisionAndSendsNothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var gate = new SaveChangesGate();
+        await using var app = new TestApplication(fixture.ConnectionString, interceptor: gate);
+        var (target, _) = await Seed(app);
+        using var manager = await TestApplications.Login(app, "review-owner@example.invalid");
+        using var supervisor = app.CreateApiClient();
+        var revision = await FormRequests.ApplicationRevision(manager, target.Id);
+
+        gate.Hold(db =>
+            db.ChangeTracker.Entries<CruiseApplication>()
+                .Any(entry => entry.Entity.Status == CruiseApplicationStatus.AcceptedBySupervisor)
+        );
+        var (decided, corrected) = await gate.Race(
+            fixture.ConnectionString,
+            supervisor.PutAsJsonAsync(
+                $"/applications/{target.Id}/supervisor-review/decision",
+                new SupervisorDecisionRequest(
+                    true,
+                    WebEncoders.Base64UrlEncode(target.SupervisorCode)
+                ),
+                ct
+            ),
+            () =>
+                manager.PutAsJsonAsync(
+                    $"/applications/{target.Id}/supervisor-review/email",
+                    new SupervisorEmailUpdateRequest("fixed@example.invalid", revision),
+                    ct
+                ),
+            ct
+        );
+
+        Assert.Equal(HttpStatusCode.NoContent, decided.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, corrected.StatusCode);
+        await app.InDatabase(async db =>
+        {
+            var stored = await db
+                .CruiseApplications.Include(a => a.FormA)
+                .SingleAsync(a => a.Id == target.Id, ct);
+            Assert.Equal(CruiseApplicationStatus.AcceptedBySupervisor, stored.Status);
+            Assert.Equal(target.SupervisorCode, stored.SupervisorCode);
+            Assert.Equal("supervisor@example.invalid", stored.FormA!.SupervisorEmail);
+            Assert.Empty(await db.EmailOutboxMessages.ToListAsync(ct));
+        });
+    }
+
     private static async Task<(CruiseApplication Target, CruiseApplication Other)> Seed(
         TestApplication app
     )

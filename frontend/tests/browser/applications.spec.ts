@@ -1,4 +1,5 @@
 import {
+  getGetApplicationFormAMockHandler,
   getGetApplicationEvaluationMockHandler,
   getGetApplicationManagersMockHandler,
   getGetApplicationMockHandler,
@@ -7,6 +8,7 @@ import {
   getResendApplicationSupervisorReviewInvitationMockHandler,
   getUpdateApplicationDecisionMockHandler,
   getUpdateApplicationSupervisorReviewDecisionMockHandler,
+  getUpdateApplicationSupervisorEmailMockHandler,
 } from '@/api/generated/mocks/applications/applications.msw.gen';
 import type { Page } from '@playwright/test';
 import type { ApplicationResponse, ResearchTaskFields } from '@/api/generated/schemas';
@@ -389,10 +391,35 @@ test.describe('application review', () => {
   test.describe(() => {
     test.use({ account: managerAccount });
 
-    test('the cruise manager sees the application but cannot decide on it', async ({ page, network }) => {
-      network.use(getGetApplicationEvaluationMockHandler(evaluation()), getGetApplicationMockHandler(application()));
+    test('the cruise manager can correct the pending invitation but cannot decide on the application', async ({
+      page,
+      network,
+      requests,
+    }) => {
+      network.use(
+        getGetApplicationFormAMockHandler(formA()),
+        getGetApplicationEvaluationMockHandler(evaluation()),
+        getGetApplicationMockHandler({ ...application(), status: 'waitingForSupervisor' }),
+        getUpdateApplicationSupervisorEmailMockHandler({ revision: 'AAAAAAAAB+A=' })
+      );
       await page.goto(`/applications/${applicationId}/details`);
+      const correct = page.getByRole('button', { name: 'Popraw adres e-mail przełożonego' });
+      await expect(page.getByRole('button', { name: /Odrzuć zgłoszenie|Wyślij ponownie/ })).toHaveCount(0);
+      await correct.click();
+      const dialog = page.getByRole('dialog', { name: 'Popraw adres e-mail przełożonego' });
+      const email = dialog.getByLabel('Adres e-mail przełożonego');
+      await expect(email).toHaveValue(formA().supervisorEmail!);
+      await email.fill('corrected@example.com');
+      await dialog.getByRole('button', { name: 'Zapisz i wyślij' }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(requests.bodies(`PUT /applications/${applicationId}/supervisor-review/email`)).toEqual([
+        { supervisorEmail: 'corrected@example.com', revision: formA().revision },
+      ]);
+
+      network.use(getGetApplicationMockHandler(application()));
+      await page.reload();
       await expect(page.getByLabel('Numer zgłoszenia:')).toHaveValue('2026/17');
+      await expect(correct).toHaveCount(0);
       await expect(page.getByRole('button', { name: /zgłoszenie$/ })).toHaveCount(0);
     });
   });

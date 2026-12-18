@@ -6,7 +6,7 @@ import { formADefaultValues } from '@/features/applications/schemas/formA.schema
 
 export function SupervisorInfoSection({ context }: { context: FormAViewModel }) {
   const form = useTypedAppFormContext({ defaultValues: formADefaultValues });
-  const { isReadonly } = context;
+  const { isReadonly, supervisorEmailAction } = context;
 
   return (
     <Accordion title="11. Dane kontaktowe przełożonego" expandedByDefault>
@@ -28,6 +28,7 @@ export function SupervisorInfoSection({ context }: { context: FormAViewModel }) 
             />
           )}
         </form.AppField>
+        {supervisorEmailAction}
       </div>
     </Accordion>
   );

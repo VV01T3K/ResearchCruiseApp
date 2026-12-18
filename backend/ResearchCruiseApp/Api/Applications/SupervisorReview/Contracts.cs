@@ -9,3 +9,5 @@ public sealed record SupervisorReviewResponse(
 );
 
 public sealed record SupervisorDecisionRequest(bool Accept, string Code);
+
+public sealed record SupervisorEmailUpdateRequest(string SupervisorEmail, string? Revision);

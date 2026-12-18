@@ -44,6 +44,7 @@ export * from './shipEquipmentOption.gen.ts';
 export * from './shortTermResearchEquipmentFields.gen.ts';
 export * from './spubTaskFields.gen.ts';
 export * from './supervisorDecisionRequest.gen.ts';
+export * from './supervisorEmailUpdateRequest.gen.ts';
 export * from './supervisorReviewResponse.gen.ts';
 export * from './ugTeamFields.gen.ts';
 export * from './ugUnitOption.gen.ts';

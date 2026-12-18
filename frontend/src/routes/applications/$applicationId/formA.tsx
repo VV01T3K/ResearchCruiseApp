@@ -23,8 +23,11 @@ import {
 import { formAQueryOptions } from '@/features/applications/hooks/useApplicationFormQueries';
 import {
   getGetApplicationFormAContextSuspenseQueryOptions,
+  getGetApplicationSuspenseQueryOptions,
   useUpdateApplicationFormA,
 } from '@/api/generated/endpoints/applications.gen';
+import { CruiseApplicationStatus } from '@/api/generated/schemas';
+import { SupervisorEmailCorrection } from '@/features/applications/components/SupervisorEmailCorrection';
 import { useGetCruiseBlockades } from '@/api/generated/endpoints/cruises.gen';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
 import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
@@ -48,13 +51,14 @@ function FormAPage() {
   const mode = Route.useSearch().mode ?? 'view';
 
   const currentUser = useCurrentUser()!;
-  const [initialStateQuery, formA] = useSuspenseQueries({
+  const [initialStateQuery, formA, { data: application }] = useSuspenseQueries({
     queries: [
       getGetApplicationFormAContextSuspenseQueryOptions(
         { applicationId },
         { query: { staleTime: groupedQueryStaleTime } }
       ),
       formAQueryOptions(applicationId),
+      getGetApplicationSuspenseQueryOptions(applicationId),
     ],
   });
   const saving = useSaveTracking();
@@ -107,6 +111,14 @@ function FormAPage() {
     blockadesError: blockadesQuery.error,
     onSaveDraft: () => setIsSaveDraftModalOpen(true),
     actionsDisabled: saveMutation.isPending,
+    supervisorEmailAction: !editMode &&
+      formA.data &&
+      application.status === CruiseApplicationStatus.enum.waitingForSupervisor &&
+      application.mainManager.id === currentUser.id && (
+        <div className="flex justify-center">
+          <SupervisorEmailCorrection applicationId={applicationId} />
+        </div>
+      ),
   };
 
   async function saveForm(values: FormAValues) {
