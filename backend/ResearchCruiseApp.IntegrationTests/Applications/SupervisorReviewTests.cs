@@ -280,8 +280,11 @@ public sealed class SupervisorReviewTests(SqlFixture fixture) : IAsyncLifetime
         );
     }
 
-    [Fact]
-    public async Task EmailCorrection_ByManagerWhileWaiting_SendsFreshLinkAndRetiresOldOne()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("acceptance")]
+    [InlineData("roles/" + RoleName.CruiseManager)]
+    public async Task EmailCorrection_OnlyActiveManagerCanReplacePendingInvitation(string? revoked)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var app = new TestApplication(fixture.ConnectionString);
@@ -300,6 +303,32 @@ public sealed class SupervisorReviewTests(SqlFixture fixture) : IAsyncLifetime
         );
         var revision = await FormRequests.ApplicationRevision(manager, target.Id);
         var correction = new SupervisorEmailUpdateRequest("fixed@example.invalid", revision);
+
+        if (revoked is not null)
+        {
+            await TestUsers.Create(app, "admin@example.invalid", RoleName.Administrator);
+            using var admin = await TestApplications.Login(app, "admin@example.invalid");
+            using var removed = await admin.DeleteAsync(
+                $"/users/{target.FormA!.CruiseManagerId}/{revoked}",
+                ct
+            );
+            Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+            using var denied = await manager.PutAsJsonAsync(review + "/email", correction, ct);
+            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+            Assert.Equal(
+                HttpStatusCode.OK,
+                (await supervisor.GetAsync(review + $"?code={oldCode}", ct)).StatusCode
+            );
+            await app.InDatabase(async db =>
+            {
+                var stored = await db
+                    .CruiseApplications.Include(a => a.FormA)
+                    .SingleAsync(a => a.Id == target.Id, ct);
+                Assert.Equal("supervisor@example.invalid", stored.FormA!.SupervisorEmail);
+                Assert.Empty(await db.EmailOutboxMessages.ToListAsync(ct));
+            });
+            return;
+        }
 
         foreach (
             var (client, expected) in new[]

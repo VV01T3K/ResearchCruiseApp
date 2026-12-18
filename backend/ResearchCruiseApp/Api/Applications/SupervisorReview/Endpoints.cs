@@ -174,6 +174,7 @@ public static class SupervisorReviewEndpoints
         SupervisorEmailUpdateRequest request,
         ApplicationDbContext dbContext,
         CurrentUserService currentUserService,
+        IdentityService identityService,
         RandomGenerator randomGenerator,
         SupervisorInvitationService cruiseApplicationsService,
         CancellationToken cancellationToken
@@ -185,8 +186,14 @@ public static class SupervisorReviewEndpoints
                 application => application.Id == applicationId,
                 cancellationToken
             );
-        var currentUserId = currentUserService.GetId();
-        if (application?.FormA is null || application.FormA.CruiseManagerId != currentUserId)
+        if (
+            application?.FormA is null
+            || application.FormA.CruiseManagerId != currentUserService.GetId()
+            || !await identityService.IsActiveWithAnyRole(
+                application.FormA.CruiseManagerId,
+                IdentityService.CruiseManagerRoleNames
+            )
+        )
             return Error.ResourceNotFound().ToProblemHttpResult();
 
         if (application.Status != CruiseApplicationStatus.WaitingForSupervisor)
