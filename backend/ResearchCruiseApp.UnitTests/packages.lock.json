@@ -529,8 +529,8 @@
       },
       "Scalar.AspNetCore": {
         "type": "Transitive",
-        "resolved": "3.4.4",
-        "contentHash": "oXqt4X9G+2QR7y1gguWjCs4Q4X9aivlKpIAm6v4ktmKOZdjWqUYW7j1eyB/iGr+8uUlUveXBtUR6abqhUTbRVg=="
+        "resolved": "3.5.0",
+        "contentHash": "TXn70YMPW6eQ4W6Nai2BI9Al8RVkiP5BFg1+OF80HUyTNG03dn+cQnrvNCKvbmBhu7mLDtie0U2aktiCLLwjXw=="
       },
       "Sentry": {
         "type": "Transitive",
@@ -685,7 +685,7 @@
           "Microsoft.EntityFrameworkCore.SqlServer": "[10.0.16, )",
           "Microsoft.OpenApi": "[2.13.1, )",
           "MimeKit": "[5.1.0, )",
-          "Scalar.AspNetCore": "[3.4.4, )",
+          "Scalar.AspNetCore": "[3.5.0, )",
           "Sentry.AspNetCore": "[7.1.0, )",
           "UrlBase64": "[2.0.0, )"
         }
