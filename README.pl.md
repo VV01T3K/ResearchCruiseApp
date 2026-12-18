@@ -91,7 +91,7 @@ Polecenia uruchamia się z katalogu głównego repozytorium.
 | Polecenie                         | Działanie                                                       |
 | --------------------------------- | --------------------------------------------------------------- |
 | `vp run dev`                      | Backend z `dotnet watch` i serwer deweloperski Vite             |
-| `vp run check`                    | Formatowanie, lint i typy; odświeża dokument OpenAPI            |
+| `vp run check`                    | Formatowanie, lint, typy i martwy kod. Odświeża OpenAPI.        |
 | `vp run fix`                      | Poprawia formatowanie i błędy lintera                           |
 | `vp run gen`                      | Generuje klienta API frontendu z dokumentu OpenAPI              |
 | `vp run -F backend test`          | Testy jednostkowe i integracyjne backendu (po `vp run check`)   |

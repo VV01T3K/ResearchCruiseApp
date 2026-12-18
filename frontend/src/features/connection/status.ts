@@ -1,4 +1,4 @@
-export type ConnectionProblem = 'checking' | 'unhealthy' | 'offline';
+type ConnectionProblem = 'checking' | 'unhealthy' | 'offline';
 export type HealthResult = 'healthy' | 'unhealthy' | 'offline';
 
 let state: { problem: ConnectionProblem | null; outage: number } = { problem: null, outage: 0 };

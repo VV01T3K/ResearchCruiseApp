@@ -7,7 +7,7 @@ function managerIdSchema(message: string) {
   return z.union([z.literal(''), z.guid(message)]).transform((id) => id || emptyGuid);
 }
 
-export const CruiseFormInputSchema = z
+const CruiseFormInputSchema = z
   .object({
     startDate: z.iso.datetime('Wymagane jest wskazanie daty rozpoczęcia rejsu'),
     endDate: z.iso.datetime('Wymagane jest wskazanie daty zakończenia rejsu'),

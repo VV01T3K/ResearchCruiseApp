@@ -50,7 +50,7 @@ export function parsePeriodRangeInput(
   return { parsedYear, startEdge, endEdge };
 }
 
-export function convertPeriodNumberToDate(periodNumber: string, year: number): Date {
+function convertPeriodNumberToDate(periodNumber: string, year: number): Date {
   const num = parseInt(periodNumber);
   const startDay = num % 2 === 0 ? 1 : 15;
   const startMonth = Math.floor(num / 2) + 1;

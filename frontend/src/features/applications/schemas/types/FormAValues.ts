@@ -3,8 +3,7 @@ import { z } from 'zod';
 /**
  * Represents a Fortnight (first half of January for 0, second half of January for 1, etc.)
  */
-export type FortnightType = z.input<typeof FortnightValidationSchema>;
-export const FortnightValidationSchema = z.enum([
+const FortnightValidationSchema = z.enum([
   '0',
   '1',
   '2',

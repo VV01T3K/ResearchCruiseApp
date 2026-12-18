@@ -57,7 +57,7 @@ jobs:
         run: vp install --frozen-lockfile
 
       - name: Run checks
-        run: vp check
+        run: vp run check
 
       - name: Check root formatting
         working-directory: .

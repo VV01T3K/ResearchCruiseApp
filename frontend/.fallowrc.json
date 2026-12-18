@@ -1,0 +1,25 @@
+{
+  "overrides": [
+    {
+      "files": ["src/api/generated/**", "src/routeTree.gen.ts"],
+      "rules": {
+        "unused-exports": "off",
+        "unused-types": "off"
+      }
+    }
+  ],
+  "ignoreDependencies": ["@shadcn/lint", "@tanstack/eslint-plugin-query", "eslint-plugin-react-hooks"],
+  "duplicates": {
+    "ignore": ["src/api/generated/**", "src/routeTree.gen.ts"]
+  },
+  "health": {
+    "ignore": ["src/api/generated/**", "src/routeTree.gen.ts"]
+  },
+  "circularDependencies": {
+    "allow": [["src/api/fetch.ts", "src/integrations/auth/session.ts", "src/api/generated/endpoints/auth.gen.ts"]]
+  },
+  "rules": {
+    "complexity-crap": "off",
+    "unused-dev-dependencies": "error"
+  }
+}

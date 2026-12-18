@@ -39,7 +39,7 @@ export function getDaysInMonth({ month, year }: { month: number; year: number })
   return days;
 }
 
-export function findClosestMondayBefore(date: Date): Date {
+function findClosestMondayBefore(date: Date): Date {
   const day = date.getDay();
   const diff = day === 0 ? 6 : day - 1;
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - diff);

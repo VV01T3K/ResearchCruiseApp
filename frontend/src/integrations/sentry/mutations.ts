@@ -1,43 +1,6 @@
 import * as Sentry from '@sentry/react';
-import { CancelledError } from '@tanstack/react-query';
-import { isNotFound, isRedirect } from '@tanstack/react-router';
 
-import { ApiError } from '@/api/errors';
-
-let pageIsLeaving = false;
-globalThis.addEventListener?.('pagehide', () => (pageIsLeaving = true));
-globalThis.addEventListener?.('pageshow', () => (pageIsLeaving = false));
-
-function causeChain(error: unknown): unknown[] {
-  const chain = [error];
-  for (let next = error; next instanceof Error && !(next instanceof ApiError) && next.cause && chain.length < 10;) {
-    chain.push((next = next.cause));
-  }
-  return chain;
-}
-
-function classifyOne(error: unknown) {
-  if (isNotFound(error) || isRedirect(error)) return 'control-flow';
-  if (error instanceof ApiError) {
-    if (error.status === 401) return 'session';
-    if (error.status === 403 || error.status === 404) return 'no-access';
-    if (error.status === 409) return 'refused';
-    return error.status < 500 ? 'client' : 'server';
-  }
-  if (error instanceof CancelledError || (error instanceof Error && error.name === 'AbortError')) return 'aborted';
-  if (error instanceof TypeError && /^(Failed to fetch|NetworkError|Load failed)/.test(error.message)) {
-    return pageIsLeaving ? 'aborted' : 'network';
-  }
-  return 'unknown';
-}
-
-export function rootCause(error: unknown): unknown {
-  return causeChain(error).find((cause) => classifyOne(cause) !== 'unknown') ?? error;
-}
-
-export function classifyError(error: unknown) {
-  return classifyOne(rootCause(error));
-}
+import { ApiError, classifyError, rootCause } from '@/api/errors';
 
 export function isRetryableFailure(failureCount: number, error: unknown): boolean {
   const kind = classifyError(error);

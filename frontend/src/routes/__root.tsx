@@ -1,5 +1,5 @@
 import { getClient } from '@sentry/react';
-import { ApiError, getProblemDetail } from '@/api/errors';
+import { ApiError, classifyError, getProblemDetail, rootCause } from '@/api/errors';
 import {
   createRootRouteWithContext,
   ErrorComponentProps,
@@ -21,7 +21,7 @@ import { NetworkDisconnectAlert } from '@/components/shared/layout/NetworkDiscon
 import { Toaster } from '@/components/shared/layout/Toaster';
 import { FeedbackTab } from '@/integrations/sentry/FeedbackTab';
 import { useCanSendFeedback } from '@/integrations/sentry/feedback';
-import { classifyError, isReportableFailure, rootCause } from '@/integrations/sentry/mutations';
+import { isReportableFailure } from '@/integrations/sentry/mutations';
 import { TanStackQueryDevtools } from '@/integrations/tanstack/query/devtools';
 import { AuthSession } from '@/integrations/tanstack/query/AuthSession';
 

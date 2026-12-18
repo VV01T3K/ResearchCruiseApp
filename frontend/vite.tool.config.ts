@@ -1,4 +1,3 @@
-import { defineConfig } from 'vite-plus';
 import type { UserConfig } from 'vite-plus';
 
 import oxfmtConfig from '../.oxfmtrc.json';
@@ -108,8 +107,3 @@ export const fmtConfig = {
   },
   ignorePatterns: ['dist', 'src/routeTree.gen.ts', 'src/api/generated'],
 } satisfies NonNullable<UserConfig['fmt']>;
-
-export default defineConfig({
-  lint: lintConfig,
-  fmt: fmtConfig,
-});

@@ -18,40 +18,38 @@ export enum ResearchTaskType {
 }
 
 export const MAX_MINISTERIAL_POINTS = 1000;
-export const MAX_FINANCING_AMOUNT = 10_000_000_000;
+const MAX_FINANCING_AMOUNT = 10_000_000_000;
 export const MAX_RESEARCH_TASKS = 100;
 
 const metadataFields = {
   institution: z.string().nullable().optional(),
 };
 
-export const ThesisResearchTaskInputSchema = z.object({
+const ThesisResearchTaskInputSchema = z.object({
   ...metadataFields,
   type: z.enum([ResearchTaskType.BachelorThesis, ResearchTaskType.MasterThesis, ResearchTaskType.DoctoralThesis]),
   author: z.string(),
   title: z.string(),
 });
-export const ThesisResearchTaskValuesSchema = ThesisResearchTaskInputSchema.extend({
+const ThesisResearchTaskValuesSchema = ThesisResearchTaskInputSchema.extend({
   author: z.string().nonempty('Autor nie może być pusty'),
   title: z.string().nonempty('Tytuł nie może być pusty'),
 });
-export type ThesisResearchTaskValues = z.input<typeof ThesisResearchTaskInputSchema>;
 
-export const ProjectPreparationResearchTaskInputSchema = z.object({
+const ProjectPreparationResearchTaskInputSchema = z.object({
   ...metadataFields,
   type: z.enum([ResearchTaskType.ProjectPreparation]),
   title: z.string(),
   date: z.string(),
   financingApproved: z.boolean(),
 });
-export const ProjectPreparationResearchTaskValuesSchema = ProjectPreparationResearchTaskInputSchema.extend({
+const ProjectPreparationResearchTaskValuesSchema = ProjectPreparationResearchTaskInputSchema.extend({
   title: z.string().nonempty('Tytuł nie może być pusty'),
   date: z.string().nonempty('Data nie może być pusta'),
   financingApproved: z.boolean(),
 });
-export type ProjectPreparationResearchTaskValues = z.input<typeof ProjectPreparationResearchTaskInputSchema>;
 
-export const ProjectResearchTaskInputSchema = z.object({
+const ProjectResearchTaskInputSchema = z.object({
   ...metadataFields,
   type: z.enum([
     ResearchTaskType.DomesticProject,
@@ -66,7 +64,7 @@ export const ProjectResearchTaskInputSchema = z.object({
   endDate: z.string(),
   securedAmount: z.number().nullable(),
 });
-export const ProjectResearchTaskValuesSchema = ProjectResearchTaskInputSchema.extend({
+const ProjectResearchTaskValuesSchema = ProjectResearchTaskInputSchema.extend({
   title: z.string().nonempty('Tytuł nie może być pusty'),
   financingAmount: z
     .number({ error: 'Podaj kwotę finansowania' })
@@ -78,19 +76,17 @@ export const ProjectResearchTaskValuesSchema = ProjectResearchTaskInputSchema.ex
     .number({ error: 'Podaj kwotę środków zabezpieczonych' })
     .nonnegative('Kwota zabezpieczona musi być poprawną kwotą większą lub równą 0.00'),
 });
-export type ProjectResearchTaskValues = z.input<typeof ProjectResearchTaskInputSchema>;
 
-export const DidacticsResearchTaskInputSchema = z.object({
+const DidacticsResearchTaskInputSchema = z.object({
   ...metadataFields,
   type: z.enum([ResearchTaskType.Didactics]),
   description: z.string(),
 });
-export const DidacticsResearchTaskValuesSchema = DidacticsResearchTaskInputSchema.extend({
+const DidacticsResearchTaskValuesSchema = DidacticsResearchTaskInputSchema.extend({
   description: z.string().nonempty('Opis nie może być pusty').max(10240, 'Opis nie może być dłuższy niż 10240 znaków'),
 });
-export type DidacticsResearchTaskValues = z.input<typeof DidacticsResearchTaskInputSchema>;
 
-export const OwnResearchTaskInputSchema = z.object({
+const OwnResearchTaskInputSchema = z.object({
   ...metadataFields,
   type: z.enum([ResearchTaskType.OwnResearchTask]),
   title: z.string(),
@@ -98,7 +94,7 @@ export const OwnResearchTaskInputSchema = z.object({
   magazine: z.string(),
   ministerialPoints: z.number().nullable(),
 });
-export const OwnResearchTaskValuesSchema = OwnResearchTaskInputSchema.extend({
+const OwnResearchTaskValuesSchema = OwnResearchTaskInputSchema.extend({
   title: z.string().nonempty('Tytuł nie może być pusty'),
   date: z.string().nonempty('Data nie może być pusta'),
   magazine: z.string().nonempty('Czasopismo nie może być puste'),
@@ -108,17 +104,15 @@ export const OwnResearchTaskValuesSchema = OwnResearchTaskInputSchema.extend({
     .nonnegative('Punkty ministerialne muszą być liczbą całkowitą większą lub równą 0')
     .max(MAX_MINISTERIAL_POINTS, `Punkty ministerialne nie mogą przekraczać ${MAX_MINISTERIAL_POINTS}`),
 });
-export type OwnResearchTaskValues = z.input<typeof OwnResearchTaskInputSchema>;
 
-export const OtherResearchTaskInputSchema = z.object({
+const OtherResearchTaskInputSchema = z.object({
   ...metadataFields,
   type: z.enum([ResearchTaskType.OtherResearchTask]),
   description: z.string(),
 });
-export const OtherResearchTaskValuesSchema = OtherResearchTaskInputSchema.extend({
+const OtherResearchTaskValuesSchema = OtherResearchTaskInputSchema.extend({
   description: z.string().nonempty('Opis nie może być pusty').max(10240, 'Opis nie może być dłuższy niż 10240 znaków'),
 });
-export type OtherResearchTaskValues = z.input<typeof OtherResearchTaskInputSchema>;
 
 export const taskTypes = [
   ResearchTaskType.BachelorThesis,
@@ -134,10 +128,6 @@ export const taskTypes = [
   ResearchTaskType.OwnResearchTask,
   ResearchTaskType.OtherResearchTask,
 ];
-
-export const ResearchTaskValuesDraftValidationSchema = z.object({
-  type: z.enum([taskTypes[0], ...taskTypes.slice(1)]),
-});
 
 export const ResearchTaskValuesSchema = z
   .discriminatedUnion('type', [

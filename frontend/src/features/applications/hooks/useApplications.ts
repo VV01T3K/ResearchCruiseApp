@@ -2,11 +2,8 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { getApplications, getGetApplicationsQueryKey } from '@/api/generated/endpoints/applications.gen';
 import type { GetApplicationsParams } from '@/api/generated/schemas';
 
-export type CruiseApplicationsFilter = Pick<
-  GetApplicationsParams,
-  'number' | 'date' | 'status' | 'year' | 'cruiseManager'
->;
-export type CruiseApplicationsSort = Required<Pick<GetApplicationsParams, 'sortBy' | 'descending'>>;
+type CruiseApplicationsFilter = Pick<GetApplicationsParams, 'number' | 'date' | 'status' | 'year' | 'cruiseManager'>;
+type CruiseApplicationsSort = Required<Pick<GetApplicationsParams, 'sortBy' | 'descending'>>;
 
 const DEFAULT_SORT: CruiseApplicationsSort = { sortBy: 'number', descending: true };
 const CRUISE_APPLICATIONS_PAGE_SIZE = 20;
