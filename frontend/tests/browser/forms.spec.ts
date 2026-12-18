@@ -9,6 +9,7 @@ import {
   getUpdateApplicationFormAMockHandler,
   getUpdateApplicationFormBMockHandler,
   getUpdateApplicationFormCMockHandler,
+  getUpdateApplicationSupervisorEmailMockHandler,
 } from '@/api/generated/mocks/applications/applications.msw.gen';
 import { test, expect, applicationForms, dropFile, fail } from './fixtures';
 import { admin, deputyAccount, managerAccount, outsider } from '../data/accounts';
@@ -44,6 +45,59 @@ test('form A edits, validates and saves the entered value', async ({ page, netwo
       form: expect.objectContaining({ id: applicationId, supervisorEmail: 'new-supervisor@example.com' }),
     }),
   ]);
+});
+
+test('form A lets its manager correct the supervisor email only while it waits for the supervisor', async ({
+  page,
+  network,
+  requests,
+}) => {
+  let status: CruiseApplicationStatus = 'waitingForSupervisor';
+  let supervisorEmail = formAFields().supervisorEmail!;
+  let revision = 'AAAAAAAAB9I=';
+  network.use(
+    getGetApplicationMockHandler(() => ({ ...application(), status })),
+    getGetApplicationFormAMockHandler(() => ({ ...formAFields(), supervisorEmail, revision })),
+    getUpdateApplicationSupervisorEmailMockHandler(() => {
+      supervisorEmail = 'fixed@example.com';
+      return { revision: 'AAAAAAAAB+A=' };
+    })
+  );
+  const correct = page.getByRole('button', { name: 'Popraw adres e-mail przełożonego' });
+
+  await page.goto(`/applications/${applicationId}/formA`);
+  await expect(correct).toBeVisible();
+  await correct.click();
+  const dialog = page.getByRole('dialog', { name: 'Popraw adres e-mail przełożonego' });
+  const email = dialog.getByLabel('Adres e-mail przełożonego');
+  await expect(email).toHaveValue(supervisorEmail);
+  await email.fill('invalid');
+  await dialog.getByRole('button', { name: 'Zapisz i wyślij' }).click();
+  await expect(email).toHaveAttribute('aria-invalid', 'true');
+  await email.fill('fixed@example.com');
+  await dialog.getByRole('button', { name: 'Zapisz i wyślij' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel('Adres e-mail przełożonego')).toHaveValue('fixed@example.com');
+  expect(requests.bodies(`PUT /applications/${applicationId}/supervisor-review/email`)).toEqual([
+    { supervisorEmail: 'fixed@example.com', revision },
+  ]);
+
+  await correct.click();
+  await email.fill('stale@example.com');
+  supervisorEmail = 'other-tab@example.com';
+  revision = 'AAAAAAAAB+E=';
+  network.use(getUpdateApplicationSupervisorEmailMockHandler(fail(409), { once: true }));
+  await dialog.getByRole('button', { name: 'Zapisz i wyślij' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel('Adres e-mail przełożonego')).toHaveValue(supervisorEmail);
+
+  await page.goto(`/applications/${applicationId}/formA?mode=edit`);
+  await expect(page.getByRole('button', { name: 'Wyślij', exact: true })).toBeVisible();
+  await expect(correct).toHaveCount(0);
+  status = 'acceptedBySupervisor';
+  await page.goto(`/applications/${applicationId}/formA`);
+  await expect(page.getByRole('button', { name: 'Wydrukuj' })).toBeVisible();
+  await expect(correct).toHaveCount(0);
 });
 
 test('form A displays server field errors without discarding edits', async ({ page, network }) => {

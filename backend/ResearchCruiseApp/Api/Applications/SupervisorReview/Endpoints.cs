@@ -38,6 +38,20 @@ public static class SupervisorReviewEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithSerializableTransaction()
             .RequireAuthorization(AuthorizationPolicies.AdministratorsOrShipowners);
+
+        group
+            .MapPut("/{applicationId:guid}/supervisor-review/email", UpdateEmail)
+            .WithName("UpdateApplicationSupervisorEmail")
+            .WithSummary(
+                "Correct the supervisor email as the cruise manager and send a new review link."
+            )
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithSerializableTransaction()
+            .WithRequestValidation<SupervisorEmailUpdateRequest>()
+            .RequireAuthorization(AuthorizationPolicies.ApplicationFormEditors);
     }
 
     private static async Task<Results<Ok<SupervisorReviewResponse>, NotFound>> Get(
@@ -153,5 +167,56 @@ public static class SupervisorReviewEndpoints
             application.FormA.SupervisorEmail
         );
         return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<Ok<RevisionResponse>, ProblemHttpResult>> UpdateEmail(
+        Guid applicationId,
+        SupervisorEmailUpdateRequest request,
+        ApplicationDbContext dbContext,
+        CurrentUserService currentUserService,
+        IdentityService identityService,
+        RandomGenerator randomGenerator,
+        SupervisorInvitationService cruiseApplicationsService,
+        CancellationToken cancellationToken
+    )
+    {
+        var application = await dbContext
+            .CruiseApplications.IncludeFormA()
+            .SingleOrDefaultAsync(
+                application => application.Id == applicationId,
+                cancellationToken
+            );
+        if (
+            application?.FormA is null
+            || application.FormA.CruiseManagerId != currentUserService.GetId()
+            || !await identityService.IsActiveWithAnyRole(
+                application.FormA.CruiseManagerId,
+                IdentityService.CruiseManagerRoleNames
+            )
+        )
+            return Error.ResourceNotFound().ToProblemHttpResult();
+
+        if (application.Status != CruiseApplicationStatus.WaitingForSupervisor)
+            return Error
+                .ForbiddenOperation(
+                    "Zgłoszenie nie czeka już na odpowiedź przełożonego, więc nie można zmienić jego adresu e-mail."
+                )
+                .ToProblemHttpResult();
+
+        if (!application.RowVersion.Matches(request.Revision))
+            return Revisions.StaleRevision();
+
+        if (request.SupervisorEmail != application.FormA.SupervisorEmail)
+        {
+            application.FormA.SupervisorEmail = request.SupervisorEmail;
+            application.SupervisorCode = randomGenerator.CreateSecureCodeBytes();
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await cruiseApplicationsService.SendRequestToSupervisor(
+                application,
+                request.SupervisorEmail
+            );
+        }
+
+        return TypedResults.Ok(new RevisionResponse(application.RowVersion.ToRevision()));
     }
 }

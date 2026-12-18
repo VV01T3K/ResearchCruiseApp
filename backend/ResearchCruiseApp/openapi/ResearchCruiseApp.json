@@ -3477,6 +3477,98 @@
           }
         }
       }
+    },
+    "/applications/{applicationId}/supervisor-review/email": {
+      "put": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Correct the supervisor email as the cruise manager and send a new review link.",
+        "operationId": "UpdateApplicationSupervisorEmail",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupervisorEmailUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6119,6 +6211,27 @@
           },
           "code": {
             "type": "string"
+          }
+        }
+      },
+      "SupervisorEmailUpdateRequest": {
+        "required": [
+          "supervisorEmail",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "supervisorEmail": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string",
+            "format": "email"
+          },
+          "revision": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -1,4 +1,6 @@
 import React from 'react';
+import { isInRole, useCurrentUser } from '@/integrations/tanstack/query/auth';
+import { SupervisorEmailCorrection } from '@/features/applications/components/SupervisorEmailCorrection';
 
 import { FloatingActionsSection } from '@/components/shared/FloatingActionsSection';
 import { Guard } from '@/components/shared/Guard';
@@ -17,6 +19,7 @@ type Props = {
 };
 export function ActionsSection({ onAccept, onReject, disabled }: Props) {
   const application = useApplication();
+  const user = useCurrentUser();
   const [confirmationMode, setConfirmationMode] = React.useState(false);
 
   if (confirmationMode) {
@@ -28,15 +31,22 @@ export function ActionsSection({ onAccept, onReject, disabled }: Props) {
   }
 
   switch (application.status) {
-    case CruiseApplicationStatus.enum.waitingForSupervisor:
+    case CruiseApplicationStatus.enum.waitingForSupervisor: {
+      const manager = application.mainManager.id === user?.id;
+      const office = isInRole(user, [Role.Administrator, Role.ShipOwner]);
+      if (!manager && !office) return null;
       return (
-        <Guard allowedRoles={[Role.Administrator, Role.ShipOwner]}>
-          <FloatingActionsSection>
-            <ResendInvitationButton applicationId={application.id} />
-            <RejectButton setConfirmationMode={setConfirmationMode} />
-          </FloatingActionsSection>
-        </Guard>
+        <FloatingActionsSection>
+          {manager && <SupervisorEmailCorrection applicationId={application.id} />}
+          {office && (
+            <>
+              <ResendInvitationButton applicationId={application.id} />
+              <RejectButton setConfirmationMode={setConfirmationMode} />
+            </>
+          )}
+        </FloatingActionsSection>
       );
+    }
     case CruiseApplicationStatus.enum.acceptedBySupervisor:
       return (
         <Guard allowedRoles={[Role.Administrator, Role.ShipOwner]}>

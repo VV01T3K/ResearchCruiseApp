@@ -86,6 +86,8 @@ const FormAInputSchema = z.object({
 
 export type FormAValues = z.input<typeof FormAInputSchema>;
 
+export const supervisorEmailSchema = z.email('Niepoprawny adres email');
+
 export const formADefaultValues: FormAValues = {
   draft: false,
   id: undefined,
@@ -418,7 +420,7 @@ export const getFormAValidationSchema = (initValues: FormAOptions, blockades?: B
       guestTeams: GuestTeamValuesSchema.array(),
       publications: PublicationValuesSchema.array(),
       spubTasks: SpubTaskValuesSchema.array(),
-      supervisorEmail: z.email('Niepoprawny adres email'),
+      supervisorEmail: supervisorEmailSchema,
       note: z.string(),
     })
     .superRefine((val, ctx) => {

@@ -1,6 +1,7 @@
 
 export * from './cruiseApplicationStatus.gen.ts';
 export * from './cruiseStatus.gen.ts';
+export * from './httpValidationProblemDetails.gen.ts';
 export * from './problemDetails.gen.ts';
 export * from './revisionResponse.gen.ts';
 export * from './applications/index.ts';
