@@ -29,13 +29,12 @@
 - Type, exactly one once triaged: Bug, Feature, Task (no user-visible change,
   including CI and tooling). Set it with `gh issue create --type`.
 - Status is the issue's native Status (Backlog, Todo, In progress, In review,
-  Done), not project board 8. Backlog until triaged, Todo once triaged, In
-  progress as soon as someone (an agent too) starts work, without waiting for a
-  PR; assign yourself then. In review while its PR waits for review or merge,
-  back to In progress when changes are needed. Dropped work: unassign and set
-  Todo. `gh issue edit` can't set Status; use
-  (Todo `IS_kgAD`, In progress `IS_kgAE`, In review `IS_kgAI`; others in
-  `repository.planningStatuses`):
+  Done). Backlog until triaged, Todo once triaged, In progress as soon as
+  someone (an agent too) starts work, without waiting for a PR; assign yourself
+  then. In review while its PR waits for review or merge, back to In progress
+  when changes are needed. Dropped work: unassign and set Todo. `gh issue edit`
+  can't set Status; use this (Todo `IS_kgAD`, In progress `IS_kgAE`, In review
+  `IS_kgAI`; others in `repository.planningStatuses`):
 
   ```sh
   gh api graphql -f query='mutation($i:ID!,$s:ID!){setIssueStatus(input:{issueId:$i,statusId:$s}){issue{number}}}' \
