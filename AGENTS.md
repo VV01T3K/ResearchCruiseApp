@@ -32,15 +32,8 @@
   Done). Backlog until triaged, Todo once triaged, In progress as soon as
   someone (an agent too) starts work, without waiting for a PR; assign yourself
   then. In review while its PR waits for review or merge, back to In progress
-  when changes are needed. Dropped work: unassign and set Todo. `gh issue edit`
-  can't set Status; use this (Todo `IS_kgAD`, In progress `IS_kgAE`, In review
-  `IS_kgAI`; others in `repository.planningStatuses`):
-
-  ```sh
-  gh api graphql -f query='mutation($i:ID!,$s:ID!){setIssueStatus(input:{issueId:$i,statusId:$s}){issue{number}}}' \
-    -f i="$(gh issue view N --json id -q .id)" -f s=IS_kgAE
-  ```
-
+  when changes are needed. Dropped work: unassign and set Todo. Set Status with
+  `cook status <issue> <status>`.
 - Priority: `urgent` (client-reported urgent work), `deferred`. The owner adds
   `next` to Backlog issues to pick what gets worked on; the batch workflow
   removes it when it triages them into Todo. Leave `next` to those two.
