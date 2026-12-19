@@ -4,16 +4,16 @@
 
 - Conventional Commits: `type(scope): description`, imperative, for example
   `fix(table): correct accessible row totals`.
-- Never rewrite `staging` or `main`. Rebase your own PR branch freely unless another
-  PR is stacked on it; then merge instead.
+- Never rewrite `staging` or `main`. Rebase your own PR branch freely. In a stack,
+  use `gh stack rebase`.
 
 ## Pull requests
 
 - Base on `staging`. `main` only receives releases.
-- A PR that depends on an open PR uses that branch as its base and says "stacked on
-  #N". Don't use `gh stack`. After the parent is squash-merged, retarget to `staging`
-  and merge `staging` in.
-- Add `Closes #N`, one type label, topic labels and `ai-generated`.
+- A PR that depends on an open PR goes in a native stack on top of it (`gh stack`).
+  When the lower PR merges, GitHub retargets and rebases the rest. If it shows
+  "Rebase stack", use that.
+- Add `Closes #N` and topic labels.
 - Over about 300 changed lines, start with a **Size** block: lines to review, tests,
   generated files to skip, largest files.
 - A change users can see needs a **Visual comparison**: before (`staging`) and after
@@ -21,21 +21,25 @@
   labelled "BEFORE (staging)" or "AFTER (this PR)" in a header bar and under a short
   heading. Add a short H.264 mp4 for any interaction change. Write images as
   `![caption](url)` and videos as a bare URL, each in its own paragraph. Upload them
-  as GitHub attachments, never to a branch, and redo them after visual changes.
+  as GitHub attachments with `gh pr edit --attach`, never to a branch, and redo them
+  after visual changes.
 
-## Issue labels
+## Issues
 
-- Type, exactly one once triaged: `bug`, `enhancement`, `refactor` (no user-visible
-  change, including CI and tooling).
-- Status: `needs-triage`, `needs-client`, `blocked`. An issue with a type and no
-  status is ready; one without a type is `needs-triage`.
+- Type, exactly one once triaged: Bug, Feature, Task (no user-visible change,
+  including CI and tooling). Set it with `gh issue create --type`.
+- Status: new issues start in Backlog, which means not triaged. Triage moves them
+  to Todo. Linked PRs set In progress and In review. Don't assign anyone before
+  triage, because assigning moves the issue to Todo.
 - Priority: `next`, `deferred`.
+- Blocked by another issue: add a "blocked by" link. Waiting on something outside
+  the repo: `blocked`. Waiting for the client: `needs-client`.
 - Topic, optional: `ui-ux`, `ci-cd`, `security`, `sentry`, `docs`, `DB`.
-- Origin: `client`, `project-supervisor`, `legacy`, `ai-generated` (on everything
-  you create).
+- Origin, on issues only: `client`, `project-supervisor`, `legacy`, `human` (written
+  by a person). Agents add no origin label; `ai` is only on old issues.
 
 Triaging means writing the missing evidence, scope and acceptance criteria, setting
-type and topics, and removing `needs-triage`. The triage comment also records
+type and topics, and moving the issue to Todo. The triage comment also records
 `DB impact: none / possible / confirmed` and `Migration: no / unknown / yes` with
 evidence. Add `DB` when the impact is possible or confirmed; ordinary reads and
 writes of existing records don't count.
