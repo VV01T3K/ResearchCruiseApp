@@ -44,7 +44,7 @@ test.describe('application table', () => {
     },
     'filtered by year': async (page: Page) => {
       await page.getByRole('button', { name: 'Sortuj i filtruj: Rok rejsu' }).click();
-      await page.getByRole('option', { name: '2026', exact: true }).click();
+      await page.getByRole('dialog').getByText('2026', { exact: true }).click();
     },
   };
 
@@ -137,8 +137,7 @@ test.describe('application table', () => {
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Filtruj: Kierownik' }).click();
-    await page.getByLabel('Szukaj').fill('other@example.com');
-    await page.getByRole('option', { name: `${other.firstName} ${other.lastName} (other@example.com)` }).click();
+    await page.getByRole('checkbox', { name: `${other.firstName} ${other.lastName} (other@example.com)` }).click();
     await expect.poll(() => requests.queries(listRequests).at(-1)).toMatchObject({ cruiseManager: other.id });
     await page.keyboard.press('Escape');
 

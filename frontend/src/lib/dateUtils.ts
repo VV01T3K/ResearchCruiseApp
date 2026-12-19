@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-type DateFormat = 'date' | 'dateTime' | 'monthYear';
+type DateFormat = 'date' | 'dateTime' | 'monthYear' | 'monthName';
 
 const timeZone = 'Europe/Warsaw';
 
@@ -16,6 +16,7 @@ const formatters: Record<DateFormat, Intl.DateTimeFormat> = {
     hourCycle: 'h23',
   }),
   monthYear: new Intl.DateTimeFormat('pl-PL', { timeZone, month: '2-digit', year: 'numeric' }),
+  monthName: new Intl.DateTimeFormat('pl-PL', { timeZone, month: 'long', year: 'numeric' }),
 };
 
 const calendarDateFormatter = new Intl.DateTimeFormat('en-CA', {
@@ -35,6 +36,10 @@ export function formatDate(value: string | Date, format: DateFormat): string {
   }
 
   return formatters[format].format(date).replace(', ', ' ');
+}
+
+export function toCalendarMonthValue(value: string): string {
+  return calendarDateFormatter.format(parseBackendDateTime(value)).slice(0, 7);
 }
 
 export function parseBackendDateTime(value: string): Date {

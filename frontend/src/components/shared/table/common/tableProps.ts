@@ -6,7 +6,7 @@ import { InfiniteScrollProps } from '@/components/shared/table/common/TableInfin
 declare module '@tanstack/react-table' {
   interface ColumnMeta<TFeatures extends TableFeatures, TData extends RowData, TValue> {
     filterOptions?: string[];
-    filterInputType?: 'number' | 'date';
+    filterInputType?: 'number' | 'date' | 'text';
     getFilterOptionLabel?: (value: string) => string;
   }
 }

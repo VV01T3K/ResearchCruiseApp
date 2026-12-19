@@ -18,11 +18,13 @@ describe.each(['Europe/Warsaw', 'America/Los_Angeles', 'Pacific/Kiritimati'])('i
   let parseCalendarDate: typeof import('@/lib/dateUtils').parseCalendarDate;
   let parsePolishDayStart: typeof import('@/lib/dateUtils').parsePolishDayStart;
   let toCalendarDateValue: typeof import('@/lib/dateUtils').toCalendarDateValue;
+  let toCalendarMonthValue: typeof import('@/lib/dateUtils').toCalendarMonthValue;
   beforeEach(async () => {
     process.env.TZ = timeZone;
     // The formatters keep the time zone they were created in.
     vi.resetModules();
-    ({ formatDate, parseCalendarDate, parsePolishDayStart, toCalendarDateValue } = await import('@/lib/dateUtils'));
+    ({ formatDate, parseCalendarDate, parsePolishDayStart, toCalendarDateValue, toCalendarMonthValue } =
+      await import('@/lib/dateUtils'));
   });
   afterEach(() => {
     process.env.TZ = original;
@@ -31,6 +33,7 @@ describe.each(['Europe/Warsaw', 'America/Los_Angeles', 'Pacific/Kiritimati'])('i
   it('formats date-only fields without shifting the calendar day', () => {
     expect(formatDate('2026-07-20', 'date')).toBe('20.07.2026');
     expect(formatDate('2026-07-20', 'monthYear')).toBe('07.2026');
+    expect(formatDate('2026-07-01', 'monthName')).toBe('lipiec 2026');
   });
 
   it.each([
@@ -55,6 +58,7 @@ describe.each(['Europe/Warsaw', 'America/Los_Angeles', 'Pacific/Kiritimati'])('i
     ['2026-07-15T00:00:00', '2026-07-15'],
   ])('reads %s as %s', (stored, calendarDate) => {
     expect(toCalendarDateValue(parseCalendarDate(stored))).toBe(calendarDate);
+    expect(toCalendarMonthValue(stored)).toBe(calendarDate.slice(0, 7));
   });
 
   it.each([

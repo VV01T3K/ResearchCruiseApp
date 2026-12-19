@@ -873,3 +873,35 @@ test.describe(() => {
     await expect(page).toHaveURL('/');
   });
 });
+
+test('cruise table filters by part of the number and by Polish month', async ({ page, network }) => {
+  const may = { ...cruise(), id: 'bbbbbbbb-0000-4000-8000-000000000001', number: '2026/104', title: 'Maj' };
+  // 31 May 22:30 UTC is already June in Poland.
+  const june = { ...may, id: 'bbbbbbbb-0000-4000-8000-000000000002', number: '2027/2', title: 'Czerwiec' };
+  network.use(
+    getGetCruisesMockHandler([
+      { ...may, startDate: '2026-05-10T08:00:00Z' },
+      { ...june, startDate: '2026-05-31T22:30:00Z' },
+    ])
+  );
+  await page.goto('/cruises');
+  const rows = page.locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await page.getByRole('tab', { name: 'Lista rejsów' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('tabpanel')).not.toBeFocused();
+
+  await page.getByRole('button', { name: 'Sortuj i filtruj: Numer' }).click();
+  await expect(page.getByRole('textbox', { name: 'Numer' })).toBeFocused();
+  await page.keyboard.type('04');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('2026/104');
+  await page.getByRole('button', { name: 'Wyczyść filtr', exact: true }).click();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Sortuj i filtruj: Data rozpoczęcia' }).click();
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'czerwiec 2026' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('2027/2');
+});

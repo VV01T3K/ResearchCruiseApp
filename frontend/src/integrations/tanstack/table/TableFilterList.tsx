@@ -1,24 +1,27 @@
 import { Combobox } from '@base-ui/react/combobox';
 import { Subscribe } from '@tanstack/react-table';
 import { Header } from '@/integrations/tanstack/table/features';
-import { compareFilterOptions } from '@/integrations/tanstack/table/filterOptions';
+import { compareFilterOptions, getColumnTitle } from '@/integrations/tanstack/table/filterOptions';
 import { CheckIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
 import React from 'react';
 
 import { Button } from '@/components/shared/Button';
 import { Checkbox } from '@/components/shared/inputs/Checkbox';
 
+const SHORT_LIST_MAX = 7;
+
 const fieldClassName =
   'block w-full rounded-lg border border-border bg-surface-muted text-sm font-normal text-foreground transition duration-300 ease-in-out placeholder:text-muted-foreground focus:border-primary focus:shadow-sm focus:outline-hidden';
 
 type Props<TData extends object, TValue> = {
   header: Header<TData, TValue>;
+  inputRef: React.RefObject<HTMLInputElement | null>;
 };
-export function TableFilterList<TData extends object, TValue>({ header }: Props<TData, TValue>) {
+export function TableFilterList<TData extends object, TValue>({ header, inputRef }: Props<TData, TValue>) {
   const { column } = header;
   const { filterInputType: inputType, filterOptions, getFilterOptionLabel } = column.columnDef.meta ?? {};
   const [search, setSearch] = React.useState('');
-  const inputRef = React.useRef<HTMLInputElement>(null);
+  const shortListRef = React.useRef<HTMLDivElement>(null);
 
   // Snapshot options on open so picking one can't make others vanish mid-selection. A column-supplied
   // static list wins over deriving one from loaded rows.
@@ -30,9 +33,11 @@ export function TableFilterList<TData extends object, TValue>({ header }: Props<
       if (!values.has(value)) values.set(value, 0);
     }
     const entries = [...values];
-    if (!filterOptions) entries.sort(([a], [b]) => compareFilterOptions(a, b));
+    const direction = column.columnDef.sortDescFirst ? -1 : 1;
+    if (!filterOptions) entries.sort(([a], [b]) => direction * compareFilterOptions(a, b));
     return entries.map(([value, count]) => ({ value, count, label: getFilterOptionLabel?.(value) ?? String(value) }));
   });
+  const isShortList = !inputType && options.length <= SHORT_LIST_MAX;
 
   const visibleOptions = React.useMemo(
     () => options.filter(({ label }) => label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),
@@ -44,7 +49,7 @@ export function TableFilterList<TData extends object, TValue>({ header }: Props<
 
   function clearFilter() {
     column.setFilterValue(undefined);
-    inputRef.current?.focus();
+    (inputRef.current ?? shortListRef.current?.querySelector<HTMLElement>('[role="checkbox"]'))?.focus();
   }
 
   return (
@@ -56,7 +61,7 @@ export function TableFilterList<TData extends object, TValue>({ header }: Props<
         const footer = (
           <div className="flex items-center justify-between gap-2 border-t border-border-muted px-3 py-2">
             <span role="status" className="text-xs font-normal text-muted-foreground tabular-nums">
-              {!inputType && `Wybrano: ${filterValue.length} z ${options.length}`}
+              {!inputType && !isShortList && `Wybrano: ${filterValue.length} z ${options.length}`}
             </span>
             <Button variant="primaryOutline" size="xs" disabled={!filterValue.length} onClick={clearFilter}>
               Wyczyść filtr
@@ -68,15 +73,50 @@ export function TableFilterList<TData extends object, TValue>({ header }: Props<
           return (
             <>
               <label className="block p-3 text-sm font-normal text-foreground">
-                {inputType === 'number' ? 'Numer zgłoszenia' : 'Data zgłoszenia'}
+                {inputType === 'number'
+                  ? 'Numer zgłoszenia'
+                  : inputType === 'date'
+                    ? 'Data zgłoszenia'
+                    : getColumnTitle(column)}
                 <input
                   ref={inputRef}
                   type={inputType}
+                  placeholder={inputType === 'text' ? 'Wpisz całość lub fragment' : undefined}
                   className={`${fieldClassName} mt-1.5 p-2`}
                   value={filterValue[0] ?? ''}
                   onChange={(event) => column.setFilterValue(event.target.value ? [event.target.value] : undefined)}
                 />
               </label>
+              {footer}
+            </>
+          );
+        }
+
+        if (isShortList) {
+          return (
+            <>
+              <div ref={shortListRef} className="flex flex-col p-1.5">
+                {!options.length && <p className="empty-state font-normal">Brak pasujących opcji</p>}
+                {options.map((option) => (
+                  <label
+                    key={option.value}
+                    className="flex h-8 menu-item items-center gap-2.5 rounded-md px-2 font-normal"
+                  >
+                    <Checkbox
+                      name={`filter-${column.id}-${option.value}`}
+                      checked={filterValue.includes(option.value)}
+                      onChange={(checked) =>
+                        setFilter(
+                          checked
+                            ? [...filterValue, option.value]
+                            : filterValue.filter((value) => value !== option.value)
+                        )
+                      }
+                    />
+                    <FilterOptionText option={option} />
+                  </label>
+                ))}
+              </div>
               {footer}
             </>
           );
@@ -147,6 +187,14 @@ function FilterOptionItem({ option }: { option: FilterOption }) {
       <span className="flex size-4 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-inverse-foreground group-data-selected:border-primary group-data-selected:bg-primary">
         <Combobox.ItemIndicator render={<CheckIcon />} />
       </span>
+      <FilterOptionText option={option} />
+    </Combobox.Item>
+  );
+}
+
+function FilterOptionText({ option }: { option: FilterOption }) {
+  return (
+    <>
       <span className="min-w-0 flex-1 truncate" title={option.label}>
         {option.label}
       </span>
@@ -155,6 +203,6 @@ function FilterOptionItem({ option }: { option: FilterOption }) {
           {option.count}
         </span>
       )}
-    </Combobox.Item>
+    </>
   );
 }
