@@ -8,6 +8,7 @@ declare module '@tanstack/react-table' {
     filterOptions?: string[];
     filterInputType?: 'number' | 'date' | 'text';
     getFilterOptionLabel?: (value: string) => string;
+    getFilterOptionGroup?: (value: string) => string;
   }
 }
 

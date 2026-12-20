@@ -60,7 +60,10 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
             ))}
         </span>
       ),
-      meta: { getFilterOptionLabel: (value) => formatDate(`${value}-01`, 'monthName') },
+      meta: {
+        getFilterOptionLabel: (value) => formatDate(`${value}-01`, 'monthName'),
+        getFilterOptionGroup: (value) => value.slice(0, 4),
+      },
       size: 112,
     },
     {
@@ -78,7 +81,10 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
             ))}
         </span>
       ),
-      meta: { getFilterOptionLabel: (value) => formatDate(`${value}-01`, 'monthName') },
+      meta: {
+        getFilterOptionLabel: (value) => formatDate(`${value}-01`, 'monthName'),
+        getFilterOptionGroup: (value) => value.slice(0, 4),
+      },
       size: 112,
     },
     {

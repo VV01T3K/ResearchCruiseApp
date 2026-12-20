@@ -874,19 +874,26 @@ test.describe(() => {
   });
 });
 
-test('cruise table filters by part of the number and by Polish month', async ({ page, network }) => {
+test('cruise table filters by part of the number and by Polish month or year', async ({ page, network }) => {
   const may = { ...cruise(), id: 'bbbbbbbb-0000-4000-8000-000000000001', number: '2026/104', title: 'Maj' };
   // 31 May 22:30 UTC is already June in Poland.
   const june = { ...may, id: 'bbbbbbbb-0000-4000-8000-000000000002', number: '2027/2', title: 'Czerwiec' };
+  const earlier = Array.from({ length: 6 }, (_, i) => ({
+    ...may,
+    id: `bbbbbbbb-0000-4000-8000-00000000001${i}`,
+    number: `2025/${i + 1}`,
+    startDate: `2025-0${i + 1}-10T08:00:00Z`,
+  }));
   network.use(
     getGetCruisesMockHandler([
       { ...may, startDate: '2026-05-10T08:00:00Z' },
       { ...june, startDate: '2026-05-31T22:30:00Z' },
+      ...earlier,
     ])
   );
   await page.goto('/cruises');
   const rows = page.locator('tbody tr');
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(8);
   await page.getByRole('tab', { name: 'Lista rejsów' }).focus();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('tabpanel')).not.toBeFocused();
@@ -900,8 +907,17 @@ test('cruise table filters by part of the number and by Polish month', async ({ 
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Sortuj i filtruj: Data rozpoczęcia' }).click();
-  await expect(page.getByRole('combobox')).toHaveCount(0);
-  await page.getByRole('checkbox', { name: 'czerwiec 2026' }).click();
+  await page.getByRole('option', { name: 'czerwiec 2026' }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('2027/2');
+  const year = page.getByRole('option', { name: '2025', exact: true });
+  await year.click();
+  await expect(rows).toHaveCount(7);
+  await page.getByRole('option', { name: 'styczeń 2025' }).click();
+  await expect(rows).toHaveCount(6);
+  await expect(year).toHaveAttribute('aria-selected', 'false');
+  await year.click();
+  await expect(rows).toHaveCount(7);
+  await year.click();
+  await expect(rows).toHaveCount(1);
 });
