@@ -161,7 +161,7 @@ export function FileInput({
             {...aria.inputProps}
             role="button"
             aria-labelledby={label ? `${labelId} ${aria.id}` : undefined}
-            aria-label={label ? undefined : uploadMessage}
+            aria-label={!label && disabled && files.length > 0 ? uploadMessage : undefined}
             aria-disabled={disabled}
             onBlur={onBlur}
             onKeyDown={(event) => {
