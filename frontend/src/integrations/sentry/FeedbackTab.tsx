@@ -25,9 +25,9 @@ export function FeedbackTab() {
         </svg>
         <span
           aria-hidden
-          className={`max-w-0 overflow-hidden whitespace-nowrap transition-[max-width,padding] duration-300 ease-out motion-reduce:transition-none ${open ? '' : 'group-hover:max-w-32 group-hover:pl-2 group-focus-visible:max-w-32 group-focus-visible:pl-2'}`}
+          className={`max-w-0 overflow-hidden whitespace-nowrap transition-[max-width] duration-300 ease-out motion-reduce:transition-none ${open ? '' : 'group-hover:max-w-32 group-focus-visible:max-w-32'}`}
         >
-          Zgłoś problem
+          <span className="pl-2">Zgłoś problem</span>
         </span>
       </button>
       <Dialog.Root open={open} onOpenChange={(next) => !next && closeFeedback()} modal={false} disablePointerDismissal>
