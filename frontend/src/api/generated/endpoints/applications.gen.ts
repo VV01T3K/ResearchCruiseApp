@@ -51,6 +51,26 @@ import type { ErrorType } from '../../fetch.ts';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -109,9 +129,10 @@ export const getApplications = async (params?: GetApplicationsParams, options?: 
 
 
 export const getGetApplicationsQueryKey = (params?: GetApplicationsParams,) => {
-    return [
+    const queryKey = [
     'applications', ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplications>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -130,37 +151,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplications>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplications>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetApplicationsSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplications>>>
 export type GetApplicationsSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get visible applications. */
 export function useGetApplicationsSuspense<TData = Awaited<ReturnType<typeof getApplications>>, TError = ErrorType<ProblemDetails>>(
  params: undefined |  GetApplicationsParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplications>>, TError> }
+/** @summary Get visible applications. */
 export function useGetApplicationsSuspense<TData = Awaited<ReturnType<typeof getApplications>>, TError = ErrorType<ProblemDetails>>(
  params?: GetApplicationsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplications>>, TError> }
+/** @summary Get visible applications. */
 export function useGetApplicationsSuspense<TData = Awaited<ReturnType<typeof getApplications>>, TError = ErrorType<ProblemDetails>>(
  params?: GetApplicationsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get visible applications.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplications>>, TError> }
+/** @summary Get visible applications. */
 export function useGetApplicationsSuspense<TData = Awaited<ReturnType<typeof getApplications>>, TError = ErrorType<ProblemDetails>>(
  params?: GetApplicationsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplications>>, TError> } {
 
   const queryOptions = getGetApplicationsSuspenseQueryOptions(params,options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplications>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -183,25 +204,11 @@ export const getCreateApplicationUrl = () => {
  */
 export const createApplication = async (formAWriteRequest: FormAWriteRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<void>(getCreateApplicationUrl(),
+  return customFetch<void>(getCreateApplicationUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(formAWriteRequest)
   }
 );}
@@ -244,9 +251,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateApplicationMutationError = ErrorType<ProblemDetails>
     export type CreateApplicationMutationVariables = {data: FormAWriteRequest}
 
-    /**
- * @summary Create an application from Form A.
- */
+    /** @summary Create an application from Form A. */
 export const useCreateApplication = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createApplication>>, TError,CreateApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -284,9 +289,10 @@ export const getApplicationManagers = async ( options?: Parameters<typeof custom
 
 
 export const getGetApplicationManagersQueryKey = () => {
-    return [
+    const queryKey = [
     'applications','managers'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplicationManagers>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -305,37 +311,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationManagers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationManagers>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationManagers>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetApplicationManagersSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplicationManagers>>>
 export type GetApplicationManagersSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get managers of applications visible to the current user. */
 export function useGetApplicationManagersSuspense<TData = Awaited<ReturnType<typeof getApplicationManagers>>, TError = ErrorType<ProblemDetails>>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationManagers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationManagers>>, TError> }
+/** @summary Get managers of applications visible to the current user. */
 export function useGetApplicationManagersSuspense<TData = Awaited<ReturnType<typeof getApplicationManagers>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationManagers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationManagers>>, TError> }
+/** @summary Get managers of applications visible to the current user. */
 export function useGetApplicationManagersSuspense<TData = Awaited<ReturnType<typeof getApplicationManagers>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationManagers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get managers of applications visible to the current user.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationManagers>>, TError> }
+/** @summary Get managers of applications visible to the current user. */
 export function useGetApplicationManagersSuspense<TData = Awaited<ReturnType<typeof getApplicationManagers>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationManagers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationManagers>>, TError> } {
 
   const queryOptions = getGetApplicationManagersSuspenseQueryOptions(options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationManagers>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -372,9 +378,10 @@ export const getApplication = async (applicationId: string, options?: Parameters
 
 
 export const getGetApplicationQueryKey = (applicationId: string,) => {
-    return [
+    const queryKey = [
     'applications',applicationId
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplication>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -393,37 +400,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplication>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplication>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplication>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetApplicationSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplication>>>
 export type GetApplicationSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get one visible application. */
 export function useGetApplicationSuspense<TData = Awaited<ReturnType<typeof getApplication>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplication>>, TError> }
+/** @summary Get one visible application. */
 export function useGetApplicationSuspense<TData = Awaited<ReturnType<typeof getApplication>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplication>>, TError> }
+/** @summary Get one visible application. */
 export function useGetApplicationSuspense<TData = Awaited<ReturnType<typeof getApplication>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get one visible application.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplication>>, TError> }
+/** @summary Get one visible application. */
 export function useGetApplicationSuspense<TData = Awaited<ReturnType<typeof getApplication>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplication>>, TError> } {
 
   const queryOptions = getGetApplicationSuspenseQueryOptions(applicationId,options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplication>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -460,9 +467,10 @@ export const getApplicationCruise = async (applicationId: string, options?: Para
 
 
 export const getGetApplicationCruiseQueryKey = (applicationId: string,) => {
-    return [
+    const queryKey = [
     'applications',applicationId,'cruise'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplicationCruise>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -481,37 +489,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationCruise>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationCruise>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationCruise>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetApplicationCruiseSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplicationCruise>>>
 export type GetApplicationCruiseSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get the visible cruise linked to an application. */
 export function useGetApplicationCruiseSuspense<TData = Awaited<ReturnType<typeof getApplicationCruise>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationCruise>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationCruise>>, TError> }
+/** @summary Get the visible cruise linked to an application. */
 export function useGetApplicationCruiseSuspense<TData = Awaited<ReturnType<typeof getApplicationCruise>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationCruise>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationCruise>>, TError> }
+/** @summary Get the visible cruise linked to an application. */
 export function useGetApplicationCruiseSuspense<TData = Awaited<ReturnType<typeof getApplicationCruise>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationCruise>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get the visible cruise linked to an application.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationCruise>>, TError> }
+/** @summary Get the visible cruise linked to an application. */
 export function useGetApplicationCruiseSuspense<TData = Awaited<ReturnType<typeof getApplicationCruise>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationCruise>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationCruise>>, TError> } {
 
   const queryOptions = getGetApplicationCruiseSuspenseQueryOptions(applicationId,options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationCruise>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -548,9 +556,10 @@ export const getApplicationEvaluation = async (applicationId: string, options?: 
 
 
 export const getGetApplicationEvaluationQueryKey = (applicationId: string,) => {
-    return [
+    const queryKey = [
     'applications',applicationId,'evaluation'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplicationEvaluation>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -569,37 +578,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationEvaluation>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationEvaluation>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationEvaluation>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetApplicationEvaluationSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplicationEvaluation>>>
 export type GetApplicationEvaluationSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get application evaluation details. */
 export function useGetApplicationEvaluationSuspense<TData = Awaited<ReturnType<typeof getApplicationEvaluation>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationEvaluation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationEvaluation>>, TError> }
+/** @summary Get application evaluation details. */
 export function useGetApplicationEvaluationSuspense<TData = Awaited<ReturnType<typeof getApplicationEvaluation>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationEvaluation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationEvaluation>>, TError> }
+/** @summary Get application evaluation details. */
 export function useGetApplicationEvaluationSuspense<TData = Awaited<ReturnType<typeof getApplicationEvaluation>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationEvaluation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get application evaluation details.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationEvaluation>>, TError> }
+/** @summary Get application evaluation details. */
 export function useGetApplicationEvaluationSuspense<TData = Awaited<ReturnType<typeof getApplicationEvaluation>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationEvaluation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationEvaluation>>, TError> } {
 
   const queryOptions = getGetApplicationEvaluationSuspenseQueryOptions(applicationId,options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationEvaluation>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -623,25 +632,11 @@ export const getUpdateApplicationDecisionUrl = (applicationId: string,) => {
 export const updateApplicationDecision = async (applicationId: string,
     applicationDecisionRequest: ApplicationDecisionRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<void>(getUpdateApplicationDecisionUrl(applicationId),
+  return customFetch<void>(getUpdateApplicationDecisionUrl(applicationId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(applicationDecisionRequest)
   }
 );}
@@ -684,9 +679,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateApplicationDecisionMutationError = ErrorType<ProblemDetails>
     export type UpdateApplicationDecisionMutationVariables = {applicationId: string;data: ApplicationDecisionRequest}
 
-    /**
- * @summary Accept or reject an application.
- */
+    /** @summary Accept or reject an application. */
 export const useUpdateApplicationDecision = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateApplicationDecision>>, TError,UpdateApplicationDecisionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -731,9 +724,10 @@ export const getApplicationsForCruisePlanning = async (params?: GetApplicationsF
 
 
 export const getGetApplicationsForCruisePlanningQueryKey = (params?: GetApplicationsForCruisePlanningParams,) => {
-    return [
+    const queryKey = [
     'applications','for-cruise-planning', ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -752,37 +746,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetApplicationsForCruisePlanningSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>>
 export type GetApplicationsForCruisePlanningSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get applications eligible for cruise planning. */
 export function useGetApplicationsForCruisePlanningSuspense<TData = Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError = ErrorType<ProblemDetails>>(
  params: undefined |  GetApplicationsForCruisePlanningParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError> }
+/** @summary Get applications eligible for cruise planning. */
 export function useGetApplicationsForCruisePlanningSuspense<TData = Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError = ErrorType<ProblemDetails>>(
  params?: GetApplicationsForCruisePlanningParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError> }
+/** @summary Get applications eligible for cruise planning. */
 export function useGetApplicationsForCruisePlanningSuspense<TData = Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError = ErrorType<ProblemDetails>>(
  params?: GetApplicationsForCruisePlanningParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get applications eligible for cruise planning.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError> }
+/** @summary Get applications eligible for cruise planning. */
 export function useGetApplicationsForCruisePlanningSuspense<TData = Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError = ErrorType<ProblemDetails>>(
  params?: GetApplicationsForCruisePlanningParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError> } {
 
   const queryOptions = getGetApplicationsForCruisePlanningSuspenseQueryOptions(params,options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationsForCruisePlanning>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -826,9 +820,10 @@ export const getApplicationFormAContext = async (params?: GetApplicationFormACon
 
 
 export const getGetApplicationFormAContextQueryKey = (params?: GetApplicationFormAContextParams,) => {
-    return [
+    const queryKey = [
     'applications','form-a','context', ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplicationFormAContext>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -847,37 +842,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormAContext>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormAContext>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormAContext>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetApplicationFormAContextSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplicationFormAContext>>>
 export type GetApplicationFormAContextSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get authenticated Form A context. */
 export function useGetApplicationFormAContextSuspense<TData = Awaited<ReturnType<typeof getApplicationFormAContext>>, TError = ErrorType<ProblemDetails>>(
  params: undefined |  GetApplicationFormAContextParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormAContext>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormAContext>>, TError> }
+/** @summary Get authenticated Form A context. */
 export function useGetApplicationFormAContextSuspense<TData = Awaited<ReturnType<typeof getApplicationFormAContext>>, TError = ErrorType<ProblemDetails>>(
  params?: GetApplicationFormAContextParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormAContext>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormAContext>>, TError> }
+/** @summary Get authenticated Form A context. */
 export function useGetApplicationFormAContextSuspense<TData = Awaited<ReturnType<typeof getApplicationFormAContext>>, TError = ErrorType<ProblemDetails>>(
  params?: GetApplicationFormAContextParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormAContext>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get authenticated Form A context.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormAContext>>, TError> }
+/** @summary Get authenticated Form A context. */
 export function useGetApplicationFormAContextSuspense<TData = Awaited<ReturnType<typeof getApplicationFormAContext>>, TError = ErrorType<ProblemDetails>>(
  params?: GetApplicationFormAContextParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormAContext>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormAContext>>, TError> } {
 
   const queryOptions = getGetApplicationFormAContextSuspenseQueryOptions(params,options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormAContext>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -914,9 +909,10 @@ export const getApplicationFormBContext = async ( options?: Parameters<typeof cu
 
 
 export const getGetApplicationFormBContextQueryKey = () => {
-    return [
+    const queryKey = [
     'applications','form-b','context'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplicationFormBContext>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -935,37 +931,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormBContext>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormBContext>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormBContext>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetApplicationFormBContextSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplicationFormBContext>>>
 export type GetApplicationFormBContextSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get authenticated Form B context. */
 export function useGetApplicationFormBContextSuspense<TData = Awaited<ReturnType<typeof getApplicationFormBContext>>, TError = ErrorType<ProblemDetails>>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormBContext>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormBContext>>, TError> }
+/** @summary Get authenticated Form B context. */
 export function useGetApplicationFormBContextSuspense<TData = Awaited<ReturnType<typeof getApplicationFormBContext>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormBContext>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormBContext>>, TError> }
+/** @summary Get authenticated Form B context. */
 export function useGetApplicationFormBContextSuspense<TData = Awaited<ReturnType<typeof getApplicationFormBContext>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormBContext>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get authenticated Form B context.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormBContext>>, TError> }
+/** @summary Get authenticated Form B context. */
 export function useGetApplicationFormBContextSuspense<TData = Awaited<ReturnType<typeof getApplicationFormBContext>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormBContext>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormBContext>>, TError> } {
 
   const queryOptions = getGetApplicationFormBContextSuspenseQueryOptions(options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormBContext>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1002,9 +998,10 @@ export const getApplicationFormA = async (applicationId: string, options?: Param
 
 
 export const getGetApplicationFormAQueryKey = (applicationId: string,) => {
-    return [
+    const queryKey = [
     'applications',applicationId,'form-a'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplicationFormA>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -1023,37 +1020,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormA>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormA>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormA>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetApplicationFormASuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplicationFormA>>>
 export type GetApplicationFormASuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get Form A. */
 export function useGetApplicationFormASuspense<TData = Awaited<ReturnType<typeof getApplicationFormA>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormA>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormA>>, TError> }
+/** @summary Get Form A. */
 export function useGetApplicationFormASuspense<TData = Awaited<ReturnType<typeof getApplicationFormA>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormA>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormA>>, TError> }
+/** @summary Get Form A. */
 export function useGetApplicationFormASuspense<TData = Awaited<ReturnType<typeof getApplicationFormA>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormA>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Form A.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormA>>, TError> }
+/** @summary Get Form A. */
 export function useGetApplicationFormASuspense<TData = Awaited<ReturnType<typeof getApplicationFormA>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormA>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormA>>, TError> } {
 
   const queryOptions = getGetApplicationFormASuspenseQueryOptions(applicationId,options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormA>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1077,25 +1074,11 @@ export const getUpdateApplicationFormAUrl = (applicationId: string,) => {
 export const updateApplicationFormA = async (applicationId: string,
     formAWriteRequest: FormAWriteRequest, options?: Parameters<typeof customFetch>[1]): Promise<RevisionResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<RevisionResponse>(getUpdateApplicationFormAUrl(applicationId),
+  return customFetch<RevisionResponse>(getUpdateApplicationFormAUrl(applicationId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(formAWriteRequest)
   }
 );}
@@ -1138,9 +1121,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateApplicationFormAMutationError = ErrorType<ProblemDetails>
     export type UpdateApplicationFormAMutationVariables = {applicationId: string;data: FormAWriteRequest}
 
-    /**
- * @summary Update Form A.
- */
+    /** @summary Update Form A. */
 export const useUpdateApplicationFormA = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateApplicationFormA>>, TError,UpdateApplicationFormAMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1178,9 +1159,10 @@ export const getApplicationFormB = async (applicationId: string, options?: Param
 
 
 export const getGetApplicationFormBQueryKey = (applicationId: string,) => {
-    return [
+    const queryKey = [
     'applications',applicationId,'form-b'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplicationFormB>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -1199,37 +1181,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormB>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormB>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormB>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetApplicationFormBSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplicationFormB>>>
 export type GetApplicationFormBSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get Form B. */
 export function useGetApplicationFormBSuspense<TData = Awaited<ReturnType<typeof getApplicationFormB>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormB>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormB>>, TError> }
+/** @summary Get Form B. */
 export function useGetApplicationFormBSuspense<TData = Awaited<ReturnType<typeof getApplicationFormB>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormB>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormB>>, TError> }
+/** @summary Get Form B. */
 export function useGetApplicationFormBSuspense<TData = Awaited<ReturnType<typeof getApplicationFormB>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormB>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Form B.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormB>>, TError> }
+/** @summary Get Form B. */
 export function useGetApplicationFormBSuspense<TData = Awaited<ReturnType<typeof getApplicationFormB>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormB>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormB>>, TError> } {
 
   const queryOptions = getGetApplicationFormBSuspenseQueryOptions(applicationId,options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormB>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1253,25 +1235,11 @@ export const getUpdateApplicationFormBUrl = (applicationId: string,) => {
 export const updateApplicationFormB = async (applicationId: string,
     formBWriteRequest: FormBWriteRequest, options?: Parameters<typeof customFetch>[1]): Promise<RevisionResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<RevisionResponse>(getUpdateApplicationFormBUrl(applicationId),
+  return customFetch<RevisionResponse>(getUpdateApplicationFormBUrl(applicationId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(formBWriteRequest)
   }
 );}
@@ -1314,9 +1282,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateApplicationFormBMutationError = ErrorType<ProblemDetails>
     export type UpdateApplicationFormBMutationVariables = {applicationId: string;data: FormBWriteRequest}
 
-    /**
- * @summary Create or replace Form B.
- */
+    /** @summary Create or replace Form B. */
 export const useUpdateApplicationFormB = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateApplicationFormB>>, TError,UpdateApplicationFormBMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1387,9 +1353,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RefillApplicationFormBMutationError = ErrorType<ProblemDetails>
     export type RefillApplicationFormBMutationVariables = {applicationId: string}
 
-    /**
- * @summary Return Form B to editable state.
- */
+    /** @summary Return Form B to editable state. */
 export const useRefillApplicationFormB = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refillApplicationFormB>>, TError,RefillApplicationFormBMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1427,9 +1391,10 @@ export const getApplicationFormC = async (applicationId: string, options?: Param
 
 
 export const getGetApplicationFormCQueryKey = (applicationId: string,) => {
-    return [
+    const queryKey = [
     'applications',applicationId,'form-c'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplicationFormC>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -1448,37 +1413,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormC>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormC>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormC>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetApplicationFormCSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplicationFormC>>>
 export type GetApplicationFormCSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get Form C. */
 export function useGetApplicationFormCSuspense<TData = Awaited<ReturnType<typeof getApplicationFormC>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormC>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormC>>, TError> }
+/** @summary Get Form C. */
 export function useGetApplicationFormCSuspense<TData = Awaited<ReturnType<typeof getApplicationFormC>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormC>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormC>>, TError> }
+/** @summary Get Form C. */
 export function useGetApplicationFormCSuspense<TData = Awaited<ReturnType<typeof getApplicationFormC>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormC>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Form C.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormC>>, TError> }
+/** @summary Get Form C. */
 export function useGetApplicationFormCSuspense<TData = Awaited<ReturnType<typeof getApplicationFormC>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFormC>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormC>>, TError> } {
 
   const queryOptions = getGetApplicationFormCSuspenseQueryOptions(applicationId,options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormC>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1502,25 +1467,11 @@ export const getUpdateApplicationFormCUrl = (applicationId: string,) => {
 export const updateApplicationFormC = async (applicationId: string,
     formCWriteRequest: FormCWriteRequest, options?: Parameters<typeof customFetch>[1]): Promise<RevisionResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<RevisionResponse>(getUpdateApplicationFormCUrl(applicationId),
+  return customFetch<RevisionResponse>(getUpdateApplicationFormCUrl(applicationId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(formCWriteRequest)
   }
 );}
@@ -1563,9 +1514,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateApplicationFormCMutationError = ErrorType<ProblemDetails>
     export type UpdateApplicationFormCMutationVariables = {applicationId: string;data: FormCWriteRequest}
 
-    /**
- * @summary Create or replace Form C.
- */
+    /** @summary Create or replace Form C. */
 export const useUpdateApplicationFormC = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateApplicationFormC>>, TError,UpdateApplicationFormCMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1637,9 +1586,10 @@ export const getApplicationSupervisorReview = async (applicationId: string,
 
 export const getGetApplicationSupervisorReviewQueryKey = (applicationId: string,
     params?: GetApplicationSupervisorReviewParams,) => {
-    return [
+    const queryKey = [
     'applications',applicationId,'supervisor-review', ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplicationSupervisorReview>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -1659,41 +1609,41 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetApplicationSupervisorReviewSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplicationSupervisorReview>>>
 export type GetApplicationSupervisorReviewSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get the anonymous supervisor review view. */
 export function useGetApplicationSupervisorReviewSuspense<TData = Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string,
     params: GetApplicationSupervisorReviewParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError> }
+/** @summary Get the anonymous supervisor review view. */
 export function useGetApplicationSupervisorReviewSuspense<TData = Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string,
     params: GetApplicationSupervisorReviewParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError> }
+/** @summary Get the anonymous supervisor review view. */
 export function useGetApplicationSupervisorReviewSuspense<TData = Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string,
     params: GetApplicationSupervisorReviewParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get the anonymous supervisor review view.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError> }
+/** @summary Get the anonymous supervisor review view. */
 export function useGetApplicationSupervisorReviewSuspense<TData = Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError = ErrorType<ProblemDetails>>(
  applicationId: string,
     params: GetApplicationSupervisorReviewParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError> } {
 
   const queryOptions = getGetApplicationSupervisorReviewSuspenseQueryOptions(applicationId,params,options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationSupervisorReview>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1717,25 +1667,11 @@ export const getUpdateApplicationSupervisorReviewDecisionUrl = (applicationId: s
 export const updateApplicationSupervisorReviewDecision = async (applicationId: string,
     supervisorDecisionRequest: SupervisorDecisionRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<void>(getUpdateApplicationSupervisorReviewDecisionUrl(applicationId),
+  return customFetch<void>(getUpdateApplicationSupervisorReviewDecisionUrl(applicationId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(supervisorDecisionRequest)
   }
 );}
@@ -1778,9 +1714,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateApplicationSupervisorReviewDecisionMutationError = ErrorType<ProblemDetails>
     export type UpdateApplicationSupervisorReviewDecisionMutationVariables = {applicationId: string;data: SupervisorDecisionRequest}
 
-    /**
- * @summary Accept or reject an application as the anonymous supervisor.
- */
+    /** @summary Accept or reject an application as the anonymous supervisor. */
 export const useUpdateApplicationSupervisorReviewDecision = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateApplicationSupervisorReviewDecision>>, TError,UpdateApplicationSupervisorReviewDecisionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1851,9 +1785,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ResendApplicationSupervisorReviewInvitationMutationError = ErrorType<ProblemDetails>
     export type ResendApplicationSupervisorReviewInvitationMutationVariables = {applicationId: string}
 
-    /**
- * @summary Send the supervisor review link again to the saved supervisor email.
- */
+    /** @summary Send the supervisor review link again to the saved supervisor email. */
 export const useResendApplicationSupervisorReviewInvitation = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendApplicationSupervisorReviewInvitation>>, TError,ResendApplicationSupervisorReviewInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1878,25 +1810,11 @@ export const useResendApplicationSupervisorReviewInvitation = <TError = ErrorTyp
 export const updateApplicationSupervisorEmail = async (applicationId: string,
     supervisorEmailUpdateRequest: SupervisorEmailUpdateRequest, options?: Parameters<typeof customFetch>[1]): Promise<RevisionResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<RevisionResponse>(getUpdateApplicationSupervisorEmailUrl(applicationId),
+  return customFetch<RevisionResponse>(getUpdateApplicationSupervisorEmailUrl(applicationId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(supervisorEmailUpdateRequest)
   }
 );}
@@ -1939,9 +1857,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateApplicationSupervisorEmailMutationError = ErrorType<HttpValidationProblemDetails | ProblemDetails>
     export type UpdateApplicationSupervisorEmailMutationVariables = {applicationId: string;data: SupervisorEmailUpdateRequest}
 
-    /**
- * @summary Correct the supervisor email as the cruise manager and send a new review link.
- */
+    /** @summary Correct the supervisor email as the cruise manager and send a new review link. */
 export const useUpdateApplicationSupervisorEmail = <TError = ErrorType<HttpValidationProblemDetails | ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateApplicationSupervisorEmail>>, TError,UpdateApplicationSupervisorEmailMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<

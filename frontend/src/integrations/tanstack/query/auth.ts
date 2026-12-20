@@ -34,7 +34,7 @@ async function fetchCurrentUser(): Promise<UserResponse | null> {
 }
 
 export function currentUserQueryOptions() {
-  return queryOptions({
+  return queryOptions<UserResponse | null>({
     queryKey: getGetCurrentUserQueryKey(),
     queryFn: fetchCurrentUser,
     refetchOnWindowFocus: true,
@@ -43,7 +43,7 @@ export function currentUserQueryOptions() {
 }
 
 export function clearAccountQueries(queryClient: QueryClient, user: UserResponse | null = null) {
-  const currentUserQueryKey = getGetCurrentUserQueryKey();
+  const currentUserQueryKey = currentUserQueryOptions().queryKey;
   void queryClient.cancelQueries({ queryKey: currentUserQueryKey, exact: true });
   queryClient.removeQueries({ predicate: (query) => query.queryHash !== hashKey(currentUserQueryKey) });
   queryClient.setQueryData(currentUserQueryKey, user);

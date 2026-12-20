@@ -21,19 +21,18 @@
   },
   "devDependencies": {
     "@socketsecurity/bun-security-scanner": "1.1.3",
-    "lefthook": "^2.1.14",
+    "lefthook": "^2.3.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
     "vite-plus": "1.10.0"
   },
   "overrides": {
-    "@typescript-eslint/typescript-estree": {
+    "archiver-node": {
       "minimatch": "^11.0.8"
     },
-    "glob": "^14.0.3",
     "playwright": "1.66.0",
-    "seroval": "~1.9.0",
-    "seroval-plugins": "~1.9.0",
-    "undici": "^7.30.1",
+    "readdir-glob": {
+      "minimatch": "^11.0.8"
+    },
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
     "vitest": "5.1.2"
   },

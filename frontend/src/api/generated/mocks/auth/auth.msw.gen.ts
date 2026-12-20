@@ -7,10 +7,17 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import type {
+  LoginRequest,
+  RegisterAccountRequest,
+  RequestPasswordResetRequest,
+  ResendConfirmationEmailRequest,
+  ResetPasswordRequest,
   TokenResponse
 } from '../../schemas';
 
@@ -24,8 +31,8 @@ export const getGetCurrentSessionResponseTokenResponseMock = (overrideResponse: 
 export const getGetCurrentSessionResponseMock = (): null | TokenResponse => (faker.helpers.arrayElement([null,{...getGetCurrentSessionResponseTokenResponseMock()},]))
 
 
-export const getLoginMockHandler = (overrideResponse?: TokenResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<TokenResponse> | TokenResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/auth/login', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getLoginMockHandler = (overrideResponse?: TokenResponse | ((info: Parameters<HttpResponseResolver<PathParams, LoginRequest>>[0]) => Promise<TokenResponse> | TokenResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, LoginRequest>('*/api/auth/login', async (info: Parameters<HttpResponseResolver<PathParams, LoginRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -36,8 +43,8 @@ export const getLoginMockHandler = (overrideResponse?: TokenResponse | ((info: P
   }, options)
 }
 
-export const getRefreshTokensMockHandler = (overrideResponse?: TokenResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<TokenResponse> | TokenResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/auth/refresh', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getRefreshTokensMockHandler = (overrideResponse?: TokenResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TokenResponse> | TokenResponse), options?: RequestHandlerOptions) => {
+  return http.post('*/api/auth/refresh', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -48,8 +55,8 @@ export const getRefreshTokensMockHandler = (overrideResponse?: TokenResponse | (
   }, options)
 }
 
-export const getGetCurrentSessionMockHandler = (overrideResponse?: null | TokenResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<null | TokenResponse> | null | TokenResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/auth/session', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetCurrentSessionMockHandler = (overrideResponse?: null | TokenResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<null | TokenResponse> | null | TokenResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/auth/session', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -60,8 +67,8 @@ export const getGetCurrentSessionMockHandler = (overrideResponse?: null | TokenR
   }, options)
 }
 
-export const getLogoutMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post('*/api/auth/logout', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getLogoutMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post('*/api/auth/logout', async (info: Parameters<HttpResponseResolver>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -70,8 +77,8 @@ export const getLogoutMockHandler = (overrideResponse?: void | ((info: Parameter
   }, options)
 }
 
-export const getRegisterAccountMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post('*/api/auth/register', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getRegisterAccountMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, RegisterAccountRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, RegisterAccountRequest>('*/api/auth/register', async (info: Parameters<HttpResponseResolver<PathParams, RegisterAccountRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -80,8 +87,8 @@ export const getRegisterAccountMockHandler = (overrideResponse?: void | ((info: 
   }, options)
 }
 
-export const getConfirmEmailMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.get('*/api/auth/confirm-email', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getConfirmEmailMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.get('*/api/auth/confirm-email', async (info: Parameters<HttpResponseResolver>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -90,8 +97,8 @@ export const getConfirmEmailMockHandler = (overrideResponse?: void | ((info: Par
   }, options)
 }
 
-export const getResendConfirmationEmailMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post('*/api/auth/resend-confirmation-email', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getResendConfirmationEmailMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, ResendConfirmationEmailRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, ResendConfirmationEmailRequest>('*/api/auth/resend-confirmation-email', async (info: Parameters<HttpResponseResolver<PathParams, ResendConfirmationEmailRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -100,8 +107,8 @@ export const getResendConfirmationEmailMockHandler = (overrideResponse?: void | 
   }, options)
 }
 
-export const getRequestPasswordResetMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post('*/api/auth/password-reset-request', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getRequestPasswordResetMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, RequestPasswordResetRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, RequestPasswordResetRequest>('*/api/auth/password-reset-request', async (info: Parameters<HttpResponseResolver<PathParams, RequestPasswordResetRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -110,8 +117,8 @@ export const getRequestPasswordResetMockHandler = (overrideResponse?: void | ((i
   }, options)
 }
 
-export const getResetPasswordMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post('*/api/auth/password-reset', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getResetPasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, ResetPasswordRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, ResetPasswordRequest>('*/api/auth/password-reset', async (info: Parameters<HttpResponseResolver<PathParams, ResetPasswordRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

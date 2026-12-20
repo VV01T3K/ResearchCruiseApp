@@ -39,6 +39,26 @@ import type { ErrorType } from '../../fetch.ts';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -82,9 +102,10 @@ export const getCurrentUser = async ( options?: Parameters<typeof customFetch>[1
 
 
 export const getGetCurrentUserQueryKey = () => {
-    return [
+    const queryKey = [
     'users','me'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCurrentUser>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -103,37 +124,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUser>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetCurrentUserSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>
 export type GetCurrentUserSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get the current account. */
 export function useGetCurrentUserSuspense<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<ProblemDetails>>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUser>>, TError> }
+/** @summary Get the current account. */
 export function useGetCurrentUserSuspense<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUser>>, TError> }
+/** @summary Get the current account. */
 export function useGetCurrentUserSuspense<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get the current account.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUser>>, TError> }
+/** @summary Get the current account. */
 export function useGetCurrentUserSuspense<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUser>>, TError> } {
 
   const queryOptions = getGetCurrentUserSuspenseQueryOptions(options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUser>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -156,25 +177,11 @@ export const getChangeCurrentUserPasswordUrl = () => {
  */
 export const changeCurrentUserPassword = async (changePasswordRequest: ChangePasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<void>(getChangeCurrentUserPasswordUrl(),
+  return customFetch<void>(getChangeCurrentUserPasswordUrl(),
   {
     ...options,
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(changePasswordRequest)
   }
 );}
@@ -217,9 +224,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ChangeCurrentUserPasswordMutationError = ErrorType<ProblemDetails>
     export type ChangeCurrentUserPasswordMutationVariables = {data: ChangePasswordRequest}
 
-    /**
- * @summary Change the current account password.
- */
+    /** @summary Change the current account password. */
 export const useChangeCurrentUserPassword = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeCurrentUserPassword>>, TError,ChangeCurrentUserPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -257,9 +262,10 @@ export const getCurrentUserCruiseEffects = async ( options?: Parameters<typeof c
 
 
 export const getGetCurrentUserCruiseEffectsQueryKey = () => {
-    return [
+    const queryKey = [
     'users','me','cruise-effects'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -278,37 +284,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetCurrentUserCruiseEffectsSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>>
 export type GetCurrentUserCruiseEffectsSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get cruise effects for the current user. */
 export function useGetCurrentUserCruiseEffectsSuspense<TData = Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError = ErrorType<ProblemDetails>>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError> }
+/** @summary Get cruise effects for the current user. */
 export function useGetCurrentUserCruiseEffectsSuspense<TData = Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError> }
+/** @summary Get cruise effects for the current user. */
 export function useGetCurrentUserCruiseEffectsSuspense<TData = Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get cruise effects for the current user.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError> }
+/** @summary Get cruise effects for the current user. */
 export function useGetCurrentUserCruiseEffectsSuspense<TData = Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError> } {
 
   const queryOptions = getGetCurrentUserCruiseEffectsSuspenseQueryOptions(options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUserCruiseEffects>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -345,9 +351,10 @@ export const getCurrentUserPublications = async ( options?: Parameters<typeof cu
 
 
 export const getGetCurrentUserPublicationsQueryKey = () => {
-    return [
+    const queryKey = [
     'users','me','publications'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCurrentUserPublications>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -366,37 +373,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUserPublications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUserPublications>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUserPublications>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetCurrentUserPublicationsSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentUserPublications>>>
 export type GetCurrentUserPublicationsSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get the current user's publications. */
 export function useGetCurrentUserPublicationsSuspense<TData = Awaited<ReturnType<typeof getCurrentUserPublications>>, TError = ErrorType<ProblemDetails>>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUserPublications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUserPublications>>, TError> }
+/** @summary Get the current user's publications. */
 export function useGetCurrentUserPublicationsSuspense<TData = Awaited<ReturnType<typeof getCurrentUserPublications>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUserPublications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUserPublications>>, TError> }
+/** @summary Get the current user's publications. */
 export function useGetCurrentUserPublicationsSuspense<TData = Awaited<ReturnType<typeof getCurrentUserPublications>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUserPublications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get the current user's publications.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUserPublications>>, TError> }
+/** @summary Get the current user's publications. */
 export function useGetCurrentUserPublicationsSuspense<TData = Awaited<ReturnType<typeof getCurrentUserPublications>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCurrentUserPublications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUserPublications>>, TError> } {
 
   const queryOptions = getGetCurrentUserPublicationsSuspenseQueryOptions(options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUserPublications>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -466,9 +473,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteAllCurrentUserPublicationsMutationError = ErrorType<ProblemDetails>
 
 
-    /**
- * @summary Delete all publications from the current user.
- */
+    /** @summary Delete all publications from the current user. */
 export const useDeleteAllCurrentUserPublications = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAllCurrentUserPublications>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -492,25 +497,11 @@ export const useDeleteAllCurrentUserPublications = <TError = ErrorType<ProblemDe
  */
 export const importCurrentUserPublications = async (importPublicationRequest: ImportPublicationRequest[], options?: Parameters<typeof customFetch>[1]): Promise<ImportPublicationsResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<ImportPublicationsResponse>(getImportCurrentUserPublicationsUrl(),
+  return customFetch<ImportPublicationsResponse>(getImportCurrentUserPublicationsUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(importPublicationRequest)
   }
 );}
@@ -553,9 +544,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ImportCurrentUserPublicationsMutationError = ErrorType<ProblemDetails>
     export type ImportCurrentUserPublicationsMutationVariables = {data: ImportPublicationRequest[]}
 
-    /**
- * @summary Import publications for the current user.
- */
+    /** @summary Import publications for the current user. */
 export const useImportCurrentUserPublications = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importCurrentUserPublications>>, TError,ImportCurrentUserPublicationsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -626,9 +615,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteCurrentUserPublicationMutationError = ErrorType<ProblemDetails>
     export type DeleteCurrentUserPublicationMutationVariables = {publicationId: string}
 
-    /**
- * @summary Delete one publication from the current user.
- */
+    /** @summary Delete one publication from the current user. */
 export const useDeleteCurrentUserPublication = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCurrentUserPublication>>, TError,DeleteCurrentUserPublicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -666,9 +653,10 @@ export const getUsers = async ( options?: Parameters<typeof customFetch>[1]): Pr
 
 
 export const getGetUsersQueryKey = () => {
-    return [
+    const queryKey = [
     'users'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getUsers>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -687,37 +675,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getUsers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getUsers>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsers>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetUsersSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getUsers>>>
 export type GetUsersSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get manageable users. */
 export function useGetUsersSuspense<TData = Awaited<ReturnType<typeof getUsers>>, TError = ErrorType<ProblemDetails>>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsers>>, TError> }
+/** @summary Get manageable users. */
 export function useGetUsersSuspense<TData = Awaited<ReturnType<typeof getUsers>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsers>>, TError> }
+/** @summary Get manageable users. */
 export function useGetUsersSuspense<TData = Awaited<ReturnType<typeof getUsers>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get manageable users.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsers>>, TError> }
+/** @summary Get manageable users. */
 export function useGetUsersSuspense<TData = Awaited<ReturnType<typeof getUsers>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsers>>, TError> } {
 
   const queryOptions = getGetUsersSuspenseQueryOptions(options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsers>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -740,25 +728,11 @@ export const getCreateUserUrl = () => {
  */
 export const createUser = async (createUserRequest: CreateUserRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<void>(getCreateUserUrl(),
+  return customFetch<void>(getCreateUserUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(createUserRequest)
   }
 );}
@@ -801,9 +775,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateUserMutationError = ErrorType<ProblemDetails>
     export type CreateUserMutationVariables = {data: CreateUserRequest}
 
-    /**
- * @summary Create a user account.
- */
+    /** @summary Create a user account. */
 export const useCreateUser = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,CreateUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -841,9 +813,10 @@ export const getAvailableCruiseManagers = async ( options?: Parameters<typeof cu
 
 
 export const getGetAvailableCruiseManagersQueryKey = () => {
-    return [
+    const queryKey = [
     'users','available-cruise-managers'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAvailableCruiseManagers>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -862,37 +835,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetAvailableCruiseManagersSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getAvailableCruiseManagers>>>
 export type GetAvailableCruiseManagersSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get users available as cruise managers. */
 export function useGetAvailableCruiseManagersSuspense<TData = Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError = ErrorType<ProblemDetails>>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError> }
+/** @summary Get users available as cruise managers. */
 export function useGetAvailableCruiseManagersSuspense<TData = Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError> }
+/** @summary Get users available as cruise managers. */
 export function useGetAvailableCruiseManagersSuspense<TData = Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get users available as cruise managers.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError> }
+/** @summary Get users available as cruise managers. */
 export function useGetAvailableCruiseManagersSuspense<TData = Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError> } {
 
   const queryOptions = getGetAvailableCruiseManagersSuspenseQueryOptions(options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAvailableCruiseManagers>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -916,25 +889,11 @@ export const getUpdateUserUrl = (userId: string,) => {
 export const updateUser = async (userId: string,
     updateUserRequest: UpdateUserRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<void>(getUpdateUserUrl(userId),
+  return customFetch<void>(getUpdateUserUrl(userId),
   {
     ...options,
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(updateUserRequest)
   }
 );}
@@ -977,9 +936,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateUserMutationError = ErrorType<ProblemDetails>
     export type UpdateUserMutationVariables = {userId: string;data: UpdateUserRequest}
 
-    /**
- * @summary Update a managed user.
- */
+    /** @summary Update a managed user. */
 export const useUpdateUser = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1050,9 +1007,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteUserMutationError = ErrorType<ProblemDetails>
     export type DeleteUserMutationVariables = {userId: string}
 
-    /**
- * @summary Delete a managed user.
- */
+    /** @summary Delete a managed user. */
 export const useDeleteUser = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteUser>>, TError,DeleteUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1123,9 +1078,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AcceptUserMutationError = ErrorType<ProblemDetails>
     export type AcceptUserMutationVariables = {userId: string}
 
-    /**
- * @summary Accept a managed user.
- */
+    /** @summary Accept a managed user. */
 export const useAcceptUser = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptUser>>, TError,AcceptUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1196,9 +1149,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeactivateUserMutationError = ErrorType<ProblemDetails>
     export type DeactivateUserMutationVariables = {userId: string}
 
-    /**
- * @summary Deactivate a managed user.
- */
+    /** @summary Deactivate a managed user. */
 export const useDeactivateUser = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deactivateUser>>, TError,DeactivateUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1271,9 +1222,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AddUserRoleMutationError = ErrorType<ProblemDetails>
     export type AddUserRoleMutationVariables = {userId: string;roleName: string}
 
-    /**
- * @summary Add a role to a managed user.
- */
+    /** @summary Add a role to a managed user. */
 export const useAddUserRole = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addUserRole>>, TError,AddUserRoleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1346,9 +1295,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RemoveUserRoleMutationError = ErrorType<ProblemDetails>
     export type RemoveUserRoleMutationVariables = {userId: string;roleName: string}
 
-    /**
- * @summary Remove a role from a managed user.
- */
+    /** @summary Remove a role from a managed user. */
 export const useRemoveUserRole = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeUserRole>>, TError,RemoveUserRoleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1373,25 +1320,11 @@ export const useRemoveUserRole = <TError = ErrorType<ProblemDetails>,
 export const replaceUserRole = async (userId: string,
     replaceUserRoleRequest: ReplaceUserRoleRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<void>(getReplaceUserRoleUrl(userId),
+  return customFetch<void>(getReplaceUserRoleUrl(userId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(replaceUserRoleRequest)
   }
 );}
@@ -1434,9 +1367,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ReplaceUserRoleMutationError = ErrorType<ProblemDetails>
     export type ReplaceUserRoleMutationVariables = {userId: string;data: ReplaceUserRoleRequest}
 
-    /**
- * @summary Replace all roles of a managed user with a single role.
- */
+    /** @summary Replace all roles of a managed user with a single role. */
 export const useReplaceUserRole = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceUserRole>>, TError,ReplaceUserRoleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1474,9 +1405,10 @@ export const getUserAssignments = async (userId: string, options?: Parameters<ty
 
 
 export const getGetUserAssignmentsQueryKey = (userId: string,) => {
-    return [
+    const queryKey = [
     'users',userId,'assignments'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getUserAssignments>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -1495,37 +1427,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getUserAssignments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getUserAssignments>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUserAssignments>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetUserAssignmentsSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getUserAssignments>>>
 export type GetUserAssignmentsSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get the applications and cruises a managed user leads or deputizes, before their role or account changes. */
 export function useGetUserAssignmentsSuspense<TData = Awaited<ReturnType<typeof getUserAssignments>>, TError = ErrorType<ProblemDetails>>(
  userId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getUserAssignments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUserAssignments>>, TError> }
+/** @summary Get the applications and cruises a managed user leads or deputizes, before their role or account changes. */
 export function useGetUserAssignmentsSuspense<TData = Awaited<ReturnType<typeof getUserAssignments>>, TError = ErrorType<ProblemDetails>>(
  userId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getUserAssignments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUserAssignments>>, TError> }
+/** @summary Get the applications and cruises a managed user leads or deputizes, before their role or account changes. */
 export function useGetUserAssignmentsSuspense<TData = Awaited<ReturnType<typeof getUserAssignments>>, TError = ErrorType<ProblemDetails>>(
  userId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getUserAssignments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get the applications and cruises a managed user leads or deputizes, before their role or account changes.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUserAssignments>>, TError> }
+/** @summary Get the applications and cruises a managed user leads or deputizes, before their role or account changes. */
 export function useGetUserAssignmentsSuspense<TData = Awaited<ReturnType<typeof getUserAssignments>>, TError = ErrorType<ProblemDetails>>(
  userId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getUserAssignments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUserAssignments>>, TError> } {
 
   const queryOptions = getGetUserAssignmentsSuspenseQueryOptions(userId,options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUserAssignments>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

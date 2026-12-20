@@ -46,6 +46,26 @@ import type { ErrorType } from '../../fetch.ts';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -89,9 +109,10 @@ export const getCruises = async ( options?: Parameters<typeof customFetch>[1]): 
 
 
 export const getGetCruisesQueryKey = () => {
-    return [
+    const queryKey = [
     'cruises'
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCruises>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -110,37 +131,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCruises>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCruises>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruises>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetCruisesSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getCruises>>>
 export type GetCruisesSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get visible cruises. */
 export function useGetCruisesSuspense<TData = Awaited<ReturnType<typeof getCruises>>, TError = ErrorType<ProblemDetails>>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCruises>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruises>>, TError> }
+/** @summary Get visible cruises. */
 export function useGetCruisesSuspense<TData = Awaited<ReturnType<typeof getCruises>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCruises>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruises>>, TError> }
+/** @summary Get visible cruises. */
 export function useGetCruisesSuspense<TData = Awaited<ReturnType<typeof getCruises>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCruises>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get visible cruises.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruises>>, TError> }
+/** @summary Get visible cruises. */
 export function useGetCruisesSuspense<TData = Awaited<ReturnType<typeof getCruises>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCruises>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruises>>, TError> } {
 
   const queryOptions = getGetCruisesSuspenseQueryOptions(options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruises>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -163,25 +184,11 @@ export const getCreateCruiseUrl = () => {
  */
 export const createCruise = async (createRequest: CreateRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<void>(getCreateCruiseUrl(),
+  return customFetch<void>(getCreateCruiseUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(createRequest)
   }
 );}
@@ -224,9 +231,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateCruiseMutationError = ErrorType<ProblemDetails>
     export type CreateCruiseMutationVariables = {data: CreateRequest}
 
-    /**
- * @summary Create a cruise.
- */
+    /** @summary Create a cruise. */
 export const useCreateCruise = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCruise>>, TError,CreateCruiseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -264,9 +269,10 @@ export const getCruise = async (cruiseId: string, options?: Parameters<typeof cu
 
 
 export const getGetCruiseQueryKey = (cruiseId: string,) => {
-    return [
+    const queryKey = [
     'cruises',cruiseId
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCruise>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -285,37 +291,37 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCruise>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCruise>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruise>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
 }
 
 export type GetCruiseSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getCruise>>>
 export type GetCruiseSuspenseQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get one visible cruise. */
 export function useGetCruiseSuspense<TData = Awaited<ReturnType<typeof getCruise>>, TError = ErrorType<ProblemDetails>>(
  cruiseId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCruise>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruise>>, TError> }
+/** @summary Get one visible cruise. */
 export function useGetCruiseSuspense<TData = Awaited<ReturnType<typeof getCruise>>, TError = ErrorType<ProblemDetails>>(
  cruiseId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCruise>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruise>>, TError> }
+/** @summary Get one visible cruise. */
 export function useGetCruiseSuspense<TData = Awaited<ReturnType<typeof getCruise>>, TError = ErrorType<ProblemDetails>>(
  cruiseId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCruise>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get one visible cruise.
- */
-
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruise>>, TError> }
+/** @summary Get one visible cruise. */
 export function useGetCruiseSuspense<TData = Awaited<ReturnType<typeof getCruise>>, TError = ErrorType<ProblemDetails>>(
  cruiseId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getCruise>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruise>>, TError> } {
 
   const queryOptions = getGetCruiseSuspenseQueryOptions(cruiseId,options)
 
-  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruise>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -339,25 +345,11 @@ export const getUpdateCruiseUrl = (cruiseId: string,) => {
 export const updateCruise = async (cruiseId: string,
     updateRequest: UpdateRequest, options?: Parameters<typeof customFetch>[1]): Promise<RevisionResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<RevisionResponse>(getUpdateCruiseUrl(cruiseId),
+  return customFetch<RevisionResponse>(getUpdateCruiseUrl(cruiseId),
   {
     ...options,
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(updateRequest)
   }
 );}
@@ -400,9 +392,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateCruiseMutationError = ErrorType<ProblemDetails>
     export type UpdateCruiseMutationVariables = {cruiseId: string;data: UpdateRequest}
 
-    /**
- * @summary Update a cruise.
- */
+    /** @summary Update a cruise. */
 export const useUpdateCruise = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCruise>>, TError,UpdateCruiseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -482,9 +472,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteCruiseMutationError = ErrorType<ProblemDetails>
     export type DeleteCruiseMutationVariables = {cruiseId: string;params?: DeleteCruiseParams}
 
-    /**
- * @summary Delete a cruise.
- */
+    /** @summary Delete a cruise. */
 export const useDeleteCruise = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCruise>>, TError,DeleteCruiseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -564,9 +552,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ConfirmCruiseMutationError = ErrorType<ProblemDetails>
     export type ConfirmCruiseMutationVariables = {cruiseId: string;params?: ConfirmCruiseParams}
 
-    /**
- * @summary Confirm a cruise.
- */
+    /** @summary Confirm a cruise. */
 export const useConfirmCruise = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCruise>>, TError,ConfirmCruiseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -646,9 +632,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RemoveCruiseConfirmationMutationError = ErrorType<ProblemDetails>
     export type RemoveCruiseConfirmationMutationVariables = {cruiseId: string;params?: RemoveCruiseConfirmationParams}
 
-    /**
- * @summary Revert the latest cruise lifecycle state.
- */
+    /** @summary Revert the latest cruise lifecycle state. */
 export const useRemoveCruiseConfirmation = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeCruiseConfirmation>>, TError,RemoveCruiseConfirmationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -728,9 +712,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CompleteCruiseMutationError = ErrorType<ProblemDetails>
     export type CompleteCruiseMutationVariables = {cruiseId: string;params?: CompleteCruiseParams}
 
-    /**
- * @summary Mark a cruise as completed.
- */
+    /** @summary Mark a cruise as completed. */
 export const useCompleteCruise = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeCruise>>, TError,CompleteCruiseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -801,9 +783,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AutoPlanCruisesMutationError = ErrorType<ProblemDetails>
 
 
-    /**
- * @summary Automatically plan eligible cruises.
- */
+    /** @summary Automatically plan eligible cruises. */
 export const useAutoPlanCruises = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof autoPlanCruises>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -848,9 +828,10 @@ export const getCruiseBlockades = async (params: GetCruiseBlockadesParams, optio
 
 
 export const getGetCruiseBlockadesQueryKey = (params?: GetCruiseBlockadesParams,) => {
-    return [
+    const queryKey = [
     'cruises','blockades', ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCruiseBlockades>>, ErrorType<ProblemDetails>>;
     }
 
 
@@ -869,13 +850,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCruiseBlockades>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCruiseBlockades>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruiseBlockades>>, TError> }
 }
 
 export type GetCruiseBlockadesQueryResult = NonNullable<Awaited<ReturnType<typeof getCruiseBlockades>>>
 export type GetCruiseBlockadesQueryError = ErrorType<ProblemDetails>
 
 
+/** @summary Get blockade periods for a year. */
 export function useGetCruiseBlockades<TData = Awaited<ReturnType<typeof getCruiseBlockades>>, TError = ErrorType<ProblemDetails>>(
  params: GetCruiseBlockadesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCruiseBlockades>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -885,7 +867,8 @@ export function useGetCruiseBlockades<TData = Awaited<ReturnType<typeof getCruis
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruiseBlockades>>, TError> }
+/** @summary Get blockade periods for a year. */
 export function useGetCruiseBlockades<TData = Awaited<ReturnType<typeof getCruiseBlockades>>, TError = ErrorType<ProblemDetails>>(
  params: GetCruiseBlockadesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCruiseBlockades>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -895,23 +878,21 @@ export function useGetCruiseBlockades<TData = Awaited<ReturnType<typeof getCruis
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruiseBlockades>>, TError> }
+/** @summary Get blockade periods for a year. */
 export function useGetCruiseBlockades<TData = Awaited<ReturnType<typeof getCruiseBlockades>>, TError = ErrorType<ProblemDetails>>(
  params: GetCruiseBlockadesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCruiseBlockades>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get blockade periods for a year.
- */
-
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruiseBlockades>>, TError> }
+/** @summary Get blockade periods for a year. */
 export function useGetCruiseBlockades<TData = Awaited<ReturnType<typeof getCruiseBlockades>>, TError = ErrorType<ProblemDetails>>(
  params: GetCruiseBlockadesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCruiseBlockades>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruiseBlockades>>, TError> } {
 
   const queryOptions = getGetCruiseBlockadesQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCruiseBlockades>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
