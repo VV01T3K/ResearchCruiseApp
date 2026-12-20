@@ -98,7 +98,7 @@ test('a login whose profile cannot load is revoked and can be retried', async ({
   );
   await page.goto('/login');
   await logIn(page);
-  await expect(page.getByText('Profil chwilowo niedostępny', { exact: true })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Profil chwilowo niedostępny');
   await expect.poll(() => requests.bodies('POST /auth/logout')).toHaveLength(1);
 
   await logIn(page);
@@ -277,16 +277,35 @@ test('a failed password reset request can be retried and confirms where the link
   ]);
 });
 
-test('password reset carries the emailed token and the new password', async ({ page, network, requests }) => {
-  network.use(getResetPasswordMockHandler());
+test('a failed password reset keeps the new password and retries with the emailed token', async ({
+  page,
+  network,
+  requests,
+}) => {
+  network.use(
+    getResetPasswordMockHandler(fail(400, { detail: 'Link do resetowania hasła wygasł.' }), { once: true }),
+    getResetPasswordMockHandler()
+  );
   await page.goto('/reset-password?emailBase64=email-token&resetCode=reset-token');
-  await page.getByLabel('Hasło', { exact: true }).fill('StrongPass1!');
-  await page.getByLabel('Potwierdź hasło').fill('StrongPass1!');
-  await page.getByRole('button', { name: 'Zmień hasło' }).click();
+  const password = page.getByLabel('Hasło', { exact: true });
+  const confirm = page.getByLabel('Potwierdź hasło');
+  await password.fill('StrongPass1!');
+  await confirm.fill('StrongPass1!');
+  const change = page.getByRole('button', { name: 'Zmień hasło' });
+  await change.click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(password).toHaveValue('StrongPass1!');
+  await expect(confirm).toHaveValue('StrongPass1!');
+
+  await change.click();
   await expect(page.getByText('Hasło zostało zmienione')).toBeVisible();
-  expect(requests.bodies('POST /auth/password-reset')).toEqual([
-    { emailBase64: 'email-token', resetCode: 'reset-token', password: 'StrongPass1!', passwordConfirm: 'StrongPass1!' },
-  ]);
+  const body = {
+    emailBase64: 'email-token',
+    resetCode: 'reset-token',
+    password: 'StrongPass1!',
+    passwordConfirm: 'StrongPass1!',
+  };
+  expect(requests.bodies('POST /auth/password-reset')).toEqual([body, body]);
 });
 
 test('a reset link without parameters shows the error page instead of redirecting', async ({ page }) => {
@@ -298,6 +317,6 @@ test('a reset link without parameters shows the error page instead of redirectin
 test('email confirmation sends the link parameters', async ({ page, network, requests }) => {
   network.use(getConfirmEmailMockHandler());
   await page.goto(`/confirm-email?userId=${admin.id}&code=confirmation-token`);
-  await expect(page.getByText('Email został potwierdzony', { exact: true })).toBeVisible();
+  await expect(page.getByText('E-mail został potwierdzony', { exact: true })).toBeVisible();
   expect(requests.queries('GET /auth/confirm-email')).toEqual([{ userId: admin.id, code: 'confirmation-token' }]);
 });
