@@ -896,7 +896,7 @@ test('cruise table filters by part of the number and by Polish month or year', a
   await expect(rows).toHaveCount(8);
   await page.getByRole('tab', { name: 'Lista rejsów' }).focus();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('tabpanel')).not.toBeFocused();
+  await expect(page.getByRole('button', { name: 'Dodaj rejsy automatycznie' })).toBeFocused();
 
   await page.getByRole('button', { name: 'Sortuj i filtruj: Numer' }).click();
   await expect(page.getByRole('textbox', { name: 'Numer' })).toBeFocused();
@@ -920,4 +920,8 @@ test('cruise table filters by part of the number and by Polish month or year', a
   await expect(rows).toHaveCount(7);
   await year.click();
   await expect(rows).toHaveCount(1);
+  // Enter picks the found month, not the year above it.
+  await page.getByRole('combobox').fill('luty 2025');
+  await page.getByRole('combobox').press('Enter');
+  await expect(rows).toHaveCount(2);
 });

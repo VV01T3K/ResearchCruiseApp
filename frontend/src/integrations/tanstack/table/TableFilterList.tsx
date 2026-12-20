@@ -58,9 +58,10 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
   });
   const wholeGroups = groups?.map(({ whole }) => whole) ?? [];
 
+  const query = search.trim().toLocaleLowerCase();
   const visibleOptions = React.useMemo(
-    () => options.filter(({ label }) => label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),
-    [options, search]
+    () => options.filter(({ label }) => label.toLocaleLowerCase().includes(query)),
+    [options, query]
   );
   function setFilter(values: string[]) {
     column.setFilterValue(values.length ? values : undefined);
@@ -162,7 +163,8 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
             filteredItems={
               groups?.flatMap(({ value, items: [whole, ...rest] }) => {
                 const shown = rest.filter((option) => visibleOptions.includes(option));
-                return shown.length ? [{ value, items: [whole, ...shown] }] : [];
+                const items = whole.label.toLocaleLowerCase().includes(query) ? [whole, ...shown] : shown;
+                return shown.length ? [{ value, items }] : [];
               }) ?? visibleOptions
             }
             value={[
