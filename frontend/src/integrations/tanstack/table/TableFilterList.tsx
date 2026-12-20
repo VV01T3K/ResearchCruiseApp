@@ -61,7 +61,7 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
         const footer = (
           <div className="flex items-center justify-between gap-2 border-t border-border-muted px-3 py-2">
             <span role="status" className="text-xs font-normal text-muted-foreground tabular-nums">
-              {!inputType && !isShortList && `Wybrano: ${filterValue.length} z ${options.length}`}
+              {!inputType && `Wybrano: ${filterValue.length} z ${options.length}`}
             </span>
             <Button variant="primaryOutline" size="xs" disabled={!filterValue.length} onClick={clearFilter}>
               Wyczyść filtr
