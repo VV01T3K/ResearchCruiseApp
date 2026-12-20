@@ -28,10 +28,15 @@
 
 - Type, exactly one once triaged: Bug, Feature, Task (no user-visible change,
   including CI and tooling). Set it with `gh issue create --type`.
-- Status: new issues start in Backlog, which means not triaged. Triage moves them
-  to Todo. Linked PRs set In progress and In review. Don't assign anyone before
-  triage, because assigning moves the issue to Todo.
-- Priority: `next`, `deferred`.
+- Status is the issue's native Status (Backlog, Todo, In progress, In review,
+  Done). Backlog until triaged, Todo once triaged, In progress as soon as
+  someone (an agent too) starts work, without waiting for a PR; assign yourself
+  then. In review while its PR waits for review or merge, back to In progress
+  when changes are needed. Dropped work: unassign and set Todo. Set Status with
+  `cook status <issue> <status>`.
+- Priority: `urgent` (client-reported urgent work), `deferred`. The owner adds
+  `next` to Backlog issues to pick what gets worked on; the batch workflow
+  removes it when it triages them into Todo. Leave `next` to those two.
 - Blocked by another issue: add a "blocked by" link. Waiting on something outside
   the repo: `blocked`. Waiting for the client: `needs-client`.
 - Topic, optional: `ui-ux`, `ci-cd`, `security`, `sentry`, `docs`, `DB`.
