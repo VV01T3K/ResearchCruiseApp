@@ -62,6 +62,7 @@ export function FileInput({
   acceptedMimeTypes,
 }: Props) {
   const aria = useInputAria(errors, helper);
+  const labelId = `${aria.id}-label`;
   const files = allowMultiple ? value : value ? [value] : [];
   const [notifications, setNotifications] = React.useState<string[]>([]);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -134,7 +135,7 @@ export function FileInput({
 
   return (
     <div>
-      <InputLabel name={aria.id} value={label} showRequiredAsterisk={showRequiredAsterisk} />
+      <InputLabel id={labelId} name={aria.id} value={label} showRequiredAsterisk={showRequiredAsterisk} />
       <div
         className="flex w-full items-center justify-center"
         onClick={() => {
@@ -159,7 +160,8 @@ export function FileInput({
           <div
             {...aria.inputProps}
             role="button"
-            aria-label={typeof label === 'string' ? label : uploadMessage}
+            aria-labelledby={label ? `${labelId} ${aria.id}` : undefined}
+            aria-label={label ? undefined : uploadMessage}
             aria-disabled={disabled}
             onBlur={onBlur}
             onKeyDown={(event) => {
