@@ -1,12 +1,14 @@
 import * as zod from 'zod';
 
+export const loginRequestEmailMin = 1;
 
+export const loginRequestPasswordMin = 1;
 
 
 
 export const LoginRequest = zod.object({
-  "email": zod.email().min(1),
-  "password": zod.string().min(1)
+  "email": zod.email().min(loginRequestEmailMin),
+  "password": zod.string().min(loginRequestPasswordMin)
 });
 
 export type LoginRequest = zod.input<typeof LoginRequest>;

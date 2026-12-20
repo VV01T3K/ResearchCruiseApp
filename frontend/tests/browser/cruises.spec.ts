@@ -439,7 +439,7 @@ test('a cruise save waits for the previous one and starts from its accepted revi
       return server;
     }),
     getUpdateCruiseMockHandler(async ({ request }) => {
-      const title = ((await request.json()) as CruiseResponse).title?.trim() ?? null;
+      const title = (await request.json()).title?.trim() ?? null;
       if (title === 'Starszy') await olderResponse.promise;
       server = { ...server, title, revision: server.title === title ? `${server.revision}+` : `after-${title}` };
       return { revision: server.revision };

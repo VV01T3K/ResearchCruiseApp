@@ -26,7 +26,7 @@ const sentryPlugin =
         org: sentryOrg,
         project: sentryProject,
         release: { name: `research-cruise-app-frontend@${appVersion}` },
-        sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] },
+        sourcemaps: { delete: true },
       })
     : undefined;
 

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { Role } from '@/integrations/auth/types';
-import { getGetCurrentUserQueryKey } from '@/api/generated/endpoints/users.gen';
+import { currentUserQueryOptions } from '@/integrations/tanstack/query/auth';
 
 type Props = {
   loggedIn?: boolean;
@@ -12,7 +12,7 @@ type Props = {
 function createSeededQueryClient(loggedIn?: boolean) {
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
   client.setQueryData(
-    getGetCurrentUserQueryKey(),
+    currentUserQueryOptions().queryKey,
     loggedIn
       ? {
           id: '1',

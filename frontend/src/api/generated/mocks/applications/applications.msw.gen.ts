@@ -7,15 +7,14 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
-import {
-  CruiseApplicationStatus,
-  CruiseStatus
-} from '../../schemas';
 import type {
   ApplicationCruiseResponse,
+  ApplicationDecisionRequest,
   ApplicationPersonResponse,
   ApplicationResponse,
   ApplicationsPageResponse,
@@ -24,25 +23,30 @@ import type {
   FileContent,
   FormAFields,
   FormAOptions,
+  FormAWriteRequest,
   FormBFields,
   FormBOptions,
+  FormBWriteRequest,
   FormCFields,
+  FormCWriteRequest,
   RevisionResponse,
+  SupervisorDecisionRequest,
+  SupervisorEmailUpdateRequest,
   SupervisorReviewResponse
 } from '../../schemas';
 
 
-export const getGetApplicationsResponseMock = (overrideResponse: Partial<Extract<ApplicationsPageResponse, object>> = {}): ApplicationsPageResponse => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), number: faker.string.alpha({length: {min: 10, max: 20}}), date: faker.date.past().toISOString().slice(0, 10), year: faker.helpers.arrayElement([faker.number.int(), null]), mainManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, deputyManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, hasFormA: faker.datatype.boolean(), hasFormB: faker.datatype.boolean(), hasFormC: faker.datatype.boolean(), points: faker.number.int(), status: faker.helpers.arrayElement(Object.values(CruiseApplicationStatus)), effectsDoneRate: faker.string.alpha({length: {min: 10, max: 20}}), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), cruiseHours: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), cruiseDays: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), acceptablePeriodBeg: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), acceptablePeriodEnd: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), optimalPeriodBeg: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), optimalPeriodEnd: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), precisePeriodStart: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), precisePeriodEnd: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), invalidStoredValues: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), revision: faker.string.alpha({length: {min: 10, max: 20}})})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
+export const getGetApplicationsResponseMock = (overrideResponse: Partial<Extract<ApplicationsPageResponse, object>> = {}): ApplicationsPageResponse => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), number: faker.string.alpha({length: {min: 10, max: 20}}), date: faker.date.past().toISOString().slice(0, 10), year: faker.helpers.arrayElement([faker.number.int(), null]), mainManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, deputyManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, hasFormA: faker.datatype.boolean(), hasFormB: faker.datatype.boolean(), hasFormC: faker.datatype.boolean(), points: faker.number.int(), status: faker.helpers.arrayElement(['draft','waitingForSupervisor','acceptedBySupervisor','deniedBySupervisor','accepted','denied','formBRequired','formBFilled','undertaken','reported'] as const), effectsDoneRate: faker.string.alpha({length: {min: 10, max: 20}}), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), cruiseHours: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), cruiseDays: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), acceptablePeriodBeg: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), acceptablePeriodEnd: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), optimalPeriodBeg: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), optimalPeriodEnd: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), precisePeriodStart: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), precisePeriodEnd: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), invalidStoredValues: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), revision: faker.string.alpha({length: {min: 10, max: 20}})})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
 
-export const getGetApplicationManagersResponseMock = (): ApplicationPersonResponse[] => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})})))
+export const getGetApplicationManagersResponseMock = (overrideResponse?: ApplicationPersonResponse[]): ApplicationPersonResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})})))
 
-export const getGetApplicationResponseMock = (overrideResponse: Partial<Extract<ApplicationResponse, object>> = {}): ApplicationResponse => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), number: faker.string.alpha({length: {min: 10, max: 20}}), date: faker.date.past().toISOString().slice(0, 10), year: faker.helpers.arrayElement([faker.number.int(), null]), mainManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, deputyManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, hasFormA: faker.datatype.boolean(), hasFormB: faker.datatype.boolean(), hasFormC: faker.datatype.boolean(), points: faker.number.int(), status: faker.helpers.arrayElement(Object.values(CruiseApplicationStatus)), effectsDoneRate: faker.string.alpha({length: {min: 10, max: 20}}), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), cruiseHours: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), cruiseDays: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), acceptablePeriodBeg: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), acceptablePeriodEnd: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), optimalPeriodBeg: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), optimalPeriodEnd: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), precisePeriodStart: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), precisePeriodEnd: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), invalidStoredValues: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), revision: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetApplicationResponseMock = (overrideResponse: Partial<Extract<ApplicationResponse, object>> = {}): ApplicationResponse => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), number: faker.string.alpha({length: {min: 10, max: 20}}), date: faker.date.past().toISOString().slice(0, 10), year: faker.helpers.arrayElement([faker.number.int(), null]), mainManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, deputyManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, hasFormA: faker.datatype.boolean(), hasFormB: faker.datatype.boolean(), hasFormC: faker.datatype.boolean(), points: faker.number.int(), status: faker.helpers.arrayElement(['draft','waitingForSupervisor','acceptedBySupervisor','deniedBySupervisor','accepted','denied','formBRequired','formBFilled','undertaken','reported'] as const), effectsDoneRate: faker.string.alpha({length: {min: 10, max: 20}}), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), cruiseHours: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), cruiseDays: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), acceptablePeriodBeg: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), acceptablePeriodEnd: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), optimalPeriodBeg: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), optimalPeriodEnd: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), precisePeriodStart: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), precisePeriodEnd: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), invalidStoredValues: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), revision: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
-export const getGetApplicationCruiseResponseMock = (overrideResponse: Partial<Extract<ApplicationCruiseResponse, object>> = {}): ApplicationCruiseResponse => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), number: faker.string.alpha({length: {min: 10, max: 20}}), startDate: faker.string.alpha({length: {min: 10, max: 20}}), endDate: faker.string.alpha({length: {min: 10, max: 20}}), mainManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, deputyManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, applications: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), cruiseManagerId: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), deputyManagerId: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), number: faker.string.alpha({length: {min: 10, max: 20}}), points: faker.string.alpha({length: {min: 10, max: 20}})})), status: faker.helpers.arrayElement(Object.values(CruiseStatus)), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), shipUnavailable: faker.datatype.boolean(), ...overrideResponse})
+export const getGetApplicationCruiseResponseMock = (overrideResponse: Partial<Extract<ApplicationCruiseResponse, object>> = {}): ApplicationCruiseResponse => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), number: faker.string.alpha({length: {min: 10, max: 20}}), startDate: faker.string.alpha({length: {min: 10, max: 20}}), endDate: faker.string.alpha({length: {min: 10, max: 20}}), mainManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, deputyManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, applications: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), cruiseManagerId: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), deputyManagerId: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), number: faker.string.alpha({length: {min: 10, max: 20}}), points: faker.string.alpha({length: {min: 10, max: 20}})})), status: faker.helpers.arrayElement(['new','confirmed','ended'] as const), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), shipUnavailable: faker.datatype.boolean(), ...overrideResponse})
 
 export const getGetApplicationEvaluationResponseMock = (overrideResponse: Partial<Extract<CruiseApplicationEvaluation, object>> = {}): CruiseApplicationEvaluation => ({formAResearchTasks: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), researchTask: {type: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), magazine: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), author: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), institution: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), date: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), startDate: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), endDate: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), financingAmount: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), financingApproved: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), securedAmount: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ministerialPoints: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, points: faker.string.alpha({length: {min: 10, max: 20}})})), formAContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), contract: {category: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), institutionName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), institutionUnit: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), institutionLocalization: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), scans: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1024}}), undefined]), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), undefined])}, points: faker.string.alpha({length: {min: 10, max: 20}})})), ugTeams: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({ugUnitName: faker.string.alpha({length: {min: 0, max: 1024}}), noOfEmployees: faker.string.alpha({length: {min: 0, max: 1024}}), noOfStudents: faker.string.alpha({length: {min: 0, max: 1024}})})), guestTeams: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), noOfPersons: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), ugUnitsPoints: faker.string.alpha({length: {min: 10, max: 20}}), formAPublications: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), publication: {id: faker.helpers.arrayElement([faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), undefined]), category: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), doi: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), authors: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), magazine: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), year: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ministerialPoints: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, points: faker.string.alpha({length: {min: 10, max: 20}})})), formASpubTasks: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), spubTask: {name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), yearFrom: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), yearTo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, points: faker.string.alpha({length: {min: 10, max: 20}})})), effectsPoints: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
-export const getGetApplicationsForCruisePlanningResponseMock = (): CruiseApplicationCandidateResponse[] => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), number: faker.string.alpha({length: {min: 10, max: 20}}), year: faker.helpers.arrayElement([faker.number.int(), null]), cruiseManagerId: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), cruiseManagerFirstName: faker.string.alpha({length: {min: 10, max: 20}}), cruiseManagerLastName: faker.string.alpha({length: {min: 10, max: 20}}), deputyManagerId: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), hasFormA: faker.datatype.boolean(), hasFormB: faker.datatype.boolean(), hasFormC: faker.datatype.boolean(), points: faker.number.int(), cruiseId: faker.helpers.arrayElement([faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), null]), cruiseNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), precisePeriodStart: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), precisePeriodEnd: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), precisePeriodStartTime: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), precisePeriodEndTime: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})))
+export const getGetApplicationsForCruisePlanningResponseMock = (overrideResponse?: CruiseApplicationCandidateResponse[]): CruiseApplicationCandidateResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), number: faker.string.alpha({length: {min: 10, max: 20}}), year: faker.helpers.arrayElement([faker.number.int(), null]), cruiseManagerId: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), cruiseManagerFirstName: faker.string.alpha({length: {min: 10, max: 20}}), cruiseManagerLastName: faker.string.alpha({length: {min: 10, max: 20}}), deputyManagerId: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), hasFormA: faker.datatype.boolean(), hasFormB: faker.datatype.boolean(), hasFormC: faker.datatype.boolean(), points: faker.number.int(), cruiseId: faker.helpers.arrayElement([faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), null]), cruiseNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), precisePeriodStart: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), precisePeriodEnd: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), precisePeriodStartTime: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), precisePeriodEndTime: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})))
 
 export const getGetApplicationFormAContextResponseMock = (overrideResponse: Partial<Extract<FormAOptions, object>> = {}): FormAOptions => ({cruiseManagers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})})), deputyManagers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})})), years: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), shipUsages: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), standardSpubTasks: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), researchAreas: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), name: faker.string.alpha({length: {min: 10, max: 20}})})), cruiseGoals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), historicalResearchTasks: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({type: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), magazine: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), author: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), institution: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), date: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), startDate: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), endDate: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), financingAmount: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), financingApproved: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), securedAmount: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ministerialPoints: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), historicalContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({category: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), institutionName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), institutionUnit: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), institutionLocalization: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), scans: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1024}}), undefined]), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), undefined])})), ugUnits: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), name: faker.string.alpha({length: {min: 10, max: 20}})})), historicalGuestInstitutions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), historicalSpubTasks: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), yearFrom: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), yearTo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), historicalPublications: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.arrayElement([faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), undefined]), category: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), doi: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), authors: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), magazine: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), year: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ministerialPoints: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), ...overrideResponse})
 
@@ -73,8 +77,8 @@ export const getGetApplicationSupervisorReviewResponseMock = (overrideResponse: 
 export const getUpdateApplicationSupervisorEmailResponseMock = (overrideResponse: Partial<Extract<RevisionResponse, object>> = {}): RevisionResponse => ({revision: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 
-export const getGetApplicationsMockHandler = (overrideResponse?: ApplicationsPageResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<ApplicationsPageResponse> | ApplicationsPageResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetApplicationsMockHandler = (overrideResponse?: ApplicationsPageResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ApplicationsPageResponse> | ApplicationsPageResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/applications', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -85,8 +89,8 @@ export const getGetApplicationsMockHandler = (overrideResponse?: ApplicationsPag
   }, options)
 }
 
-export const getCreateApplicationMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post('*/api/applications', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getCreateApplicationMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, FormAWriteRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, FormAWriteRequest>('*/api/applications', async (info: Parameters<HttpResponseResolver<PathParams, FormAWriteRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -95,8 +99,8 @@ export const getCreateApplicationMockHandler = (overrideResponse?: void | ((info
   }, options)
 }
 
-export const getGetApplicationManagersMockHandler = (overrideResponse?: ApplicationPersonResponse[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<ApplicationPersonResponse[]> | ApplicationPersonResponse[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications/managers', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetApplicationManagersMockHandler = (overrideResponse?: ApplicationPersonResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ApplicationPersonResponse[]> | ApplicationPersonResponse[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/applications/managers', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -107,8 +111,8 @@ export const getGetApplicationManagersMockHandler = (overrideResponse?: Applicat
   }, options)
 }
 
-export const getGetApplicationMockHandler = (overrideResponse?: ApplicationResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<ApplicationResponse> | ApplicationResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications/:applicationId', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetApplicationMockHandler = (overrideResponse?: ApplicationResponse | ((info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => Promise<ApplicationResponse> | ApplicationResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ applicationId: string }>('*/api/applications/:applicationId', async (info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -119,8 +123,8 @@ export const getGetApplicationMockHandler = (overrideResponse?: ApplicationRespo
   }, options)
 }
 
-export const getGetApplicationCruiseMockHandler = (overrideResponse?: ApplicationCruiseResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<ApplicationCruiseResponse> | ApplicationCruiseResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications/:applicationId/cruise', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetApplicationCruiseMockHandler = (overrideResponse?: ApplicationCruiseResponse | ((info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => Promise<ApplicationCruiseResponse> | ApplicationCruiseResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ applicationId: string }>('*/api/applications/:applicationId/cruise', async (info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -131,8 +135,8 @@ export const getGetApplicationCruiseMockHandler = (overrideResponse?: Applicatio
   }, options)
 }
 
-export const getGetApplicationEvaluationMockHandler = (overrideResponse?: CruiseApplicationEvaluation | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<CruiseApplicationEvaluation> | CruiseApplicationEvaluation), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications/:applicationId/evaluation', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetApplicationEvaluationMockHandler = (overrideResponse?: CruiseApplicationEvaluation | ((info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => Promise<CruiseApplicationEvaluation> | CruiseApplicationEvaluation), options?: RequestHandlerOptions) => {
+  return http.get<{ applicationId: string }>('*/api/applications/:applicationId/evaluation', async (info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -143,8 +147,8 @@ export const getGetApplicationEvaluationMockHandler = (overrideResponse?: Cruise
   }, options)
 }
 
-export const getUpdateApplicationDecisionMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.put('*/api/applications/:applicationId/decision', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getUpdateApplicationDecisionMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ applicationId: string }, ApplicationDecisionRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.put<{ applicationId: string }, ApplicationDecisionRequest>('*/api/applications/:applicationId/decision', async (info: Parameters<HttpResponseResolver<{ applicationId: string }, ApplicationDecisionRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -153,8 +157,8 @@ export const getUpdateApplicationDecisionMockHandler = (overrideResponse?: void 
   }, options)
 }
 
-export const getGetApplicationsForCruisePlanningMockHandler = (overrideResponse?: CruiseApplicationCandidateResponse[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<CruiseApplicationCandidateResponse[]> | CruiseApplicationCandidateResponse[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications/for-cruise-planning', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetApplicationsForCruisePlanningMockHandler = (overrideResponse?: CruiseApplicationCandidateResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<CruiseApplicationCandidateResponse[]> | CruiseApplicationCandidateResponse[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/applications/for-cruise-planning', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -165,8 +169,8 @@ export const getGetApplicationsForCruisePlanningMockHandler = (overrideResponse?
   }, options)
 }
 
-export const getGetApplicationFormAContextMockHandler = (overrideResponse?: FormAOptions | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<FormAOptions> | FormAOptions), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications/form-a/context', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetApplicationFormAContextMockHandler = (overrideResponse?: FormAOptions | ((info: Parameters<HttpResponseResolver>[0]) => Promise<FormAOptions> | FormAOptions), options?: RequestHandlerOptions) => {
+  return http.get('*/api/applications/form-a/context', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -177,8 +181,8 @@ export const getGetApplicationFormAContextMockHandler = (overrideResponse?: Form
   }, options)
 }
 
-export const getGetApplicationFormBContextMockHandler = (overrideResponse?: FormBOptions | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<FormBOptions> | FormBOptions), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications/form-b/context', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetApplicationFormBContextMockHandler = (overrideResponse?: FormBOptions | ((info: Parameters<HttpResponseResolver>[0]) => Promise<FormBOptions> | FormBOptions), options?: RequestHandlerOptions) => {
+  return http.get('*/api/applications/form-b/context', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -189,8 +193,8 @@ export const getGetApplicationFormBContextMockHandler = (overrideResponse?: Form
   }, options)
 }
 
-export const getGetApplicationFormAMockHandler = (overrideResponse?: FormAFields | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<FormAFields> | FormAFields), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications/:applicationId/form-a', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetApplicationFormAMockHandler = (overrideResponse?: FormAFields | ((info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => Promise<FormAFields> | FormAFields), options?: RequestHandlerOptions) => {
+  return http.get<{ applicationId: string }>('*/api/applications/:applicationId/form-a', async (info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -201,8 +205,8 @@ export const getGetApplicationFormAMockHandler = (overrideResponse?: FormAFields
   }, options)
 }
 
-export const getUpdateApplicationFormAMockHandler = (overrideResponse?: RevisionResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<RevisionResponse> | RevisionResponse), options?: RequestHandlerOptions) => {
-  return http.put('*/api/applications/:applicationId/form-a', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getUpdateApplicationFormAMockHandler = (overrideResponse?: RevisionResponse | ((info: Parameters<HttpResponseResolver<{ applicationId: string }, FormAWriteRequest>>[0]) => Promise<RevisionResponse> | RevisionResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ applicationId: string }, FormAWriteRequest>('*/api/applications/:applicationId/form-a', async (info: Parameters<HttpResponseResolver<{ applicationId: string }, FormAWriteRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -213,8 +217,8 @@ export const getUpdateApplicationFormAMockHandler = (overrideResponse?: Revision
   }, options)
 }
 
-export const getGetApplicationFormBMockHandler = (overrideResponse?: FormBFields | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<FormBFields> | FormBFields), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications/:applicationId/form-b', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetApplicationFormBMockHandler = (overrideResponse?: FormBFields | ((info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => Promise<FormBFields> | FormBFields), options?: RequestHandlerOptions) => {
+  return http.get<{ applicationId: string }>('*/api/applications/:applicationId/form-b', async (info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -225,8 +229,8 @@ export const getGetApplicationFormBMockHandler = (overrideResponse?: FormBFields
   }, options)
 }
 
-export const getUpdateApplicationFormBMockHandler = (overrideResponse?: RevisionResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<RevisionResponse> | RevisionResponse), options?: RequestHandlerOptions) => {
-  return http.put('*/api/applications/:applicationId/form-b', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getUpdateApplicationFormBMockHandler = (overrideResponse?: RevisionResponse | ((info: Parameters<HttpResponseResolver<{ applicationId: string }, FormBWriteRequest>>[0]) => Promise<RevisionResponse> | RevisionResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ applicationId: string }, FormBWriteRequest>('*/api/applications/:applicationId/form-b', async (info: Parameters<HttpResponseResolver<{ applicationId: string }, FormBWriteRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -237,8 +241,8 @@ export const getUpdateApplicationFormBMockHandler = (overrideResponse?: Revision
   }, options)
 }
 
-export const getRefillApplicationFormBMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.put('*/api/applications/:applicationId/form-b/refill', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getRefillApplicationFormBMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.put<{ applicationId: string }>('*/api/applications/:applicationId/form-b/refill', async (info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -247,8 +251,8 @@ export const getRefillApplicationFormBMockHandler = (overrideResponse?: void | (
   }, options)
 }
 
-export const getGetApplicationFormCMockHandler = (overrideResponse?: FormCFields | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<FormCFields> | FormCFields), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications/:applicationId/form-c', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetApplicationFormCMockHandler = (overrideResponse?: FormCFields | ((info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => Promise<FormCFields> | FormCFields), options?: RequestHandlerOptions) => {
+  return http.get<{ applicationId: string }>('*/api/applications/:applicationId/form-c', async (info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -259,8 +263,8 @@ export const getGetApplicationFormCMockHandler = (overrideResponse?: FormCFields
   }, options)
 }
 
-export const getUpdateApplicationFormCMockHandler = (overrideResponse?: RevisionResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<RevisionResponse> | RevisionResponse), options?: RequestHandlerOptions) => {
-  return http.put('*/api/applications/:applicationId/form-c', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getUpdateApplicationFormCMockHandler = (overrideResponse?: RevisionResponse | ((info: Parameters<HttpResponseResolver<{ applicationId: string }, FormCWriteRequest>>[0]) => Promise<RevisionResponse> | RevisionResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ applicationId: string }, FormCWriteRequest>('*/api/applications/:applicationId/form-c', async (info: Parameters<HttpResponseResolver<{ applicationId: string }, FormCWriteRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -271,8 +275,8 @@ export const getUpdateApplicationFormCMockHandler = (overrideResponse?: Revision
   }, options)
 }
 
-export const getRefillApplicationFormCMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.put('*/api/applications/:applicationId/form-c/refill', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getRefillApplicationFormCMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.put<{ applicationId: string }>('*/api/applications/:applicationId/form-c/refill', async (info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -281,8 +285,8 @@ export const getRefillApplicationFormCMockHandler = (overrideResponse?: void | (
   }, options)
 }
 
-export const getGetApplicationSupervisorReviewMockHandler = (overrideResponse?: SupervisorReviewResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SupervisorReviewResponse> | SupervisorReviewResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications/:applicationId/supervisor-review', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetApplicationSupervisorReviewMockHandler = (overrideResponse?: SupervisorReviewResponse | ((info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => Promise<SupervisorReviewResponse> | SupervisorReviewResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ applicationId: string }>('*/api/applications/:applicationId/supervisor-review', async (info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -293,8 +297,8 @@ export const getGetApplicationSupervisorReviewMockHandler = (overrideResponse?: 
   }, options)
 }
 
-export const getUpdateApplicationSupervisorReviewDecisionMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.put('*/api/applications/:applicationId/supervisor-review/decision', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getUpdateApplicationSupervisorReviewDecisionMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ applicationId: string }, SupervisorDecisionRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.put<{ applicationId: string }, SupervisorDecisionRequest>('*/api/applications/:applicationId/supervisor-review/decision', async (info: Parameters<HttpResponseResolver<{ applicationId: string }, SupervisorDecisionRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -303,8 +307,8 @@ export const getUpdateApplicationSupervisorReviewDecisionMockHandler = (override
   }, options)
 }
 
-export const getResendApplicationSupervisorReviewInvitationMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post('*/api/applications/:applicationId/supervisor-review/invitation', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getResendApplicationSupervisorReviewInvitationMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ applicationId: string }>('*/api/applications/:applicationId/supervisor-review/invitation', async (info: Parameters<HttpResponseResolver<{ applicationId: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -313,8 +317,8 @@ export const getResendApplicationSupervisorReviewInvitationMockHandler = (overri
   }, options)
 }
 
-export const getUpdateApplicationSupervisorEmailMockHandler = (overrideResponse?: RevisionResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<RevisionResponse> | RevisionResponse), options?: RequestHandlerOptions) => {
-  return http.put('*/api/applications/:applicationId/supervisor-review/email', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getUpdateApplicationSupervisorEmailMockHandler = (overrideResponse?: RevisionResponse | ((info: Parameters<HttpResponseResolver<{ applicationId: string }, SupervisorEmailUpdateRequest>>[0]) => Promise<RevisionResponse> | RevisionResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ applicationId: string }, SupervisorEmailUpdateRequest>('*/api/applications/:applicationId/supervisor-review/email', async (info: Parameters<HttpResponseResolver<{ applicationId: string }, SupervisorEmailUpdateRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
