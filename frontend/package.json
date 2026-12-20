@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev --host",
-    "build": "tsc && vp build",
-    "type": "tsc",
+    "build": "bun check --no-script && vp build",
+    "type": "bun check --no-script",
     "check": "vp check && fallow dead-code --no-cache",
     "fix": "vp check --fix",
     "gen": "orval -c orval.config.ts",
@@ -63,7 +63,6 @@
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@typescript/native": "npm:typescript@^7.0.2",
     "@vitejs/plugin-react": "^6.1.1",
     "@vitest/browser-playwright": "5.1.2",
     "babel-plugin-react-compiler": "^1.0.0",
@@ -79,5 +78,5 @@
     "vite-plus": "1.10.0",
     "vitest": "5.1.2"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }
