@@ -113,13 +113,13 @@ export function CruiseApplicationPeriodInput({
             {!disabled && minBound > 0 && (
               <span
                 data-testid="period-unavailable-before"
-                className="absolute h-1 rounded-l-sm bg-neutral-300"
+                className="absolute h-1 rounded-l-sm bg-neutral-500"
                 style={{ width: `${(minBound / 24) * 100}%` }}
               />
             )}
             {!disabled && maxBound < 24 && (
               <span
-                className="absolute right-0 h-1 rounded-r-sm bg-neutral-300"
+                className="absolute right-0 h-1 rounded-r-sm bg-neutral-500"
                 style={{ width: `${((24 - maxBound) / 24) * 100}%` }}
               />
             )}
@@ -138,20 +138,18 @@ export function CruiseApplicationPeriodInput({
                   style={{ left: `${position}%` }}
                 />
               ))}
-            {stepPositions
-              .filter((_, i) => i % 2 === 0)
-              .map((position, idx) => (
-                <span
-                  key={`step-${position}-text`}
-                  className={cn(
-                    'absolute top-1/2 z-0 -translate-x-1/2 translate-y-8 rotate-60 transform text-sm',
-                    isUnavailable(idx * 2 + 1) ? 'text-muted-foreground' : 'text-neutral-800'
-                  )}
-                  style={{ left: `${position}%` }}
-                >
-                  {months[idx]}
-                </span>
-              ))}
+            {months.map((month, idx) => (
+              <span
+                key={month}
+                className={cn(
+                  'absolute top-1/2 z-0 -translate-x-1/2 translate-y-8 rotate-60 transform text-sm',
+                  isUnavailable(idx * 2 + 1) ? 'text-muted-foreground' : 'text-neutral-800'
+                )}
+                style={{ left: `${((idx * 2 + 1) / 24) * 100}%` }}
+              >
+                {month}
+              </span>
+            ))}
           </Slider.Track>
           <Slider.Thumb
             index={0}
