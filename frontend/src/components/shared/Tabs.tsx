@@ -23,7 +23,7 @@ export function Tabs({ children, tabNames }: Props) {
         ))}
       </BaseTabs.List>
       {children.map((child, index) => (
-        <BaseTabs.Panel key={tabNames[index]} value={index}>
+        <BaseTabs.Panel key={tabNames[index]} value={index} tabIndex={-1}>
           {child}
         </BaseTabs.Panel>
       ))}

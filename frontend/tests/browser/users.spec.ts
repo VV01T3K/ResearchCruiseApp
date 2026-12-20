@@ -329,6 +329,7 @@ test('select-all under a search changes only the found options', async ({ page, 
     getGetUsersMockHandler([
       cruiseManager({ id: 'alpha', email: 'alpha@example.com' }),
       cruiseManager({ id: 'beta', email: 'beta@example.com' }),
+      ...Array.from({ length: 6 }, (_, i) => cruiseManager({ id: `user-${i}`, email: `user${i}@example.com` })),
     ])
   );
   await page.goto('/user-management');
@@ -383,11 +384,11 @@ test('table sorting, filtering and selection work', async ({ page, network }) =>
   await emailMenu.click();
   await expect(page.getByRole('button', { name: 'Sortuj rosnąco' })).toHaveAttribute('aria-pressed', 'true');
   // A second option adds to the first; a stale list would replace it.
-  await page.getByRole('option', { name: 'zebra@example.com', exact: true }).click();
-  await expect(page.getByRole('option', { name: 'zebra@example.com' })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('option', { name: 'alpha@example.com', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'zebra@example.com', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'zebra@example.com' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'alpha@example.com', exact: true }).click();
   await expect(rows).toHaveCount(2);
-  await page.getByRole('option', { name: 'alpha@example.com', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'alpha@example.com', exact: true }).click();
   await page.keyboard.press('Escape');
   // Sorting another column replaces the current sort.
   const roleMenu = page.getByRole('dialog', { name: 'Sortuj i filtruj: Rola' });

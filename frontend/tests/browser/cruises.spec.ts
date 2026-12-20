@@ -873,3 +873,55 @@ test.describe(() => {
     await expect(page).toHaveURL('/');
   });
 });
+
+test('cruise table filters by part of the number and by Polish month or year', async ({ page, network }) => {
+  const may = { ...cruise(), id: 'bbbbbbbb-0000-4000-8000-000000000001', number: '2026/104', title: 'Maj' };
+  // 31 May 22:30 UTC is already June in Poland.
+  const june = { ...may, id: 'bbbbbbbb-0000-4000-8000-000000000002', number: '2027/2', title: 'Czerwiec' };
+  const earlier = Array.from({ length: 6 }, (_, i) => ({
+    ...may,
+    id: `bbbbbbbb-0000-4000-8000-00000000001${i}`,
+    number: `2025/${i + 1}`,
+    startDate: `2025-0${i + 1}-10T08:00:00Z`,
+  }));
+  network.use(
+    getGetCruisesMockHandler([
+      { ...may, startDate: '2026-05-10T08:00:00Z' },
+      { ...june, startDate: '2026-05-31T22:30:00Z' },
+      ...earlier,
+    ])
+  );
+  await page.goto('/cruises');
+  const rows = page.locator('tbody tr');
+  await expect(rows).toHaveCount(8);
+  await page.getByRole('tab', { name: 'Lista rejsów' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Dodaj rejsy automatycznie' })).toBeFocused();
+
+  await page.getByRole('button', { name: 'Sortuj i filtruj: Numer' }).click();
+  await expect(page.getByRole('textbox', { name: 'Numer' })).toBeFocused();
+  await page.keyboard.type('04');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('2026/104');
+  await page.getByRole('button', { name: 'Wyczyść filtr', exact: true }).click();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Sortuj i filtruj: Data rozpoczęcia' }).click();
+  await page.getByRole('option', { name: 'czerwiec 2026' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('2027/2');
+  const year = page.getByRole('option', { name: '2025', exact: true });
+  await year.click();
+  await expect(rows).toHaveCount(7);
+  await page.getByRole('option', { name: 'styczeń 2025' }).click();
+  await expect(rows).toHaveCount(6);
+  await expect(year).toHaveAttribute('aria-selected', 'false');
+  await year.click();
+  await expect(rows).toHaveCount(7);
+  await year.click();
+  await expect(rows).toHaveCount(1);
+  // Enter picks the found month, not the year above it.
+  await page.getByRole('combobox').fill('luty 2025');
+  await page.getByRole('combobox').press('Enter');
+  await expect(rows).toHaveCount(2);
+});

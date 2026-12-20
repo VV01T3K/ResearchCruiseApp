@@ -60,6 +60,7 @@ function ColumnMenu<TData extends object, TValue>({
   const { column } = header;
   const canSort = column.getCanSort();
   const canFilter = column.getCanFilter();
+  const filterInputRef = React.useRef<HTMLInputElement>(null);
   const title = `${canSort && canFilter ? 'Sortuj i filtruj' : canSort ? 'Sortuj' : 'Filtruj'}: ${getColumnTitle(column)}`;
   const sortItems = [
     {
@@ -127,7 +128,10 @@ function ColumnMenu<TData extends object, TValue>({
           );
         }}
       </Subscribe>
-      <PickerPopup aria-label={title}>
+      <PickerPopup
+        aria-label={title}
+        initialFocus={canFilter && column.columnDef.meta?.filterInputType ? filterInputRef : undefined}
+      >
         <div className={cn('flex max-w-[calc(100vw-2rem)] flex-col', canFilter ? 'w-80' : 'w-56')}>
           {canSort && (
             <div role="group" aria-label="Sortowanie" className="flex flex-col p-1.5">
@@ -137,7 +141,7 @@ function ColumnMenu<TData extends object, TValue>({
                   aria-pressed={active}
                   onClick={apply}
                   className={cn(
-                    'menu-item flex h-8 items-center gap-2.5 rounded-md px-2 text-left font-normal',
+                    'menu-item flex h-8 items-center gap-2.5 rounded-md px-2 text-left font-normal focus-visible:ring-inset',
                     active && 'bg-primary-50 font-medium text-primary'
                   )}
                 >
@@ -150,7 +154,7 @@ function ColumnMenu<TData extends object, TValue>({
           )}
           {canFilter && (
             <div className={cn(canSort && 'border-t border-border-muted')}>
-              <TableFilterList header={header} />
+              <TableFilterList header={header} inputRef={filterInputRef} />
             </div>
           )}
         </div>

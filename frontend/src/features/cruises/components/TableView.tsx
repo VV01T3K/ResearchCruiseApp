@@ -8,7 +8,7 @@ import { Table } from '@/components/shared/table/Table';
 import { useWindowSize } from '@/hooks/shared/WindowSizeHook';
 import { Role } from '@/integrations/auth/types';
 import { isInRole, useCurrentUser } from '@/integrations/tanstack/query/auth';
-import { formatDate } from '@/lib/dateUtils';
+import { formatDate, toCalendarMonthValue } from '@/lib/dateUtils';
 import { getPersonName, isUnassignedPerson } from '@/lib/applications/person';
 import { ManagerCell } from './ManagerCell';
 import { getCruiseStatusLabel, StatusBadge } from './StatusBadge';
@@ -33,6 +33,7 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
       accessorFn: (row) => row.number,
       sortFn: (a, b) => compareCruiseNumber(a.original.number, b.original.number),
       cell: (cell) => <span className="font-bold">{cell.getValue() as string}</span>,
+      meta: { filterInputType: 'text' },
       size: 100,
     },
     {
@@ -47,6 +48,9 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
     {
       header: 'Data rozpoczęcia',
       accessorFn: (row) => row.startDate,
+      getUniqueValues: (row) => [toCalendarMonthValue(row.startDate)],
+      filterFn: 'inUniqueValues',
+      sortDescFirst: true,
       cell: (cell) => (
         <span className="inline-flex flex-wrap justify-center gap-x-1">
           {formatDate(cell.getValue() as string, 'dateTime')
@@ -56,12 +60,18 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
             ))}
         </span>
       ),
-      enableColumnFilter: false,
+      meta: {
+        getFilterOptionLabel: (value) => formatDate(`${value}-01`, 'monthName'),
+        getFilterOptionGroup: (value) => value.slice(0, 4),
+      },
       size: 112,
     },
     {
       header: 'Data zakończenia',
       accessorFn: (row) => row.endDate,
+      getUniqueValues: (row) => [toCalendarMonthValue(row.endDate)],
+      filterFn: 'inUniqueValues',
+      sortDescFirst: true,
       cell: (cell) => (
         <span className="inline-flex flex-wrap justify-center gap-x-1">
           {formatDate(cell.getValue() as string, 'dateTime')
@@ -71,7 +81,10 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
             ))}
         </span>
       ),
-      enableColumnFilter: false,
+      meta: {
+        getFilterOptionLabel: (value) => formatDate(`${value}-01`, 'monthName'),
+        getFilterOptionGroup: (value) => value.slice(0, 4),
+      },
       size: 112,
     },
     {

@@ -6,6 +6,7 @@ import {
   createFacetedRowModel,
   createFacetedUniqueValues,
   createFilteredRowModel,
+  constructFilterFn,
   createSortedRowModel,
   filterFn_arrIncludes,
   metaHelper,
@@ -27,7 +28,14 @@ export const appTableFeatures = tableFeatures({
   facetedUniqueValues: createFacetedUniqueValues(),
   filteredRowModel: createFilteredRowModel(),
   sortedRowModel: createSortedRowModel(),
-  filterFns: { arrIncludes: filterFn_arrIncludes },
+  filterFns: {
+    arrIncludes: filterFn_arrIncludes,
+    inUniqueValues: constructFilterFn({
+      ...filterFn_arrIncludes,
+      filter: (_value, selected: unknown[], row, columnId) =>
+        row.getUniqueValues(columnId).some((value) => selected.includes(value)),
+    }),
+  },
   sortFns: { alphanumeric: sortFn_alphanumeric },
   tableMeta: metaHelper<{ removeRow?: (index: number) => void }>(),
 });
