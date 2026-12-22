@@ -60,9 +60,9 @@ Access depends on the role: administrator, shipowner, cruise manager, ship crew 
 
 ## Quick start
 
-You need [mise](https://mise.jdx.dev/) and Docker. mise installs Bun, Vite+ and the .NET SDK at the
-versions the repository pins. A [dev container](.devcontainer) with everything preinstalled is also
-provided.
+You need [mise](https://mise.jdx.dev/), [Vite+](https://viteplus.dev/guide/) (`vp`) and Docker. mise
+installs Bun and the .NET SDK, and Vite+ installs Node.js, at the versions the repository pins. A
+[dev container](.devcontainer) with everything preinstalled is also provided.
 
 ```sh
 git clone https://github.com/VV01T3K/ResearchCruiseApp.git

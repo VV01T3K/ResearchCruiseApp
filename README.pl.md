@@ -60,9 +60,9 @@ Dostęp zależy od roli: administrator, armator, kierownik rejsu, załoga lub go
 
 ## Szybki start
 
-Potrzebne są [mise](https://mise.jdx.dev/) i Docker. mise instaluje Bun, Vite+ i .NET SDK w
-wersjach przypiętych w repozytorium. Dostępny jest też [dev container](.devcontainer) ze wszystkim
-zainstalowanym.
+Potrzebne są [mise](https://mise.jdx.dev/), [Vite+](https://viteplus.dev/guide/) (`vp`) i Docker. mise
+instaluje Bun i .NET SDK, a Vite+ instaluje Node.js, w wersjach przypiętych w repozytorium. Dostępny
+jest też [dev container](.devcontainer) ze wszystkim zainstalowanym.
 
 ```sh
 git clone https://github.com/VV01T3K/ResearchCruiseApp.git
