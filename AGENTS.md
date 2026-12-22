@@ -59,7 +59,7 @@ writes of existing records don't count.
 - Cap junk input with a simple, generous limit (for example points ≤ 1,000). Bugs
   that need unrealistic input or calling the API outside the app are out of scope.
 - Never hand-edit generated code (Orval output, OpenAPI JSON); regenerate it.
-- Bypass the 7-day package release age only with
+- Bypass the 3-day package release age only with
   `bun install --minimum-release-age=0`; never add excludes.
 
 ## Frontend
