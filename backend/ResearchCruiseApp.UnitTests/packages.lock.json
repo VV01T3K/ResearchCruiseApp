@@ -34,10 +34,10 @@
       },
       "MailKit": {
         "type": "Transitive",
-        "resolved": "5.1.0",
-        "contentHash": "EVNa5o5IB4LPKwmPnLHxyxpjtNHth4vgFrVhS5O9CWLvgB7+ueDToN71isgapOfqQO8GOBYiaHzjcPLO6S6eTw==",
+        "resolved": "5.1.1",
+        "contentHash": "vcOmgTo5AFVOWpUt356YU+eUcg7s+3xecSgMDegLJaXeQ8L68QWxQFAS+kPNvDZddMjoGhWuWSPxlGDCDLsNrg==",
         "dependencies": {
-          "MimeKit.Core": "5.1.0"
+          "MimeKit.Core": "5.1.1"
         }
       },
       "MicroElements.AspNetCore.OpenApi.FluentValidation": {
@@ -505,32 +505,32 @@
       },
       "MimeKit": {
         "type": "Transitive",
-        "resolved": "5.1.0",
-        "contentHash": "sALakJ2L7rpmA9UE5EYTzEmJqSG3k+wxs3gR6reRVTJVIGrqTw3ESrkWJZTpDd72/jWkF3u9TCLx8ipi9Msw0w==",
+        "resolved": "5.1.1",
+        "contentHash": "FSqT19WmKyKU9VxHUiBgXZ25APw6ZUnjaWJ00Jtq7xa1UrMIIOd+7lrSexSsL9jHmO5jC7J1ZiAziAhPGOtDbA==",
         "dependencies": {
-          "MimeKit.Core": "5.1.0",
-          "MimeKit.Cryptography": "5.1.0"
+          "MimeKit.Core": "5.1.1",
+          "MimeKit.Cryptography": "5.1.1"
         }
       },
       "MimeKit.Core": {
         "type": "Transitive",
-        "resolved": "5.1.0",
-        "contentHash": "iL8Sf6xj6+0Zs0HiBHWhmmjufTKuthcn3HLj9PNLBOT7GjO7HKPAPuPk30EzakNYi0g1sCLSU36l2AT79V7hQg=="
+        "resolved": "5.1.1",
+        "contentHash": "qxMi1kECCCG07Z/Yogvc1TXRNTJvpDhV2j4blHmpm4Ddjsacj6iKqb6WopMBf14zOCpCjPWDi0GciAp8MCj9tw=="
       },
       "MimeKit.Cryptography": {
         "type": "Transitive",
-        "resolved": "5.1.0",
-        "contentHash": "I2UrzCF+eG4JJQHgDw6DleTZIM56NxA1lwAgwTHozGWDMvktRg7FfkbMbEv5rIVnsIJrwN8J/NwsymcHnO0UhQ==",
+        "resolved": "5.1.1",
+        "contentHash": "0trI2H8F9fAdTj0AP0ssRTN15DGUdKmxUIBzzH/TuZ+lWxABy5mAU+Jfhjrm9rmvkS9spEuOUUn7oWnqi7piPw==",
         "dependencies": {
           "BouncyCastle.Cryptography": "2.7.0",
-          "MimeKit.Core": "5.1.0",
-          "System.Security.Cryptography.Pkcs": "10.0.13"
+          "MimeKit.Core": "5.1.1",
+          "System.Security.Cryptography.Pkcs": "10.0.16"
         }
       },
       "Scalar.AspNetCore": {
         "type": "Transitive",
-        "resolved": "3.5.0",
-        "contentHash": "TXn70YMPW6eQ4W6Nai2BI9Al8RVkiP5BFg1+OF80HUyTNG03dn+cQnrvNCKvbmBhu7mLDtie0U2aktiCLLwjXw=="
+        "resolved": "3.6.0",
+        "contentHash": "pgxaNOG0zXCKE7JpyiIAHUkfn/azr1X8WR3dDYMacfEmQvBLoj/+TZAtp2ShiyMMXzGtpuPaRqKVvpl7wc+t5A=="
       },
       "Sentry": {
         "type": "Transitive",
@@ -674,7 +674,7 @@
         "type": "Project",
         "dependencies": {
           "FluentValidation.DependencyInjectionExtensions": "[12.2.0, )",
-          "MailKit": "[5.1.0, )",
+          "MailKit": "[5.1.1, )",
           "MicroElements.AspNetCore.OpenApi.FluentValidation": "[7.3.3, )",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.16, )",
           "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": "[10.0.16, )",
@@ -684,8 +684,8 @@
           "Microsoft.Data.SqlClient": "[8.0.0, )",
           "Microsoft.EntityFrameworkCore.SqlServer": "[10.0.16, )",
           "Microsoft.OpenApi": "[2.13.1, )",
-          "MimeKit": "[5.1.0, )",
-          "Scalar.AspNetCore": "[3.5.0, )",
+          "MimeKit": "[5.1.1, )",
+          "Scalar.AspNetCore": "[3.6.0, )",
           "Sentry.AspNetCore": "[7.1.0, )",
           "UrlBase64": "[2.0.0, )"
         }
