@@ -20,7 +20,7 @@ run = '''
     test -f .mise-setup-done && exit 0
     ready=true
     if ! command -v vp >/dev/null; then
-        echo "Vite+ is missing. Run: curl -fsSL https://vite.plus | bash"
+        echo "Vite+ is missing. See https://viteplus.dev/guide/"
         ready=false
     fi
     if ! docker compose version >/dev/null 2>&1; then

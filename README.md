@@ -64,14 +64,7 @@ You need [mise](https://mise.jdx.dev/), [Vite+](https://viteplus.dev/guide/) (`v
 installs Bun and the .NET SDK, and Vite+ installs Node.js, at the versions the repository pins. A
 [dev container](.devcontainer) with everything preinstalled is also provided.
 
-If you don't have Vite+ yet, install it once and open a new terminal. The installer adds `vp` to your
-shell profile.
-
-```sh
-curl -fsSL https://vite.plus | bash
-```
-
-Then:
+After installing Vite+, open a new terminal so that it finds `vp`.
 
 ```sh
 git clone https://github.com/VV01T3K/ResearchCruiseApp.git
