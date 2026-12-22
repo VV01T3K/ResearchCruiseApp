@@ -29,7 +29,7 @@
     "archiver-node": {
       "minimatch": "^11.0.8"
     },
-    "playwright": "1.66.0",
+    "playwright": "1.66.1",
     "readdir-glob": {
       "minimatch": "^11.0.8"
     },
