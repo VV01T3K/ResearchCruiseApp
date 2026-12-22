@@ -12,16 +12,25 @@ bun = "1.5.0"
 dotnet = '''{{ read_file(path=config_root ~ '/backend/global.json') | regex_replace(pattern='(?s).*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*', rep='$1') | trim }}'''
 
 [hooks]
-preinstall = '''
-    test -f .mise-setup-done && exit 0
-    vp env install
-'''
 postinstall = { task = "postinstall-task" }
 [tasks.postinstall-task]
 dir = "."
 hide = true
 run = '''
     test -f .mise-setup-done && exit 0
+    ready=true
+    if ! command -v vp >/dev/null; then
+        echo "Vite+ is missing. See https://viteplus.dev/guide/"
+        ready=false
+    fi
+    if ! docker compose version >/dev/null 2>&1; then
+        echo "Docker with Compose is missing. See https://docs.docker.com/get-started/get-docker/"
+        ready=false
+    fi
+    if [ "$ready" = false ]; then
+        echo "Setup stopped. Install the above, open a new terminal and run 'mise install' again."
+        exit 1
+    fi
     vp install
     (cd frontend && vp exec playwright install --with-deps chromium)
     (cd backend && dotnet restore && dotnet tool restore)
