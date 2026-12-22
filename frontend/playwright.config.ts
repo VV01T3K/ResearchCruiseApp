@@ -8,7 +8,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // A quarter of the CPUs leaves room for a suite running in another worktree. availableParallelism()
   // respects a container's CPU limit, which Playwright's percentage setting does not.
-  workers: process.env.CI ? 1 : Math.max(1, Math.floor(availableParallelism() / 4)),
+  workers: process.env.CI ? 4 : Math.max(1, Math.floor(availableParallelism() / 4)),
   timeout: 20_000,
   expect: { timeout: 10_000 },
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
