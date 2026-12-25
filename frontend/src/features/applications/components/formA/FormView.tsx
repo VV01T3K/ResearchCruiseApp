@@ -1,7 +1,8 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
 import { useIsFetching } from '@tanstack/react-query';
 import { contractScansFilter } from '@/features/applications/hooks/useHistoricalContracts';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useReactToPrint } from 'react-to-print';
 
 import { ActionsSection } from '@/features/applications/components/formA/ActionsSection';
@@ -19,7 +20,7 @@ import { SPUBTasksSection } from '@/features/applications/components/formA/SPUBT
 import { SupervisorInfoSection } from '@/features/applications/components/formA/SupervisorInfoSection';
 import type { FormAViewModel } from '@/features/applications/models/formA-view-model';
 import { useTypedAppFormContext } from '@/integrations/tanstack/form/hook';
-import { formADefaultValues } from '@/features/applications/schemas/formA.schema';
+import { formADefaultValues, type FormAValues } from '@/features/applications/schemas/formA.schema';
 
 type Props = {
   context: FormAViewModel & {
@@ -30,9 +31,18 @@ type Props = {
 export function FormView({ context }: Props) {
   const form = useTypedAppFormContext({ defaultValues: formADefaultValues });
   const isLoadingScans = useIsFetching(contractScansFilter) > 0;
-  const componentRef = useRef(null);
+  const componentRef = useRef<HTMLDivElement>(null);
+  const [printValues, setPrintValues] = useState<FormAValues | null>(null);
 
-  const handlePrint = useReactToPrint({ contentRef: componentRef });
+  const handlePrint = useReactToPrint({
+    contentRef: componentRef,
+    onBeforePrint: () => {
+      flushSync(() => setPrintValues(form.state.values));
+      return Promise.resolve();
+    },
+    onAfterPrint: () => setPrintValues(null),
+    onPrintError: () => setPrintValues(null),
+  });
 
   return (
     <>
@@ -64,9 +74,7 @@ export function FormView({ context }: Props) {
           context={context}
         />
       </form>
-      <form.Subscribe selector={(state) => state.values}>
-        {(values) => <PrintTemplate ref={componentRef} context={context} values={values} />}
-      </form.Subscribe>
+      {printValues && <PrintTemplate ref={componentRef} context={context} values={printValues} />}
     </>
   );
 }

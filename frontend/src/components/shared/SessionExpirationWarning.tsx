@@ -26,7 +26,9 @@ function formatTimeRemaining(remainingMs: number): string {
 
 export function SessionExpirationWarning({ expirationDate, onRefreshSession, onSignOut }: Props) {
   const [isRefreshing, setIsRefreshing] = React.useState(false);
-  const remainingMs = useSessionRemainingMs(expirationDate, () => 1000);
+  const remainingMs = useSessionRemainingMs(expirationDate, (remaining) =>
+    remaining > WARNING_THRESHOLD_MS ? Math.max(1000, Math.min(30_000, remaining - WARNING_THRESHOLD_MS)) : 1000
+  );
   const shouldWarn = remainingMs > 0 && remainingMs <= WARNING_THRESHOLD_MS;
   const isOpen = shouldWarn;
 

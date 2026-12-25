@@ -23,22 +23,53 @@ import { useNow } from '@/lib/dateUtils';
 import { cn } from '@/lib/utils';
 import type { CalendarEvent, CalendarEventWithRow, CalendarEventDropPayload } from './calendarTypes';
 
-function assignEventsToRows(events: CalendarEvent[]): CalendarEventWithRow[] {
-  const eventsWithRows = events.map((event) => ({ ...event, row: 0 }));
-  eventsWithRows.sort((a, b) => dateToUtcDay(a.start) - dateToUtcDay(b.start));
-  for (let i = 0; i < eventsWithRows.length; i++) {
-    const event = eventsWithRows[i];
+const DAY_MS = 24 * 60 * 60 * 1000;
+const EMPTY_EVENTS: CalendarEventWithRow[] = [];
+
+function buildEventsByDay(
+  events: CalendarEvent[],
+  displayedStartDayUtc: number | undefined,
+  displayedEndDayUtc: number | undefined
+): Map<number, CalendarEventWithRow[]> {
+  const eventsByDay = new Map<number, CalendarEventWithRow[]>();
+  if (displayedStartDayUtc === undefined || displayedEndDayUtc === undefined) {
+    return eventsByDay;
+  }
+
+  const visible: Array<{ event: CalendarEvent; startUtcDay: number; endUtcDay: number }> = [];
+  for (const event of events) {
+    const startUtcDay = dateToUtcDay(event.start);
+    const endUtcDay = dateToUtcDay(event.end);
+    if (startUtcDay <= displayedEndDayUtc && endUtcDay >= displayedStartDayUtc) {
+      visible.push({ event, startUtcDay, endUtcDay });
+    }
+  }
+
+  visible.sort((a, b) => a.startUtcDay - b.startUtcDay);
+
+  const rowEndDays: number[] = [];
+  for (const item of visible) {
     let row = 0;
-    while (eventsWithRows.slice(0, i).some((other) => other.row === row && isOverlapping(event, other))) {
+    while (row < rowEndDays.length && item.startUtcDay <= rowEndDays[row]) {
       row++;
     }
-    eventsWithRows[i].row = row;
-  }
-  return eventsWithRows;
-}
+    rowEndDays[row] = item.endUtcDay;
 
-function isOverlapping(a: CalendarEvent, b: CalendarEvent): boolean {
-  return dateToUtcDay(a.start) <= dateToUtcDay(b.end) && dateToUtcDay(a.end) >= dateToUtcDay(b.start);
+    const eventWithRow: CalendarEventWithRow = { ...item.event, row };
+    const endAtMidnight = item.event.end.getHours() === 0 && item.event.end.getMinutes() === 0;
+    const firstDay = Math.max(item.startUtcDay, displayedStartDayUtc);
+    const lastDay = Math.min(endAtMidnight ? item.endUtcDay - DAY_MS : item.endUtcDay, displayedEndDayUtc);
+    for (let day = firstDay; day <= lastDay; day += DAY_MS) {
+      let bucket = eventsByDay.get(day);
+      if (!bucket) {
+        bucket = [];
+        eventsByDay.set(day, bucket);
+      }
+      bucket.push(eventWithRow);
+    }
+  }
+
+  return eventsByDay;
 }
 
 const pointerWithinDayOrGap: CollisionDetection = (args) => {
@@ -61,7 +92,6 @@ type Props = {
   onEventDrop?: (payload: CalendarEventDropPayload) => Promise<void> | void;
 };
 export function Calendar({ events, buttons, onEventDrop }: Props) {
-  const DAY_MS = 24 * 60 * 60 * 1000;
   const DRAG_CURSOR_Y_NUDGE = 4;
   const [currentMonth, setCurrentMonth] = React.useState(() => {
     const now = new Date();
@@ -82,6 +112,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     { title: string; color?: string; spanDays: number; anchorOffset: number } | undefined
   >(undefined);
   const [activeDragPointerOffsetY, setActiveDragPointerOffsetY] = React.useState(0);
+  const [overlayScrollOffsetY, setOverlayScrollOffsetY] = React.useState(0);
   const calendarRef = React.useRef<HTMLDivElement>(null);
   const [tileWidth, setTileWidth] = React.useState(0);
   const [dragBlockHeight, setDragBlockHeight] = React.useState(32);
@@ -129,6 +160,14 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     observer.observe(calendarRef.current);
     return () => observer.disconnect();
   }, [updateTileWidth]);
+
+  React.useEffect(() => {
+    if (!activeDragOverlay) return;
+    const updateScroll = () => setOverlayScrollOffsetY(window.scrollY);
+    updateScroll();
+    window.addEventListener('scroll', updateScroll, { passive: true });
+    return () => window.removeEventListener('scroll', updateScroll);
+  }, [activeDragOverlay]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -244,6 +283,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
       anchorOffset,
     });
     setActiveDragPointerOffsetY(nextPointerOffsetY);
+    setOverlayScrollOffsetY(window.scrollY);
     setDropPreviewDays(buildDropPreview(eventId, sourceDayUtc, sourceDayUtc));
   }
 
@@ -365,11 +405,17 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     setPendingDrop(undefined);
   }
 
-  const eventsWithRows = React.useMemo(() => assignEventsToRows(events), [events]);
-  const displayedMonthDays = React.useMemo(() => getDaysInMonth(currentMonth), [currentMonth]);
-  const displayedStartDayUtc = displayedMonthDays.length > 0 ? dateToUtcDay(displayedMonthDays[0]) : undefined;
-  const displayedEndDayUtc =
-    displayedMonthDays.length > 0 ? dateToUtcDay(displayedMonthDays[displayedMonthDays.length - 1]) : undefined;
+  const displayedDays = React.useMemo(
+    () => getDaysInMonth(currentMonth).map((date) => ({ date, dayUtc: dateToUtcDay(date) })),
+    [currentMonth]
+  );
+  const displayedStartDayUtc = displayedDays.length > 0 ? displayedDays[0].dayUtc : undefined;
+  const displayedEndDayUtc = displayedDays.length > 0 ? displayedDays[displayedDays.length - 1].dayUtc : undefined;
+  const eventsByDay = React.useMemo(
+    () => buildEventsByDay(events, displayedStartDayUtc, displayedEndDayUtc),
+    [events, displayedStartDayUtc, displayedEndDayUtc]
+  );
+  const dropPreviewSet = React.useMemo(() => new Set(dropPreviewDays), [dropPreviewDays]);
 
   const overlayVisibleWindow = React.useMemo(() => {
     if (
@@ -397,7 +443,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
       visibleSpanDays,
       hiddenLeadingDays,
     };
-  }, [DAY_MS, activeDragOverlay, displayedEndDayUtc, displayedStartDayUtc, dropPreviewDays]);
+  }, [activeDragOverlay, displayedEndDayUtc, displayedStartDayUtc, dropPreviewDays]);
 
   const overlaySegments =
     overlayVisibleWindow && overlayVisibleWindow.visibleSpanDays > 0
@@ -419,7 +465,6 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     overlaySegments.length > 0 ? getOverlayAnchorPosition(overlaySegments, visibleAnchorOffset) : { row: 0, column: 0 };
 
   const overlayDrawLeft = -(overlayAnchor.column * tileWidth);
-  const overlayScrollOffsetY = typeof window === 'undefined' ? 0 : window.scrollY;
   const overlayDrawTop =
     DRAG_CURSOR_Y_NUDGE - activeDragPointerOffsetY - overlayAnchor.row * dragWeekRowStep + overlayScrollOffsetY;
 
@@ -488,18 +533,18 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
                 {day}
               </div>
             ))}
-            {displayedMonthDays.map((date) => (
+            {displayedDays.map(({ date, dayUtc }) => (
               <CalendarTile
                 date={date}
-                eventsWithRows={eventsWithRows}
+                eventsWithRows={eventsByDay.get(dayUtc) ?? EMPTY_EVENTS}
                 currentMonth={currentMonth}
                 tileWidth={tileWidth}
                 enableDragAndDrop={Boolean(onEventDrop)}
-                dayDropId={`calendar-day-${dateToUtcDay(date)}`}
-                isDropPreview={dropPreviewDays.includes(dateToUtcDay(date))}
-                isToday={dateToUtcDay(date) === todayUtc}
+                dayDropId={`calendar-day-${dayUtc}`}
+                isDropPreview={dropPreviewSet.has(dayUtc)}
+                isToday={dayUtc === todayUtc}
                 activeDragEventId={activeDragEventId}
-                key={date.toString()}
+                key={dayUtc}
               />
             ))}
           </div>

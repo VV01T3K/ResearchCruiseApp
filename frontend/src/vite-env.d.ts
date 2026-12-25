@@ -14,3 +14,7 @@ interface Window {
   __SENTRY_REPLAYS_SESSION_SAMPLE_RATE__?: string;
   __SENTRY_PROXY__?: string;
 }
+
+declare module 'virtual:sentry-replay' {
+  export { replayIntegration } from '@sentry/react';
+}
