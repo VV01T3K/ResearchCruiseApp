@@ -8,7 +8,10 @@ import { Layout } from '@/components/shared/Layout';
 import { Link } from '@/components/shared/Link';
 import { Table } from '@/components/shared/table/Table';
 import { ReadonlyResearchTaskDetails } from '@/features/applications/components/research-tasks/ResearchTaskDetails';
-import { useGetCurrentUserCruiseEffectsSuspense } from '@/api/generated/endpoints/users.gen';
+import {
+  getGetCurrentUserCruiseEffectsSuspenseQueryOptions,
+  useGetCurrentUserCruiseEffectsSuspense,
+} from '@/api/generated/endpoints/users.gen';
 import { getTaskName } from '@/features/applications/schemas/types/ResearchTaskValues';
 import type { CruiseEffectsResponse } from '@/api/generated/schemas';
 import { mapResearchTaskToValues } from '@/features/applications/schemas/formA.schema';
@@ -16,6 +19,9 @@ import { mapResearchTaskToValues } from '@/features/applications/schemas/formA.s
 export const Route = createFileRoute('/cruise-effects')({
   component: CruiseEffectsPage,
   beforeLoad: allowOnly.withRoles(Role.Administrator, Role.ShipOwner, Role.CruiseManager, Role.ShipCrew),
+  loader: ({ context }) =>
+    context.queryClient.query({ ...getGetCurrentUserCruiseEffectsSuspenseQueryOptions(), staleTime: 30_000 }),
+  preloadStaleTime: 0,
 });
 
 function mapEffectsToValues({ items, skippedCount }: CruiseEffectsResponse) {
@@ -26,28 +32,31 @@ function mapEffectsToValues({ items, skippedCount }: CruiseEffectsResponse) {
 }
 
 function CruiseEffectsPage() {
-  const effectsQuery = useGetCurrentUserCruiseEffectsSuspense({ query: { select: mapEffectsToValues } });
+  const effectsQuery = useGetCurrentUserCruiseEffectsSuspense({
+    query: { select: mapEffectsToValues, staleTime: 30_000 },
+  });
 
   const columns: ColumnDef<ReturnType<typeof mapEffectsToValues>['items'][number]>[] = [
     {
       header: 'Lp.',
       cell: ({ row }) => `${row.index + 1}`,
-      size: 5,
+      size: 56,
     },
     {
       header: 'Zadanie',
       accessorFn: (row) => `${getTaskName(row.effect.type)}`,
-      size: 20,
+      size: 220,
     },
     {
       header: 'Szczegóły',
       cell: ({ row }) => <ReadonlyResearchTaskDetails data={row.original.effect} />,
+      size: 520,
     },
     {
       header: 'Punkty',
       accessorFn: (row) => `${row.points} pkt.`,
       cell: ({ row }) => <Badge>{row.original.points} pkt.</Badge>,
-      size: 10,
+      size: 110,
     },
     {
       header: 'Formularz',
@@ -58,7 +67,7 @@ function CruiseEffectsPage() {
           </Link>
         </div>
       ),
-      size: 10,
+      size: 120,
     },
   ];
 
@@ -76,6 +85,8 @@ function CruiseEffectsPage() {
         <Table
           data={effectsQuery.data.items}
           columns={columns}
+          virtualized
+          getRowId={(row) => row.id}
           emptyTableMessage="Nie znaleziono żadnego efektu rejsu"
         />
       </Layout>

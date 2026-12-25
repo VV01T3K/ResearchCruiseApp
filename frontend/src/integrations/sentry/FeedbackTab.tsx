@@ -1,9 +1,37 @@
 import { Dialog } from '@base-ui/react/dialog';
-import { useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, type RefObject } from 'react';
 
 import { CloseButton } from '@/components/shared/Button';
-import { closeFeedback, openFeedback, useCanSendFeedback, useFeedbackState } from '@/integrations/sentry/feedback';
-import { FeedbackForm } from '@/integrations/sentry/FeedbackForm';
+import {
+  closeFeedback,
+  openFeedback,
+  useCanSendFeedback,
+  useFeedbackState,
+  type FeedbackContext,
+} from '@/integrations/sentry/feedback';
+
+const loadFeedbackForm = () =>
+  import('@/integrations/sentry/FeedbackForm').then((module) => ({ default: module.FeedbackForm }));
+const FeedbackForm = lazy(loadFeedbackForm);
+
+function FeedbackFormLoader({
+  context,
+  close,
+  popupRef,
+}: {
+  context: FeedbackContext;
+  close: () => void;
+  popupRef: RefObject<HTMLDivElement | null>;
+}) {
+  useEffect(() => {
+    const textarea = popupRef.current?.querySelector('textarea');
+    if (textarea && document.activeElement !== textarea) {
+      textarea.focus();
+    }
+  }, [popupRef]);
+
+  return <FeedbackForm context={context} close={close} />;
+}
 
 export function FeedbackTab() {
   const { open, context } = useFeedbackState();
@@ -18,6 +46,8 @@ export function FeedbackTab() {
         type="button"
         aria-label="Zgłoś problem"
         onClick={() => openFeedback({ origin: 'layout' })}
+        onMouseEnter={() => void loadFeedbackForm()}
+        onFocus={() => void loadFeedbackForm()}
         className="group fixed right-0 bottom-8 z-40 flex items-center rounded-l-md bg-primary/80 py-2.5 pr-2 pl-2.5 text-sm font-medium text-inverse-foreground shadow-md transition-colors hover:cursor-pointer hover:bg-primary focus-visible:bg-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-hidden motion-reduce:transition-none [html:has([data-actions-section])_&]:bottom-[max(2rem,calc(var(--actions-height)+1rem))]"
       >
         <svg viewBox="0 0 50 44" fill="currentColor" className="h-4 w-4 shrink-0" aria-hidden>
@@ -31,7 +61,7 @@ export function FeedbackTab() {
         </span>
       </button>
       <Dialog.Root open={open} onOpenChange={(next) => !next && closeFeedback()} modal={false} disablePointerDismissal>
-        <Dialog.Portal keepMounted>
+        <Dialog.Portal>
           <Dialog.Popup
             ref={popupRef}
             initialFocus={() => popupRef.current?.querySelector('textarea')}
@@ -46,7 +76,9 @@ export function FeedbackTab() {
               Opis, załączniki, adres strony, nagranie sesji i adres e-mail konta trafią do programistów, aby pomóc
               naprawić problem.
             </Dialog.Description>
-            <FeedbackForm context={context} close={closeFeedback} />
+            <Suspense fallback={null}>
+              <FeedbackFormLoader context={context} close={closeFeedback} popupRef={popupRef} />
+            </Suspense>
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>

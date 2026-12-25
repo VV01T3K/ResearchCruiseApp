@@ -76,38 +76,38 @@ function MyPublicationsPage() {
       cell: SelectPublicationCell,
       enableSorting: false,
       enableColumnFilter: false,
-      size: 5,
+      size: 44,
     },
     {
       accessorFn: (row) => row.title,
       header: 'Tytuł',
       cell: (cell) => <p className="font-bold">{cell.getValue() as string}</p>,
-      size: 25,
+      size: 260,
     },
     {
       accessorFn: (row) => row.authors,
       header: 'Autorzy',
-      size: 15,
+      size: 170,
     },
     {
       accessorFn: (row) => row.doi,
       header: 'DOI',
-      size: 15,
+      size: 160,
     },
     {
       accessorFn: (row) => row.magazine,
       header: 'Czasopismo',
-      size: 15,
+      size: 160,
     },
     {
       accessorFn: (row) => row.year,
       header: 'Rok',
-      size: 10,
+      size: 88,
     },
     {
       accessorFn: (row) => row.ministerialPoints,
       header: 'Punkty ministerialne',
-      size: 10,
+      size: 120,
     },
     {
       id: 'actions',
@@ -123,7 +123,7 @@ function MyPublicationsPage() {
           Usuń
         </Button>
       ),
-      size: 5,
+      size: 92,
     },
   ];
 
@@ -133,6 +133,7 @@ function MyPublicationsPage() {
         <Table
           data={ownPublicationsQuery.data}
           columns={columns}
+          virtualized
           rowSelectionState={selectedPublications}
           setRowSelectionState={setSelectedPublications}
           getRowId={(row) => row.id}

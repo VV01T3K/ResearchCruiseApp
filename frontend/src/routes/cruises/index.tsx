@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { allowOnly } from '@/lib/guards';
 import { ArrowSquareOutIcon, PlusIcon } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Button, ButtonLink } from '@/components/shared/Button';
 import { Guard } from '@/components/shared/Guard';
 import { Layout } from '@/components/shared/Layout';
@@ -9,7 +9,6 @@ import { Modal } from '@/components/shared/Modal';
 import { Tabs } from '@/components/shared/Tabs';
 import { toast } from '@/components/shared/layout/toast';
 import { Role } from '@/integrations/auth/types';
-import { CruiseCalendar } from '@/features/cruises/components/CruiseCalendar';
 import { ExportForm } from '@/features/cruises/components/ExportForm';
 import { TableView } from '@/features/cruises/components/TableView';
 import {
@@ -20,6 +19,10 @@ import {
 } from '@/api/generated/endpoints/cruises.gen';
 import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
 import type { AutoPlanResponse, CruiseResponse } from '@/api/generated/schemas';
+
+const CruiseCalendar = lazy(() =>
+  import('@/features/cruises/components/CruiseCalendar').then((module) => ({ default: module.CruiseCalendar }))
+);
 
 export const Route = createFileRoute('/cruises/')({
   component: CruisesPage,
@@ -82,7 +85,9 @@ function CruisesPage() {
       <Layout title="Rejsy">
         <Tabs tabNames={['Lista rejsów', 'Kalendarz']}>
           <TableView cruises={cruisesQuery.data} buttons={buttons} deleteCruise={setCruiseSelectedForDeletion} />
-          <CruiseCalendar cruises={cruisesQuery.data} buttons={buttons} />
+          <Suspense fallback={null}>
+            <CruiseCalendar cruises={cruisesQuery.data} buttons={buttons} />
+          </Suspense>
         </Tabs>
       </Layout>
 

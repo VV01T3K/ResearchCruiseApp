@@ -1,5 +1,6 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useReactToPrint } from 'react-to-print';
 
 import { ActionsSection } from '@/features/applications/components/form-bc/ActionsSection';
@@ -23,6 +24,7 @@ import { ShipUsageSection } from './ShipUsageSection';
 import { SPUBReportDataSection } from './SPUBReportDataSection';
 import { SPUBTasksSection } from './SPUBTasksSection';
 import { useFormCContext, type FormCViewModel } from '@/features/applications/models/formC-view-model';
+import type { FormCValues } from '@/features/applications/schemas/formC.schema';
 
 type Props = {
   context: FormCViewModel & {
@@ -32,9 +34,18 @@ type Props = {
 };
 export function FormView({ context }: Props) {
   const form = useFormCContext();
-  const componentRef = useRef(null);
+  const componentRef = useRef<HTMLDivElement>(null);
+  const [printValues, setPrintValues] = useState<FormCValues | null>(null);
 
-  const handlePrint = useReactToPrint({ contentRef: componentRef });
+  const handlePrint = useReactToPrint({
+    contentRef: componentRef,
+    onBeforePrint: () => {
+      flushSync(() => setPrintValues(form.state.values));
+      return Promise.resolve();
+    },
+    onAfterPrint: () => setPrintValues(null),
+    onPrintError: () => setPrintValues(null),
+  });
 
   return (
     <>
@@ -82,9 +93,7 @@ export function FormView({ context }: Props) {
           context={context}
         />
       </form>
-      <form.Subscribe selector={(state) => state.values}>
-        {(values) => <PrintTemplate ref={componentRef} context={context} values={values} />}
-      </form.Subscribe>
+      {printValues && <PrintTemplate ref={componentRef} context={context} values={printValues} />}
     </>
   );
 }

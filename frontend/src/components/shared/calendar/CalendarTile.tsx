@@ -10,15 +10,7 @@ import { dateToUtcDay } from '@/lib/calendarUtils';
 import { cn } from '@/lib/utils';
 import type { CalendarEventWithRow } from './calendarTypes';
 
-function getEventsForDate(date: Date, eventsWithRows: CalendarEventWithRow[]): CalendarEventWithRow[] {
-  const dayUtc = dateToUtcDay(date);
-  const todaysEvents = eventsWithRows.filter(
-    (event) =>
-      (dateToUtcDay(event.start) <= dayUtc && dateToUtcDay(event.end) > dayUtc) ||
-      (dateToUtcDay(event.end) === dayUtc && (event.end.getHours() !== 0 || event.end.getMinutes() !== 0))
-  );
-  return todaysEvents;
-}
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 type CalendarEventTilesProps = {
   date: Date;
@@ -35,23 +27,22 @@ function CalendarEventTiles({
   activeDragEventId,
 }: CalendarEventTilesProps) {
   const navigate = useNavigate();
-  const todaysEvents = getEventsForDate(date, eventsWithRows);
-  const rowCount = Math.max(0, ...todaysEvents.map((event) => event.row + 1));
+  const dayUtc = dateToUtcDay(date);
+  const nextDayUtc = dayUtc + DAY_MS;
+  const rowCount = Math.max(0, ...eventsWithRows.map((event) => event.row + 1));
 
   const eventTiles = [];
   for (let i = 0; i < rowCount; i++) {
-    const eventsInRow = todaysEvents.filter((event) => event.row === i);
+    const eventsInRow = eventsWithRows.filter((event) => event.row === i);
     if (eventsInRow.length === 1) {
-      const nextDay = new Date(date);
-      nextDay.setDate(date.getDate() + 1);
       const event = eventsInRow[0];
-      const start = date.getDay() === 1 || dateToUtcDay(event.start) === dateToUtcDay(date);
+      const eventStartUtc = dateToUtcDay(event.start);
+      const eventEndUtc = dateToUtcDay(event.end);
+      const start = date.getDay() === 1 || eventStartUtc === dayUtc;
       const end =
         date.getDay() === 0 ||
-        dateToUtcDay(event.end) === dateToUtcDay(date) ||
-        (dateToUtcDay(event.end) === dateToUtcDay(nextDay) &&
-          event.end.getHours() === 0 &&
-          event.end.getMinutes() === 0);
+        eventEndUtc === dayUtc ||
+        (eventEndUtc === nextDayUtc && event.end.getHours() === 0 && event.end.getMinutes() === 0);
 
       const isDraggable = enableDragAndDrop && !event.dragLockedReason;
       const isLocked = enableDragAndDrop && !!event.dragLockedReason;
@@ -65,7 +56,7 @@ function CalendarEventTiles({
       );
 
       const daysInWeek = 8 - (date.getDay() === 0 ? 7 : date.getDay());
-      const daysLeft = (dateToUtcDay(event.end) - dateToUtcDay(date)) / (24 * 60 * 60 * 1000) + 1;
+      const daysLeft = (eventEndUtc - dayUtc) / DAY_MS + 1;
       const visibleDays = Math.min(daysInWeek, daysLeft);
       const width = visibleDays * tileWidth - 20;
       const textComponent = (
@@ -98,7 +89,7 @@ function CalendarEventTiles({
         isDraggable && event.id ? (
           <DraggableCalendarEvent
             eventId={event.id}
-            sourceDayUtc={dateToUtcDay(date)}
+            sourceDayUtc={dayUtc}
             activeDragEventId={activeDragEventId}
             focusable={start}
           >
