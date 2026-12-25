@@ -19,11 +19,16 @@ import { Layout } from '@/components/shared/Layout';
 import { Modal } from '@/components/shared/Modal';
 import { toast } from '@/components/shared/layout/toast';
 import { navigateToFirstError } from '@/integrations/tanstack/form/errors';
-import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
+import { Role } from '@/integrations/auth/types';
+import { currentUserQueryOptions, isInRole } from '@/integrations/tanstack/query/auth';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
 import { UnsavedChangesGuard } from '@/integrations/tanstack/router/UnsavedChangesGuard';
 import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking';
-import { getGetApplicationsForCruisePlanningSuspenseQueryOptions } from '@/api/generated/endpoints/applications.gen';
+import {
+  getGetApplicationsForCruisePlanningSuspenseQueryOptions,
+  getGetApplicationsQueryKey,
+} from '@/api/generated/endpoints/applications.gen';
+import { getGetAvailableCruiseManagersSuspenseQueryOptions } from '@/api/generated/endpoints/users.gen';
 import { FormView } from '@/features/cruises/components/FormView';
 import { CruiseFormSchema, type CruiseFormValues, mapCruiseToValues } from '@/features/cruises/schemas/form.schema';
 import {
@@ -40,9 +45,30 @@ import {
 } from '@/api/generated/endpoints/cruises.gen';
 import type { CruiseResponse } from '@/api/generated/schemas';
 
+const cruiseInvalidationKeys = [getGetCruisesQueryKey(), getGetApplicationsQueryKey()] as const;
+
 export const Route = createFileRoute('/cruises/$cruiseId/')({
   component: CruiseDetailsPage,
   beforeLoad: allowOnly.authenticated(),
+  loader: ({ context, params }) => {
+    void context.queryClient
+      .query(getGetCruiseSuspenseQueryOptions(params.cruiseId, { query: { staleTime: 30_000 } }))
+      .catch(() => {});
+    void context.queryClient
+      .query(
+        getGetApplicationsForCruisePlanningSuspenseQueryOptions(
+          { cruiseId: params.cruiseId },
+          { query: { staleTime: 30_000 } }
+        )
+      )
+      .catch(() => {});
+    const currentUser = context.queryClient.getQueryData(currentUserQueryOptions().queryKey) ?? null;
+    if (isInRole(currentUser, [Role.Administrator, Role.ShipOwner])) {
+      void context.queryClient
+        .query(getGetAvailableCruiseManagersSuspenseQueryOptions({ query: { staleTime: 30_000 } }))
+        .catch(() => {});
+    }
+  },
 });
 
 function CruiseDetailsPage() {
@@ -51,25 +77,28 @@ function CruiseDetailsPage() {
   const queryClient = useQueryClient();
   const [cruiseQuery, applicationQuery] = useSuspenseQueries({
     queries: [
-      getGetCruiseSuspenseQueryOptions(cruiseId, { query: { staleTime: groupedQueryStaleTime } }),
-      getGetApplicationsForCruisePlanningSuspenseQueryOptions(
-        { cruiseId },
-        { query: { staleTime: groupedQueryStaleTime } }
-      ),
+      getGetCruiseSuspenseQueryOptions(cruiseId, { query: { staleTime: 30_000 } }),
+      getGetApplicationsForCruisePlanningSuspenseQueryOptions({ cruiseId }, { query: { staleTime: 30_000 } }),
     ],
   });
   const saving = useSaveTracking();
   const updateCruiseMutation = useUpdateCruise({
-    mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
+    mutation: {
+      meta: { handlesError: true, onAccepted: saving.onAccepted, invalidates: cruiseInvalidationKeys },
+    },
   });
   const navigate = useNavigate();
   const forgetCruise = async () => {
-    await queryClient.invalidateQueries({ queryKey: getGetCruisesQueryKey(), refetchType: 'none' });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: getGetCruisesQueryKey(), refetchType: 'none' }),
+      queryClient.invalidateQueries({ queryKey: getGetApplicationsQueryKey(), refetchType: 'none' }),
+    ]);
     await navigate({ to: '/cruises' });
     queryClient.removeQueries({ queryKey: getGetCruiseQueryKey(cruiseId) });
   };
   const refetchOnConflict = {
     mutation: {
+      meta: { invalidates: cruiseInvalidationKeys },
       // Awaited so the action stays pending until the current version is on screen.
       onError: async (error: unknown) => {
         toast.error(getErrorMessage(error, 'Operacja nie powiodła się'));

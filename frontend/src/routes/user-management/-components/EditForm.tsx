@@ -1,4 +1,5 @@
 import { Collapsible } from '@base-ui/react/collapsible';
+import { useQueryClient } from '@tanstack/react-query';
 import type { CreateUserRequest, UpdateUserRequest, UserResponse } from '@/api/generated/schemas';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
 import { formValidationLogic, selectCanSubmit } from '@/integrations/tanstack/form/validation';
@@ -24,6 +25,13 @@ import { navigateToFirstError } from '@/integrations/tanstack/form/errors';
 import { getRoleLabel, Role } from '@/integrations/auth/types';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
 import {
+  getGetApplicationFormAContextQueryKey,
+  getGetApplicationManagersQueryKey,
+} from '@/api/generated/endpoints/applications.gen';
+import {
+  getGetAvailableCruiseManagersQueryKey,
+  getGetCurrentUserQueryKey,
+  getGetUsersQueryKey,
   useAcceptUser,
   useCreateUser,
   useDeactivateUser,
@@ -48,6 +56,7 @@ type Props = {
 };
 export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, close }: Props) {
   const editMode = !!user;
+  const queryClient = useQueryClient();
   const currentUser = useCurrentUser();
   const isOwnAccount = editMode && user.id === currentUser?.id;
   const [submitError, setSubmitError] = React.useState<string | undefined>(undefined);
@@ -57,67 +66,102 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
     items: UserAssignments[] | null;
   }>();
 
-  const validationSchema = z
-    .object({
-      email: z.email('Niepoprawny adres email'),
-      firstName: z.string().nonempty('Imię nie może być puste'),
-      lastName: z.string().nonempty('Nazwisko nie może być puste'),
-      role: z.enum(Role, { error: 'Rola nie może być pusta' }),
-    })
-    .superRefine(({ email }, ctx) => {
-      if (allUsers.some((u) => u.email.toLowerCase() === email.toLowerCase() && (!editMode || u.id !== user?.id))) {
-        return ctx.addIssue({
-          code: 'custom',
-          message: 'Użytkownik o podanym adresie e-mail już istnieje',
-          path: ['email'],
-        });
-      }
-    })
-    .superRefine(({ role }, ctx) => {
-      if (!allowedRoles.some((allowedRole) => allowedRole === role)) {
-        return ctx.addIssue({
-          code: 'custom',
-          message: 'Nie masz uprawnień do nadania wybranej roli',
-          path: ['role'],
-        });
-      }
-    });
+  const validationSchema = React.useMemo(() => {
+    const existingEmails = new Set(
+      allUsers.filter((u) => !editMode || u.id !== user?.id).map((u) => u.email.toLowerCase())
+    );
+    const allowedRoleSet = new Set(allowedRoles);
+
+    return z
+      .object({
+        email: z.email('Niepoprawny adres email'),
+        firstName: z.string().nonempty('Imię nie może być puste'),
+        lastName: z.string().nonempty('Nazwisko nie może być puste'),
+        role: z.enum(Role, { error: 'Rola nie może być pusta' }),
+      })
+      .superRefine(({ email }, ctx) => {
+        if (existingEmails.has(email.toLowerCase())) {
+          return ctx.addIssue({
+            code: 'custom',
+            message: 'Użytkownik o podanym adresie e-mail już istnieje',
+            path: ['email'],
+          });
+        }
+      })
+      .superRefine(({ role }, ctx) => {
+        if (!allowedRoleSet.has(role)) {
+          return ctx.addIssue({
+            code: 'custom',
+            message: 'Nie masz uprawnień do nadania wybranej roli',
+            path: ['role'],
+          });
+        }
+      });
+  }, [allUsers, allowedRoles, editMode, user?.id]);
 
   const [passwordResetSent, setPasswordResetSent] = React.useState(false);
 
+  const sharedUserInvalidationKeys = [
+    getGetUsersQueryKey(),
+    getGetAvailableCruiseManagersQueryKey(),
+    getGetApplicationManagersQueryKey(),
+    getGetApplicationFormAContextQueryKey(),
+  ] as const;
+
+  const userMutationInvalidationKeys = isOwnAccount
+    ? [...sharedUserInvalidationKeys, getGetCurrentUserQueryKey()]
+    : [...sharedUserInvalidationKeys];
+
+  function invalidateUserQueries() {
+    void queryClient.invalidateQueries({ queryKey: getGetAvailableCruiseManagersQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetApplicationManagersQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetApplicationFormAContextQueryKey() });
+    if (isOwnAccount) {
+      void queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey(), exact: true });
+    }
+    return queryClient.invalidateQueries({ queryKey: getGetUsersQueryKey(), exact: true });
+  }
+
   const addNewUserMutation = useCreateUser({
     mutation: {
+      meta: { invalidates: sharedUserInvalidationKeys },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas dodawania użytkownika')),
     },
   });
   const updateUserMutation = useUpdateUser({
     mutation: {
+      meta: { invalidates: false },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas aktualizacji użytkownika')),
     },
   });
   const replaceUserRoleMutation = useReplaceUserRole({
     mutation: {
+      meta: { invalidates: false },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas zmiany roli użytkownika')),
     },
   });
   const deleteUserMutation = useDeleteUser({
     mutation: {
+      meta: { invalidates: sharedUserInvalidationKeys },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas usuwania użytkownika')),
     },
   });
   const acceptUserMutation = useAcceptUser({
     mutation: {
+      meta: { invalidates: userMutationInvalidationKeys },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas akceptacji użytkownika')),
     },
   });
   const unAcceptUserMutation = useDeactivateUser({
     mutation: {
+      meta: { invalidates: userMutationInvalidationKeys },
       onError: (error) =>
         setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas cofania akceptacji użytkownika')),
     },
   });
   const initiatePasswordResetMutation = useRequestPasswordReset({
     mutation: {
+      meta: { invalidates: false },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas inicjowania zmiany hasła')),
     },
   });
@@ -138,24 +182,40 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
       const profile = { email: value.email, firstName: value.firstName, lastName: value.lastName };
 
       if (editMode) {
-        const losesEditing = user.roles[0] !== value.role && !editingRoles.includes(value.role);
+        const profileChanged =
+          user.email !== value.email || user.firstName !== value.firstName || user.lastName !== value.lastName;
+        const roleChanged = user.roles[0] !== value.role;
+
+        if (!profileChanged && !roleChanged) {
+          close();
+          return;
+        }
+
+        const losesEditing = roleChanged && !editingRoles.includes(value.role);
         if (losesEditing && !(await confirmAssignments('role'))) {
           return;
         }
 
         const loading = toast.loading('Zapisywanie zmian...');
+        let mutated = false;
         try {
-          await updateUserMutation.mutateAsync({
-            userId: user.id,
-            data: profile satisfies UpdateUserRequest,
-          });
-          if (user.roles[0] !== value.role) {
-            await replaceUserRoleMutation.mutateAsync({ userId: user.id, data: { roleName: value.role } });
+          if (profileChanged) {
+            await updateUserMutation.mutateAsync({
+              userId: user.id,
+              data: profile satisfies UpdateUserRequest,
+            });
+            mutated = true;
           }
+          if (roleChanged) {
+            await replaceUserRoleMutation.mutateAsync({ userId: user.id, data: { roleName: value.role } });
+            mutated = true;
+          }
+          await invalidateUserQueries();
           toast.dismiss(loading);
           close();
           toast.success('Zaktualizowano użytkownika');
         } catch (err) {
+          if (mutated) void invalidateUserQueries();
           toast.dismiss(loading);
           console.error(err);
           toast.error('Nie udało się edytować użytkownika. Sprawdź, czy wszystkie pola są wypełnione poprawnie.');
@@ -289,11 +349,15 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
   return (
     <form noValidate onSubmit={handleSubmit}>
       <div className="mb-4 flex min-h-14 flex-wrap items-center gap-x-8 gap-y-2">
-        <form.Subscribe selector={(state) => [state.values.firstName, state.values.lastName]}>
-          {([firstName, lastName]) =>
-            (firstName || lastName) && (
+        <form.Subscribe
+          selector={(state) =>
+            state.values.firstName || state.values.lastName ? `${state.values.firstName} ${state.values.lastName}` : ''
+          }
+        >
+          {(fullName) =>
+            fullName && (
               <span className="transition-opacity duration-200 ease-out starting:opacity-0">
-                <Avatar fullName={`${firstName} ${lastName}`} />
+                <Avatar fullName={fullName} />
               </span>
             )
           }
@@ -362,119 +426,121 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
           </Collapsible.Panel>
         </Collapsible.Root>
 
-        <form.Subscribe selector={(state) => [selectCanSubmit(state), state.isSubmitting]}>
-          {([canSubmit, isSubmitting]) => (
-            <>
-              <div className="flex justify-end">
-                <Button type="submit" disabled={isSubmitting}>
-                  {assignmentWarning?.action === 'role' ? (
-                    <div className="flex items-center gap-4">
-                      <WarningIcon className="h-4 w-4" />
-                      <span>Zmień rolę mimo to</span>
-                    </div>
-                  ) : editMode ? (
-                    <div className="flex items-center gap-4">
-                      <FloppyDiskIcon className="h-4 w-4" />
-                      <span>Zapisz</span>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-4">
-                      <UserPlusIcon className="h-4 w-4" />
-                      <span>Dodaj</span>
-                    </div>
-                  )}
-                </Button>
-              </div>
-
-              {editMode && (
-                <div className="space-y-4 border-t border-border pt-4">
-                  <Collapsible.Root open={assignmentWarning?.action === 'deactivate'} className="contents">
-                    <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-200 ease-out data-[ending-style]:h-0 data-[ending-style]:opacity-0 data-[starting-style]:h-0 data-[starting-style]:opacity-0">
-                      {assignmentWarning?.action === 'deactivate' && (
-                        <div className="pb-4">
-                          <AssignmentsWarning items={assignmentWarning.items} action="deactivate" />
-                        </div>
-                      )}
-                    </Collapsible.Panel>
-                  </Collapsible.Root>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant={passwordResetSent ? 'success' : 'primaryOutline'}
-                      disabled={!!submitError || initiatePasswordResetMutation.isPending || passwordResetSent}
-                      onClick={() => void handleInitiatePasswordReset()}
-                    >
-                      {passwordResetSent ? (
-                        <div
-                          key="sent"
-                          className="flex items-center gap-4 transition-opacity duration-200 ease-out starting:opacity-0"
-                        >
-                          <EnvelopeSimpleIcon className="h-4 w-4" />
-                          <span>Link do zmiany hasła wysłany</span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-4">
-                          <EnvelopeSimpleIcon className="h-4 w-4" />
-                          <span>Wyślij link do zmiany hasła</span>
-                        </div>
-                      )}
-                    </Button>
-                    <Button
-                      variant={!user.accepted ? 'successOutline' : 'dangerOutline'}
-                      disabled={
-                        !!submitError ||
-                        acceptUserMutation.isPending ||
-                        unAcceptUserMutation.isPending ||
-                        (isOwnAccount && user.accepted)
-                      }
-                      onClick={() => void handleAccountAcceptanceToggle()}
-                    >
-                      {!user.accepted ? (
-                        <div className="flex items-center gap-4">
-                          <UserCheckIcon className="h-4 w-4" />
-                          <span>Zaakceptuj konto użytkownika</span>
-                        </div>
-                      ) : assignmentWarning?.action === 'deactivate' ? (
-                        <div className="flex items-center gap-4">
-                          <WarningIcon className="h-4 w-4" />
-                          <span>Cofnij akceptację mimo to</span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-4">
-                          <UserMinusIcon className="h-4 w-4" />
-                          <span>Cofnij akceptację konta</span>
-                        </div>
-                      )}
-                    </Button>
-                    {allowToRemoveUsers && (
-                      <div className="ml-auto">
-                        <Button
-                          variant={deletionConfirmed ? 'danger' : 'dangerOutline'}
-                          disabled={!canSubmit || isSubmitting || isOwnAccount}
-                          onClick={() => void handleUserDeletion()}
-                        >
-                          {deletionConfirmed ? (
-                            <div
-                              key="confirm"
-                              className="flex items-center gap-4 transition-opacity duration-200 ease-out starting:opacity-0"
-                            >
-                              <WarningIcon className="h-4 w-4" />
-                              <span>Czy na pewno?</span>
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-4">
-                              <TrashIcon className="h-4 w-4" />
-                              <span>Usuń</span>
-                            </div>
-                          )}
-                        </Button>
-                      </div>
-                    )}
+        <form.Subscribe selector={(state) => state.isSubmitting}>
+          {(isSubmitting) => (
+            <div className="flex justify-end">
+              <Button type="submit" disabled={isSubmitting}>
+                {assignmentWarning?.action === 'role' ? (
+                  <div className="flex items-center gap-4">
+                    <WarningIcon className="h-4 w-4" />
+                    <span>Zmień rolę mimo to</span>
                   </div>
-                </div>
-              )}
-            </>
+                ) : editMode ? (
+                  <div className="flex items-center gap-4">
+                    <FloppyDiskIcon className="h-4 w-4" />
+                    <span>Zapisz</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-4">
+                    <UserPlusIcon className="h-4 w-4" />
+                    <span>Dodaj</span>
+                  </div>
+                )}
+              </Button>
+            </div>
           )}
         </form.Subscribe>
+
+        {editMode && (
+          <div className="space-y-4 border-t border-border pt-4">
+            <Collapsible.Root open={assignmentWarning?.action === 'deactivate'} className="contents">
+              <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-200 ease-out data-[ending-style]:h-0 data-[ending-style]:opacity-0 data-[starting-style]:h-0 data-[starting-style]:opacity-0">
+                {assignmentWarning?.action === 'deactivate' && (
+                  <div className="pb-4">
+                    <AssignmentsWarning items={assignmentWarning.items} action="deactivate" />
+                  </div>
+                )}
+              </Collapsible.Panel>
+            </Collapsible.Root>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant={passwordResetSent ? 'success' : 'primaryOutline'}
+                disabled={!!submitError || initiatePasswordResetMutation.isPending || passwordResetSent}
+                onClick={() => void handleInitiatePasswordReset()}
+              >
+                {passwordResetSent ? (
+                  <div
+                    key="sent"
+                    className="flex items-center gap-4 transition-opacity duration-200 ease-out starting:opacity-0"
+                  >
+                    <EnvelopeSimpleIcon className="h-4 w-4" />
+                    <span>Link do zmiany hasła wysłany</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-4">
+                    <EnvelopeSimpleIcon className="h-4 w-4" />
+                    <span>Wyślij link do zmiany hasła</span>
+                  </div>
+                )}
+              </Button>
+              <Button
+                variant={!user.accepted ? 'successOutline' : 'dangerOutline'}
+                disabled={
+                  !!submitError ||
+                  acceptUserMutation.isPending ||
+                  unAcceptUserMutation.isPending ||
+                  (isOwnAccount && user.accepted)
+                }
+                onClick={() => void handleAccountAcceptanceToggle()}
+              >
+                {!user.accepted ? (
+                  <div className="flex items-center gap-4">
+                    <UserCheckIcon className="h-4 w-4" />
+                    <span>Zaakceptuj konto użytkownika</span>
+                  </div>
+                ) : assignmentWarning?.action === 'deactivate' ? (
+                  <div className="flex items-center gap-4">
+                    <WarningIcon className="h-4 w-4" />
+                    <span>Cofnij akceptację mimo to</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-4">
+                    <UserMinusIcon className="h-4 w-4" />
+                    <span>Cofnij akceptację konta</span>
+                  </div>
+                )}
+              </Button>
+              {allowToRemoveUsers && (
+                <form.Subscribe selector={(state) => !selectCanSubmit(state) || state.isSubmitting}>
+                  {(isDeleteDisabled) => (
+                    <div className="ml-auto">
+                      <Button
+                        variant={deletionConfirmed ? 'danger' : 'dangerOutline'}
+                        disabled={isDeleteDisabled || isOwnAccount}
+                        onClick={() => void handleUserDeletion()}
+                      >
+                        {deletionConfirmed ? (
+                          <div
+                            key="confirm"
+                            className="flex items-center gap-4 transition-opacity duration-200 ease-out starting:opacity-0"
+                          >
+                            <WarningIcon className="h-4 w-4" />
+                            <span>Czy na pewno?</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-4">
+                            <TrashIcon className="h-4 w-4" />
+                            <span>Usuń</span>
+                          </div>
+                        )}
+                      </Button>
+                    </div>
+                  )}
+                </form.Subscribe>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </form>
   );

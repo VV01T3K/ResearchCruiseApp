@@ -19,8 +19,13 @@ import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking'
 import { useLeaveAfterSave } from '@/integrations/tanstack/router/useLeaveAfterSave';
 import { FormView } from '@/features/cruises/components/FormView';
 import { CruiseFormSchema, cruiseFormDefaultValues } from '@/features/cruises/schemas/form.schema';
-import { useCreateCruise } from '@/api/generated/endpoints/cruises.gen';
-import { useGetApplicationsForCruisePlanningSuspense } from '@/api/generated/endpoints/applications.gen';
+import { getGetCruisesQueryKey, useCreateCruise } from '@/api/generated/endpoints/cruises.gen';
+import {
+  getGetApplicationsForCruisePlanningSuspenseQueryOptions,
+  getGetApplicationsQueryKey,
+  useGetApplicationsForCruisePlanningSuspense,
+} from '@/api/generated/endpoints/applications.gen';
+import { getGetAvailableCruiseManagersSuspenseQueryOptions } from '@/api/generated/endpoints/users.gen';
 
 const searchSchema = z.object({
   blockade: z.boolean().optional(),
@@ -30,13 +35,30 @@ export const Route = createFileRoute('/cruises/new')({
   component: NewCruisePage,
   beforeLoad: allowOnly.withRoles(Role.Administrator, Role.ShipOwner),
   validateSearch: searchSchema,
+  loader: ({ context }) => {
+    void context.queryClient
+      .query(getGetApplicationsForCruisePlanningSuspenseQueryOptions(undefined, { query: { staleTime: 30_000 } }))
+      .catch(() => {});
+    void context.queryClient
+      .query(getGetAvailableCruiseManagersSuspenseQueryOptions({ query: { staleTime: 30_000 } }))
+      .catch(() => {});
+  },
 });
 
 function NewCruisePage() {
-  const cruiseApplicationsQuery = useGetApplicationsForCruisePlanningSuspense();
+  const cruiseApplicationsQuery = useGetApplicationsForCruisePlanningSuspense(undefined, {
+    query: { staleTime: 30_000 },
+  });
   const saving = useSaveTracking();
   const createCruiseMutation = useCreateCruise({
-    mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
+    mutation: {
+      meta: {
+        handlesError: true,
+        onAccepted: saving.onAccepted,
+        invalidates: [getGetCruisesQueryKey(), getGetApplicationsQueryKey()],
+        awaitRefetch: false,
+      },
+    },
   });
   const search = Route.useSearch();
   const [isDiscardModalOpen, setIsDiscardModalOpen] = useState(false);

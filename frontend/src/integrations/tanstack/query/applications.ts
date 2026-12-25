@@ -7,5 +7,6 @@ export function useApplicationQuery(applicationId: string, { enabled }: { enable
     queryKey: getGetApplicationQueryKey(applicationId),
     queryFn: ({ signal }) => getApplication(applicationId, { signal }),
     enabled,
+    staleTime: 30_000,
   });
 }

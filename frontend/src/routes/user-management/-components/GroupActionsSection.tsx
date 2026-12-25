@@ -1,4 +1,5 @@
 import { TrashIcon, UserCheckIcon, UserMinusIcon, WarningIcon } from '@phosphor-icons/react';
+import { useQueryClient } from '@tanstack/react-query';
 import React from 'react';
 
 import { Alert } from '@/components/shared/Alert';
@@ -8,7 +9,18 @@ import { Role } from '@/integrations/auth/types';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
 import { plural } from '@/lib/plural';
 import type { UserResponse } from '@/api/generated/schemas';
-import { useAcceptUser, useDeactivateUser, useDeleteUser } from '@/api/generated/endpoints/users.gen';
+import {
+  getGetApplicationFormAContextQueryKey,
+  getGetApplicationManagersQueryKey,
+} from '@/api/generated/endpoints/applications.gen';
+import {
+  getGetAvailableCruiseManagersQueryKey,
+  getGetCurrentUserQueryKey,
+  getGetUsersQueryKey,
+  useAcceptUser,
+  useDeactivateUser,
+  useDeleteUser,
+} from '@/api/generated/endpoints/users.gen';
 import { getProblemDetail } from '@/api/errors';
 import { AssignmentsWarning, findActiveAssignments, type UserAssignments } from './AssignmentsWarning';
 
@@ -21,24 +33,38 @@ type Props = {
   close: () => void;
 };
 export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUsers, close }: Props) {
+  const queryClient = useQueryClient();
   const currentUser = useCurrentUser();
   const includesOwnAccount = selectedUsers.some((user) => user.id === currentUser?.id);
   const [deletionConfirmed, setDeletionConfirmed] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | undefined>(undefined);
   const [assignmentWarning, setAssignmentWarning] = React.useState<UserAssignments[] | null>();
 
+  function invalidateAfterBatch(affectedUserIds: string[]) {
+    void queryClient.invalidateQueries({ queryKey: getGetAvailableCruiseManagersQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetApplicationManagersQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetApplicationFormAContextQueryKey() });
+    if (currentUser && affectedUserIds.includes(currentUser.id)) {
+      void queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey(), exact: true });
+    }
+    return queryClient.invalidateQueries({ queryKey: getGetUsersQueryKey(), exact: true });
+  }
+
   const deleteUserMutation = useDeleteUser({
     mutation: {
+      meta: { invalidates: false },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas usuwania użytkownika')),
     },
   });
   const acceptUserMutation = useAcceptUser({
     mutation: {
+      meta: { invalidates: false },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas akceptacji użytkownika')),
     },
   });
   const unAcceptUserMutation = useDeactivateUser({
     mutation: {
+      meta: { invalidates: false },
       onError: (error) =>
         setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas cofania akceptacji użytkownika')),
     },
@@ -66,6 +92,10 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
     const results = await Promise.allSettled(promises);
     const failedCount = results.filter((result) => result.status === 'rejected').length;
 
+    if (failedCount < selectedUsers.length) {
+      await invalidateAfterBatch(selectedUsers.map((user) => user.id));
+    }
+
     if (failedCount === 0) {
       toast.success('Pomyślnie usunięto wszystkich wybranych użytkowników');
     } else if (failedCount === selectedUsers.length) {
@@ -88,6 +118,10 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
     const promises = usersToAccept.map((user) => acceptUserMutation.mutateAsync({ userId: user.id }));
     const results = await Promise.allSettled(promises);
     const failedCount = results.filter((result) => result.status === 'rejected').length;
+
+    if (failedCount < usersToAccept.length) {
+      await invalidateAfterBatch(usersToAccept.map((user) => user.id));
+    }
 
     if (failedCount === 0) {
       toast.success('Pomyślnie zaakceptowano wszystkich wybranych użytkowników');
@@ -117,6 +151,10 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
     const promises = usersToUnAccept.map((user) => unAcceptUserMutation.mutateAsync({ userId: user.id }));
     const results = await Promise.allSettled(promises);
     const failedCount = results.filter((result) => result.status === 'rejected').length;
+
+    if (failedCount < usersToUnAccept.length) {
+      await invalidateAfterBatch(usersToUnAccept.map((user) => user.id));
+    }
 
     if (failedCount === 0) {
       toast.success('Pomyślnie usunięto akceptację wszystkich wybranych użytkowników');

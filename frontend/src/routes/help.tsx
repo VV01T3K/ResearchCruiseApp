@@ -1,6 +1,6 @@
 import { useAppForm } from '@/integrations/tanstack/form/hook';
 import { createFileRoute } from '@tanstack/react-router';
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { allowOnly } from '@/lib/guards';
 import { formValidationLogic } from '@/integrations/tanstack/form/validation';
 import {
@@ -44,10 +44,11 @@ function HelpPage() {
       );
     },
   });
-  const backendVersion = useSuspenseQuery({
+  const backendVersion = useQuery({
     queryKey: ['backendVersion'],
     queryFn: ({ signal }) => customFetch<string>('/version', { method: 'GET', signal }),
     retry: false,
+    staleTime: 300_000,
   });
 
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {

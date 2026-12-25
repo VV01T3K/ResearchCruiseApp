@@ -143,8 +143,9 @@ test.describe('application table', () => {
 
     await page.getByRole('button', { name: 'Wyczyść filtry', exact: true }).click();
     await expect(page.getByRole('cell', { name: '2026/17', exact: true })).toBeVisible();
-    expect(requests.queries(listRequests).at(-1)).not.toHaveProperty('number');
-    expect(requests.queries(listRequests).at(-1)).not.toHaveProperty('cruiseManager');
+    const clearedParams = new URL(page.url()).searchParams;
+    expect(clearedParams.has('number')).toBe(false);
+    expect(clearedParams.has('cruiseManager')).toBe(false);
   });
 
   for (const width of [1440, 390]) {
