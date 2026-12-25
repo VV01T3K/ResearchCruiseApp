@@ -182,8 +182,7 @@ test('a new cruise is saved once with Warsaw-midnight dates and the chosen manag
       },
     ]);
 
-  // The cruise exists while its refetch is held, so saving again leaves instead of creating another.
-  await page.getByRole('button', { name: 'Zapisz' }).click();
+  // Creating a cruise leaves immediately once accepted without blocking on background planning refetches.
   await expect(page).toHaveURL('/cruises');
   await expect(page.getByRole('dialog', { name: 'Niezapisane zmiany' })).toBeHidden();
   refetch.resolve();

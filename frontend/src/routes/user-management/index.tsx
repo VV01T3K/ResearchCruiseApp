@@ -22,11 +22,19 @@ import {
   UserAvatarCell,
   UserRoleCell,
 } from './-components/UserTableCells';
-import { useGetUsersSuspense } from '@/api/generated/endpoints/users.gen';
+import { getGetUsersSuspenseQueryOptions, useGetUsersSuspense } from '@/api/generated/endpoints/users.gen';
+
+const usersStaleTime = 30_000;
+
+function mapUsersWithRoles(users: UserResponse[]) {
+  return users.map((user) => ({ ...user, roles: user.roles as Role[] }));
+}
 
 export const Route = createFileRoute('/user-management/')({
   component: UserManagementPage,
   beforeLoad: allowOnly.withRoles(Role.Administrator, Role.ShipOwner),
+  loader: ({ context }) =>
+    context.queryClient.query(getGetUsersSuspenseQueryOptions({ query: { staleTime: usersStaleTime } })),
 });
 
 type ModalStates =
@@ -99,13 +107,12 @@ function UserManagementPage() {
   const [selectedUsers, setSelectedUsers] = React.useState<RowSelectionState>({});
   const [modalState, setModalState] = React.useState<ModalStates>({ state: 'none' });
   const usersQuery = useGetUsersSuspense({
-    query: { select: (users) => users.map((user) => ({ ...user, roles: user.roles as Role[] })) },
+    query: { select: mapUsersWithRoles, staleTime: usersStaleTime },
   });
   const currentUserRole = currentUser?.roles[0] as Role;
 
-  async function handleModalClose() {
+  function handleModalClose() {
     setModalState({ state: 'none' });
-    await usersQuery.refetch();
   }
 
   const columns: ColumnDef<UserResponse>[] = [
@@ -151,33 +158,29 @@ function UserManagementPage() {
         />
       </Layout>
 
-      <Modal
-        isOpen={modalState.state === 'newUserModal'}
-        onClose={() => void handleModalClose()}
-        title="Dodaj użytkownika"
-      >
+      <Modal isOpen={modalState.state === 'newUserModal'} onClose={handleModalClose} title="Dodaj użytkownika">
         <EditForm
           allUsers={usersQuery.data}
           allowedRoles={allowedRoles[currentUserRole]}
-          close={() => void handleModalClose()}
+          close={handleModalClose}
           allowToRemoveUsers={false}
         />
       </Modal>
       <Modal
         isOpen={modalState.state === 'groupActionsModal' && Object.keys(selectedUsers).length > 0}
-        onClose={() => void handleModalClose()}
+        onClose={handleModalClose}
         title="Akcje grupowe"
       >
         <GroupActionsSection
           selectedUsers={usersQuery.data.filter((user) => selectedUsers[user.id])}
           allUsers={usersQuery.data}
           allowToRemoveUsers={currentUserRole === Role.Administrator || currentUserRole === Role.ShipOwner}
-          close={() => void handleModalClose()}
+          close={handleModalClose}
         />
       </Modal>
       <Modal
         isOpen={modalState.state === 'editUserModal' && 'user' in modalState}
-        onClose={() => void handleModalClose()}
+        onClose={handleModalClose}
         title="Edytuj użytkownika"
         className="max-w-2xl"
       >
@@ -185,7 +188,7 @@ function UserManagementPage() {
           user={(modalState as { state: 'editUserModal'; user: UserResponse }).user}
           allUsers={usersQuery.data}
           allowedRoles={allowedRoles[currentUserRole]}
-          close={() => void handleModalClose()}
+          close={handleModalClose}
           allowToRemoveUsers={currentUserRole === Role.Administrator || currentUserRole === Role.ShipOwner}
         />
       </Modal>

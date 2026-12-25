@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
+import { infiniteQueryOptions, keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { getApplications, getGetApplicationsQueryKey } from '@/api/generated/endpoints/applications.gen';
 import type { GetApplicationsParams } from '@/api/generated/schemas';
 
@@ -8,13 +8,15 @@ type CruiseApplicationsSort = Required<Pick<GetApplicationsParams, 'sortBy' | 'd
 const DEFAULT_SORT: CruiseApplicationsSort = { sortBy: 'number', descending: true };
 const CRUISE_APPLICATIONS_PAGE_SIZE = 20;
 
-export function useCruiseApplicationsInfiniteQuery(
+export const applicationsInfiniteQueryKeyPrefix = [...getGetApplicationsQueryKey(), 'infinite'] as const;
+
+export function cruiseApplicationsInfiniteQueryOptions(
   filter: CruiseApplicationsFilter = {},
   sort: CruiseApplicationsSort = DEFAULT_SORT
 ) {
-  return useInfiniteQuery({
+  return infiniteQueryOptions({
     // Share the generated invalidation prefix, with a distinct infinite-query cache entry.
-    queryKey: [...getGetApplicationsQueryKey(), 'infinite', filter, sort],
+    queryKey: [...applicationsInfiniteQueryKeyPrefix, filter, sort],
     queryFn: ({ pageParam, signal }) =>
       getApplications(
         {
@@ -28,6 +30,14 @@ export function useCruiseApplicationsInfiniteQuery(
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
+    staleTime: 30_000,
     throwOnError: true,
   });
+}
+
+export function useCruiseApplicationsInfiniteQuery(
+  filter: CruiseApplicationsFilter = {},
+  sort: CruiseApplicationsSort = DEFAULT_SORT
+) {
+  return useInfiniteQuery(cruiseApplicationsInfiniteQueryOptions(filter, sort));
 }
