@@ -15,7 +15,7 @@ export function Layout({ title, children, description, variant = 'default', disa
   return (
     <div
       className={cn(
-        'relative min-h-[calc(100vh-var(--header-height))] w-full will-change-transform has-data-actions-section:pb-0',
+        'relative min-h-[calc(100vh-var(--header-height))] w-full has-data-actions-section:pb-0',
         useWidePadding ? outerPaddingVariants[variant] : 'md:p-8'
       )}
     >

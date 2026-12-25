@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { ColumnDef } from '@/integrations/tanstack/table/features';
 import { MagnifyingGlassPlusIcon, TrashIcon } from '@phosphor-icons/react';
 
@@ -5,7 +6,6 @@ import { Badge } from '@/components/shared/Badge';
 import { Button, ButtonLink } from '@/components/shared/Button';
 import { Guard } from '@/components/shared/Guard';
 import { Table } from '@/components/shared/table/Table';
-import { useWindowSize } from '@/hooks/shared/WindowSizeHook';
 import { Role } from '@/integrations/auth/types';
 import { isInRole, useCurrentUser } from '@/integrations/tanstack/query/auth';
 import { formatDate, toCalendarMonthValue } from '@/lib/dateUtils';
@@ -18,6 +18,18 @@ import type {
   CruiseResponse,
 } from '@/api/generated/schemas';
 
+const WIDE_TABLE_QUERY = '(min-width: 1400px)';
+
+function subscribeWideTable(onChange: () => void) {
+  const mql = window.matchMedia(WIDE_TABLE_QUERY);
+  mql.addEventListener('change', onChange);
+  return () => mql.removeEventListener('change', onChange);
+}
+
+function getWideTableSnapshot() {
+  return window.matchMedia(WIDE_TABLE_QUERY).matches;
+}
+
 type Props = {
   cruises: CruiseResponse[];
   deleteCruise: (cruise: CruiseResponse) => void;
@@ -25,7 +37,7 @@ type Props = {
 };
 export function TableView({ cruises, deleteCruise, buttons }: Props) {
   const currentUser = useCurrentUser();
-  const { width } = useWindowSize();
+  const isWide = useSyncExternalStore(subscribeWideTable, getWideTableSnapshot);
   const columns: ColumnDef<CruiseResponse>[] = [
     {
       header: 'Numer',
@@ -115,7 +127,7 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
             header: 'Zgłoszenia',
             cell: ({ row }) => <ApplicationsCell applications={row.original.applications} />,
             // Narrow enough to fit 1100px; from 1400px the spare width keeps the application link on one line.
-            size: width >= 1400 ? 240 : 108,
+            size: isWide ? 240 : 108,
           } satisfies ColumnDef<CruiseResponse>,
         ]
       : []),

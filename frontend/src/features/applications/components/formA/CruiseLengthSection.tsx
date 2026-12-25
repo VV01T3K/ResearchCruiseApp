@@ -105,7 +105,7 @@ export function CruiseLengthSection({ context }: { context: FormAViewModel }) {
   const precisePeriodStartTime = useSelector(form.store, (state) => state.values.precisePeriodStartTime);
   const precisePeriodEndTime = useSelector(form.store, (state) => state.values.precisePeriodEndTime);
 
-  const nowMs = useNow((now) => now.setSeconds(0, 0));
+  const nowMs = useNow((now) => now.setHours(0, 0, 0, 0));
 
   const [allowPastDates, setAllowPastDates] = useState(() => {
     const currentFortnight = getCurrentFortnight(year, new Date(nowMs));
