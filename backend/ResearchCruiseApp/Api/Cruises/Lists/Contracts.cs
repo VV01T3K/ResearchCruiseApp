@@ -1,5 +1,5 @@
 using System.Globalization;
-using ResearchCruiseApp.Api.Applications.Shared;
+using System.Linq.Expressions;
 using ResearchCruiseApp.Domain;
 using ResearchCruiseApp.Infrastructure.Identity.Contracts;
 using ResearchCruiseApp.Infrastructure.Identity.Permissions;
@@ -21,29 +21,101 @@ public sealed record CruiseResponse(
     string Revision
 )
 {
-    internal static async Task<CruiseResponse> From(
-        DomainCruise cruise,
-        IReadOnlyDictionary<Guid, CruiseManagerOptionDto> managers,
-        ApplicationScoringService evaluator,
-        UserPermissionVerifier userPermissionVerifier
+    internal static Expression<Func<DomainCruise, CruiseRow>> BuildProjection(
+        ApplicationVisibilityScope scope
     )
     {
-        var applications = new List<ApplicationSummaryResponse>();
-        foreach (var application in cruise.CruiseApplications)
+        var currentUserId = scope.CurrentUserId;
+        var canViewAny = scope.CanViewAny;
+        var canViewOthers = scope.CanViewOthers;
+
+        return cruise => new CruiseRow
         {
-            if (await userPermissionVerifier.CanCurrentUserViewCruiseApplication(application))
-            {
-                applications.Add(
-                    new ApplicationSummaryResponse(
-                        application.Id,
-                        application.FormA?.CruiseManagerId ?? Guid.Empty,
-                        application.FormA?.DeputyManagerId ?? Guid.Empty,
-                        application.Number.ToString(CultureInfo.InvariantCulture),
-                        evaluator.GetPointsSum(application).ToString(CultureInfo.InvariantCulture)
+            Id = cruise.Id,
+            Number = cruise.Number,
+            StartDate = cruise.StartDate,
+            EndDate = cruise.EndDate,
+            MainCruiseManagerId = cruise.MainCruiseManagerId,
+            MainDeputyManagerId = cruise.MainDeputyManagerId,
+            Status = cruise.Status,
+            Title = cruise.Title,
+            ShipUnavailable = cruise.ShipUnavailable,
+            RowVersion = cruise.RowVersion,
+            Applications = cruise
+                .CruiseApplications.Where(application =>
+                    canViewAny
+                    && (
+                        (canViewOthers && application.Status != CruiseApplicationStatus.Draft)
+                        || (
+                            application.FormA != null
+                            && (
+                                application.FormA.CruiseManagerId == currentUserId
+                                || application.FormA.DeputyManagerId == currentUserId
+                            )
+                        )
                     )
+                )
+                .Select(application => new CruiseApplicationRow
+                {
+                    Id = application.Id,
+                    HasFormA = application.FormA != null,
+                    CruiseManagerId =
+                        application.FormA != null ? application.FormA.CruiseManagerId : (Guid?)null,
+                    DeputyManagerId =
+                        application.FormA != null ? application.FormA.DeputyManagerId : (Guid?)null,
+                    Number = application.Number,
+                    UgUnitsPoints =
+                        application.FormA != null ? application.FormA.UgUnitsPoints : null,
+                    ResearchTaskPoints =
+                        application.FormA != null
+                            ? application.FormA.FormAResearchTasks.Sum(task => (long)task.Points)
+                            : 0L,
+                    ContractsPoints =
+                        application.FormA != null
+                            ? application.FormA.FormAContracts.Sum(contract =>
+                                (long)contract.Points
+                            )
+                            : 0L,
+                    PublicationsPoints =
+                        application.FormA != null
+                            ? application.FormA.FormAPublications.Sum(publication =>
+                                (long)publication.Points
+                            )
+                            : 0L,
+                    SpubTasksPoints =
+                        application.FormA != null
+                            ? application.FormA.FormASpubTasks.Sum(task => (long)task.Points)
+                            : 0L,
+                })
+                .ToList(),
+        };
+    }
+
+    internal static CruiseResponse From(
+        CruiseRow cruise,
+        IReadOnlyDictionary<Guid, CruiseManagerOptionDto> managers
+    )
+    {
+        var applications = cruise
+            .Applications.Select(application =>
+            {
+                var points = application.HasFormA
+                    ? application.ResearchTaskPoints
+                        + application.ContractsPoints
+                        + int.Parse(application.UgUnitsPoints!, CultureInfo.InvariantCulture)
+                        + application.PublicationsPoints
+                        + application.SpubTasksPoints
+                    : 0;
+
+                return new ApplicationSummaryResponse(
+                    application.Id,
+                    application.CruiseManagerId ?? Guid.Empty,
+                    application.DeputyManagerId ?? Guid.Empty,
+                    application.Number.ToString(CultureInfo.InvariantCulture),
+                    points.ToString(CultureInfo.InvariantCulture)
                 );
-            }
-        }
+            })
+            .ToList();
         var manager = managers.GetValueOrDefault(cruise.MainCruiseManagerId);
         var deputy = managers.GetValueOrDefault(cruise.MainDeputyManagerId);
 
@@ -71,7 +143,7 @@ public sealed record CruiseResponse(
     }
 
     internal static Task<Dictionary<Guid, CruiseManagerOptionDto>> LoadManagers(
-        IEnumerable<DomainCruise> cruises,
+        IEnumerable<CruiseRow> cruises,
         IdentityService identityService,
         CancellationToken cancellationToken
     ) =>
@@ -81,6 +153,35 @@ public sealed record CruiseResponse(
             ),
             cancellationToken
         );
+}
+
+internal sealed class CruiseRow
+{
+    public Guid Id { get; init; }
+    public string Number { get; init; } = string.Empty;
+    public string StartDate { get; init; } = string.Empty;
+    public string EndDate { get; init; } = string.Empty;
+    public Guid MainCruiseManagerId { get; init; }
+    public Guid MainDeputyManagerId { get; init; }
+    public CruiseStatus Status { get; init; }
+    public string? Title { get; init; }
+    public bool ShipUnavailable { get; init; }
+    public byte[] RowVersion { get; init; } = [];
+    public List<CruiseApplicationRow> Applications { get; init; } = [];
+}
+
+internal sealed class CruiseApplicationRow
+{
+    public Guid Id { get; init; }
+    public bool HasFormA { get; init; }
+    public Guid? CruiseManagerId { get; init; }
+    public Guid? DeputyManagerId { get; init; }
+    public int Number { get; init; }
+    public string? UgUnitsPoints { get; init; }
+    public long ResearchTaskPoints { get; init; }
+    public long ContractsPoints { get; init; }
+    public long PublicationsPoints { get; init; }
+    public long SpubTasksPoints { get; init; }
 }
 
 public sealed record PersonResponse(Guid Id, string FirstName, string LastName);

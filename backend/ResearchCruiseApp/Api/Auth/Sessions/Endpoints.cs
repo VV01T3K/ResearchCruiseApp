@@ -80,14 +80,7 @@ public static class SessionsEndpoints
         IWebHostEnvironment environment
     )
     {
-        if (!await identityService.CanUserLogin(request.Email, request.Password))
-        {
-            return Error
-                .UnknownIdentity("Podano błędne hasło lub użytkownik nie istnieje.")
-                .ToProblemHttpResult();
-        }
-
-        var result = await identityService.LoginUser(request.Email);
+        var result = await identityService.LoginUser(request.Email, request.Password);
         if (!result.IsSuccess)
             return result.Error!.ToProblemHttpResult();
 

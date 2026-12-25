@@ -13,6 +13,7 @@ import type {
 } from 'msw';
 
 import type {
+  CurrentUserResponse,
   LoginRequest,
   RegisterAccountRequest,
   RequestPasswordResetRequest,
@@ -22,11 +23,17 @@ import type {
 } from '../../schemas';
 
 
-export const getLoginResponseMock = (overrideResponse: Partial<Extract<TokenResponse, object>> = {}): TokenResponse => ({accessToken: faker.string.alpha({length: {min: 10, max: 20}}), accessTokenExpirationDate: faker.date.past().toISOString().slice(0, 19) + 'Z', refreshTokenExpirationDate: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+export const getLoginResponseCurrentUserResponseMock = (overrideResponse: Partial<CurrentUserResponse> = {}): CurrentUserResponse => ({...{id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), roles: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), emailConfirmed: faker.datatype.boolean(), accepted: faker.datatype.boolean()}, ...overrideResponse});
 
-export const getRefreshTokensResponseMock = (overrideResponse: Partial<Extract<TokenResponse, object>> = {}): TokenResponse => ({accessToken: faker.string.alpha({length: {min: 10, max: 20}}), accessTokenExpirationDate: faker.date.past().toISOString().slice(0, 19) + 'Z', refreshTokenExpirationDate: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+export const getLoginResponseMock = (overrideResponse: Partial<Extract<TokenResponse, object>> = {}): TokenResponse => ({accessToken: faker.string.alpha({length: {min: 10, max: 20}}), accessTokenExpirationDate: faker.date.past().toISOString().slice(0, 19) + 'Z', refreshTokenExpirationDate: faker.date.past().toISOString().slice(0, 19) + 'Z', user: faker.helpers.arrayElement([null,{...getLoginResponseCurrentUserResponseMock()},]), ...overrideResponse})
 
-export const getGetCurrentSessionResponseTokenResponseMock = (overrideResponse: Partial<TokenResponse> = {}): TokenResponse => ({...{accessToken: faker.string.alpha({length: {min: 10, max: 20}}), accessTokenExpirationDate: faker.date.past().toISOString().slice(0, 19) + 'Z', refreshTokenExpirationDate: faker.date.past().toISOString().slice(0, 19) + 'Z'}, ...overrideResponse});
+export const getRefreshTokensResponseCurrentUserResponseMock = (overrideResponse: Partial<CurrentUserResponse> = {}): CurrentUserResponse => ({...{id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), roles: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), emailConfirmed: faker.datatype.boolean(), accepted: faker.datatype.boolean()}, ...overrideResponse});
+
+export const getRefreshTokensResponseMock = (overrideResponse: Partial<Extract<TokenResponse, object>> = {}): TokenResponse => ({accessToken: faker.string.alpha({length: {min: 10, max: 20}}), accessTokenExpirationDate: faker.date.past().toISOString().slice(0, 19) + 'Z', refreshTokenExpirationDate: faker.date.past().toISOString().slice(0, 19) + 'Z', user: faker.helpers.arrayElement([null,{...getRefreshTokensResponseCurrentUserResponseMock()},]), ...overrideResponse})
+
+export const getGetCurrentSessionResponseCurrentUserResponseMock = (overrideResponse: Partial<CurrentUserResponse> = {}): CurrentUserResponse => ({...{id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}}), roles: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), emailConfirmed: faker.datatype.boolean(), accepted: faker.datatype.boolean()}, ...overrideResponse});
+
+export const getGetCurrentSessionResponseTokenResponseMock = (overrideResponse: Partial<TokenResponse> = {}): TokenResponse => ({...{accessToken: faker.string.alpha({length: {min: 10, max: 20}}), accessTokenExpirationDate: faker.date.past().toISOString().slice(0, 19) + 'Z', refreshTokenExpirationDate: faker.date.past().toISOString().slice(0, 19) + 'Z', user: faker.helpers.arrayElement([null,{...getGetCurrentSessionResponseCurrentUserResponseMock()},])}, ...overrideResponse});
 
 export const getGetCurrentSessionResponseMock = (): null | TokenResponse => (faker.helpers.arrayElement([null,{...getGetCurrentSessionResponseTokenResponseMock()},]))
 

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Resources;
 using System.Text;
@@ -16,6 +17,15 @@ internal class EmailSender(
     EmailOutbox outbox
 )
 {
+    private static readonly ConcurrentDictionary<string, string> TemplateCache = new(
+        StringComparer.Ordinal
+    );
+    private static readonly CultureInfo PolishCulture = new("pl-pl");
+    private static readonly ResourceManager RolesResourceManager = new(
+        "ResearchCruiseApp.App_GlobalResources.Roles",
+        typeof(Roles).Assembly
+    );
+
     public async Task SendEmailConfirmationEmail(
         UserDto userDto,
         string roleName,
@@ -25,19 +35,19 @@ internal class EmailSender(
         var link =
             GetFrontEndUrl() + $"/confirm-email?userId={userDto.Id}&code={emailConfirmationCode}";
 
-        var messageTemplate = await templateFileReader.ReadEmailConfirmationMessageTemplate();
-        var emailSubject = await templateFileReader.ReadEmailConfirmationEmailSubject();
-
-        var cultureInfo = new CultureInfo("pl-pl");
-        var resourceManager = new ResourceManager(
-            "ResearchCruiseApp.App_GlobalResources.Roles",
-            typeof(Roles).Assembly
+        var messageTemplate = await GetTemplate(
+            nameof(templateFileReader.ReadEmailConfirmationMessageTemplate),
+            templateFileReader.ReadEmailConfirmationMessageTemplate
+        );
+        var emailSubject = await GetTemplate(
+            nameof(templateFileReader.ReadEmailConfirmationEmailSubject),
+            templateFileReader.ReadEmailConfirmationEmailSubject
         );
 
         var emailMessage = messageTemplate
             .Replace("{{firstName}}", userDto.FirstName)
             .Replace("{{lastName}}", userDto.LastName)
-            .Replace("{{roleText}}", $" {resourceManager.GetString(roleName, cultureInfo)} ")
+            .Replace("{{roleText}}", $" {RolesResourceManager.GetString(roleName, PolishCulture)} ")
             .Replace("{{link}}", link);
 
         await SendEmail(userDto.Email, emailSubject, emailMessage);
@@ -45,19 +55,19 @@ internal class EmailSender(
 
     public async Task SendAccountCreatedMessage(UserDto userDto, string roleName, string password)
     {
-        var messageTemplate = await templateFileReader.ReadAccountCreatedMessageTemplate();
-        var emailSubject = await templateFileReader.ReadAccountCreatedEmailSubject();
-
-        var cultureInfo = new CultureInfo("pl-pl");
-        var resourceManager = new ResourceManager(
-            "ResearchCruiseApp.App_GlobalResources.Roles",
-            typeof(Roles).Assembly
+        var messageTemplate = await GetTemplate(
+            nameof(templateFileReader.ReadAccountCreatedMessageTemplate),
+            templateFileReader.ReadAccountCreatedMessageTemplate
+        );
+        var emailSubject = await GetTemplate(
+            nameof(templateFileReader.ReadAccountCreatedEmailSubject),
+            templateFileReader.ReadAccountCreatedEmailSubject
         );
 
         var emailMessage = messageTemplate
             .Replace("{{firstName}}", userDto.FirstName)
             .Replace("{{lastName}}", userDto.LastName)
-            .Replace("{{roleText}}", $" {resourceManager.GetString(roleName, cultureInfo)} ")
+            .Replace("{{roleText}}", $" {RolesResourceManager.GetString(roleName, PolishCulture)} ")
             .Replace("{{password}}", password);
 
         await SendEmail(userDto.Email, emailSubject, emailMessage);
@@ -65,8 +75,14 @@ internal class EmailSender(
 
     public async Task SendAccountAcceptedMessage(UserDto userDto)
     {
-        var messageTemplate = await templateFileReader.ReadAccountAcceptedMessageTemplate();
-        var emailSubject = await templateFileReader.ReadAccountAcceptedEmailSubject();
+        var messageTemplate = await GetTemplate(
+            nameof(templateFileReader.ReadAccountAcceptedMessageTemplate),
+            templateFileReader.ReadAccountAcceptedMessageTemplate
+        );
+        var emailSubject = await GetTemplate(
+            nameof(templateFileReader.ReadAccountAcceptedEmailSubject),
+            templateFileReader.ReadAccountAcceptedEmailSubject
+        );
 
         var emailMessage = messageTemplate
             .Replace("{{firstName}}", userDto.FirstName)
@@ -77,8 +93,14 @@ internal class EmailSender(
 
     public async Task SendPasswordResetMessage(UserDto userDto, string resetCode)
     {
-        var messageTemplate = await templateFileReader.ReadPasswordResetMessageTemplate();
-        var emailSubject = await templateFileReader.ReadPasswordResetEmailSubject();
+        var messageTemplate = await GetTemplate(
+            nameof(templateFileReader.ReadPasswordResetMessageTemplate),
+            templateFileReader.ReadPasswordResetMessageTemplate
+        );
+        var emailSubject = await GetTemplate(
+            nameof(templateFileReader.ReadPasswordResetEmailSubject),
+            templateFileReader.ReadPasswordResetEmailSubject
+        );
         var emailBase64 = UrlBase64.Encode(Encoding.UTF8.GetBytes(userDto.Email));
 
         var link =
@@ -102,8 +124,14 @@ internal class EmailSender(
             GetFrontEndUrl()
             + $"/cruise-approval?cruiseApplicationId={cruiseApplicationId}&supervisorCode={supervisorCodeEncoded}";
 
-        var messageTemplate = await templateFileReader.ReadRequestToSupervisorMessageTemplate();
-        var emailSubject = await templateFileReader.ReadRequestToSupervisorEmailSubject();
+        var messageTemplate = await GetTemplate(
+            nameof(templateFileReader.ReadRequestToSupervisorMessageTemplate),
+            templateFileReader.ReadRequestToSupervisorMessageTemplate
+        );
+        var emailSubject = await GetTemplate(
+            nameof(templateFileReader.ReadRequestToSupervisorEmailSubject),
+            templateFileReader.ReadRequestToSupervisorEmailSubject
+        );
 
         var emailMessage = messageTemplate
             .Replace("{{cruiseManagerFirstName}}", cruiseManager.FirstName)
@@ -116,16 +144,62 @@ internal class EmailSender(
 
     public async Task SendCruiseConfirmMessage(Cruise cruise, UserDto cruiseManager, string email)
     {
-        var messageTemplate = await templateFileReader.ReadCruiseConfirmedMessageTemplate();
-        var emailSubject = await templateFileReader.ReadCruiseConfirmedSubject();
+        var (emailSubject, emailMessage) = await BuildCruiseConfirmEmail(
+            cruise,
+            cruiseManager.FirstName,
+            cruiseManager.LastName
+        );
+
+        await SendEmail(email, emailSubject, emailMessage);
+    }
+
+    public async Task StageCruiseConfirmMessage(
+        Cruise cruise,
+        CruiseManagerOptionDto cruiseManager,
+        string email
+    )
+    {
+        var (emailSubject, emailMessage) = await BuildCruiseConfirmEmail(
+            cruise,
+            cruiseManager.FirstName,
+            cruiseManager.LastName
+        );
+
+        outbox.Stage(email, emailSubject, emailMessage);
+    }
+
+    private async Task<(string Subject, string Body)> BuildCruiseConfirmEmail(
+        Cruise cruise,
+        string firstName,
+        string lastName
+    )
+    {
+        var messageTemplate = await GetTemplate(
+            nameof(templateFileReader.ReadCruiseConfirmedMessageTemplate),
+            templateFileReader.ReadCruiseConfirmedMessageTemplate
+        );
+        var emailSubject = await GetTemplate(
+            nameof(templateFileReader.ReadCruiseConfirmedSubject),
+            templateFileReader.ReadCruiseConfirmedSubject
+        );
 
         var emailMessage = messageTemplate
             .Replace("{{startDate}}", globalizationService.GetLocalString(cruise.StartDate))
             .Replace("{{endDate}}", globalizationService.GetLocalString(cruise.EndDate))
-            .Replace("{{firstName}}", cruiseManager.FirstName)
-            .Replace("{{lastName}}", cruiseManager.LastName);
+            .Replace("{{firstName}}", firstName)
+            .Replace("{{lastName}}", lastName);
 
-        await SendEmail(email, emailSubject, emailMessage);
+        return (emailSubject, emailMessage);
+    }
+
+    private static async Task<string> GetTemplate(string key, Func<Task<string>> loader)
+    {
+        if (TemplateCache.TryGetValue(key, out var cached))
+            return cached;
+
+        var loaded = await loader();
+        TemplateCache.TryAdd(key, loaded);
+        return loaded;
     }
 
     private Task SendEmail(string email, string subject, string body) =>

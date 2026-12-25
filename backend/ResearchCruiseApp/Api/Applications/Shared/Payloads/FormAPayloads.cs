@@ -276,6 +276,8 @@ public class PermissionFields
 
 public class ContractFields
 {
+    public Guid? Id { get; set; }
+
     public string Category { get; init; } = null!;
 
     public string? InstitutionName { get; init; }

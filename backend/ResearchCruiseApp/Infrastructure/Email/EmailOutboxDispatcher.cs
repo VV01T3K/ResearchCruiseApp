@@ -14,13 +14,25 @@ internal sealed class EmailOutboxDispatcher(
 )
 {
     internal const int MaximumAttempts = 12;
+    private static long _lastCleanupTicks;
 
     public async Task DispatchBatch(CancellationToken cancellationToken)
     {
-        var now = clock.GetUtcNow().UtcDateTime;
-        await dbContext
-            .EmailOutboxMessages.Where(message => message.FailedAt < now.AddDays(-7))
-            .ExecuteDeleteAsync(cancellationToken);
+        var nowOffset = clock.GetUtcNow();
+        var now = nowOffset.UtcDateTime;
+        var nowTicks = nowOffset.UtcTicks;
+        var lastCleanupTicks = Interlocked.Read(ref _lastCleanupTicks);
+        if (
+            lastCleanupTicks == 0
+            || nowTicks < lastCleanupTicks
+            || nowTicks - lastCleanupTicks >= TimeSpan.TicksPerHour
+        )
+        {
+            await dbContext
+                .EmailOutboxMessages.Where(message => message.FailedAt < now.AddDays(-7))
+                .ExecuteDeleteAsync(cancellationToken);
+            Interlocked.Exchange(ref _lastCleanupTicks, nowTicks);
+        }
 
         var ids = await dbContext
             .EmailOutboxMessages.AsNoTracking()

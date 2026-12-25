@@ -36,7 +36,8 @@ public static class CruiseEffectsEndpoints
         }
 
         var userEffects = await dbContext
-            .UserEffects.Include(userEffect => userEffect.Effect.FormC.CruiseApplication)
+            .UserEffects.AsNoTracking()
+            .Include(userEffect => userEffect.Effect.FormC.CruiseApplication)
             .Include(userEffect => userEffect.Effect.ResearchTask)
             .Where(userEffect => userEffect.UserId == currentUserId.Value)
             .ToListAsync(cancellationToken);
