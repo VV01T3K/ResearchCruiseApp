@@ -53,7 +53,8 @@ public static class FormBEndpoints
     )
     {
         var application = await dbContext
-            .CruiseApplications.IncludeFormA()
+            .CruiseApplications.AsNoTracking()
+            .IncludeFormA()
             .IncludeFormB()
             .IncludeFormBContent()
             .IncludeCruise()
@@ -121,13 +122,10 @@ public static class FormBEndpoints
         CancellationToken cancellationToken
     )
     {
-        var application = await dbContext
-            .CruiseApplications.IncludeForms()
-            .IncludeCruise()
-            .SingleOrDefaultAsync(
-                application => application.Id == applicationId,
-                cancellationToken
-            );
+        var application = await dbContext.CruiseApplications.SingleOrDefaultAsync(
+            application => application.Id == applicationId,
+            cancellationToken
+        );
         if (application is null)
             return Error.ResourceNotFound().ToProblemHttpResult();
         if (!CanRefillFormB(application.Status))

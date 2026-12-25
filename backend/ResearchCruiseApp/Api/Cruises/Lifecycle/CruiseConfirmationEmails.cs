@@ -8,20 +8,29 @@ internal static class CruiseConfirmationEmails
         Cruise cruise,
         IEnumerable<CruiseApplication> applications,
         EmailSender emailSender,
-        IdentityService identityService
+        IdentityService identityService,
+        CancellationToken cancellationToken = default
     )
     {
         var recipientIds = applications
             .SelectMany(application =>
                 new[] { application.FormA!.DeputyManagerId, application.FormA.CruiseManagerId }
             )
-            .Distinct();
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToList();
+        if (recipientIds.Count == 0)
+            return;
+
+        var recipients = await identityService.GetCruiseManagerOptionsByIds(
+            recipientIds,
+            cancellationToken
+        );
         foreach (var recipientId in recipientIds)
         {
-            var recipient = await identityService.GetUserDtoById(recipientId);
-            if (recipient is not null)
+            if (recipients.TryGetValue(recipientId, out var recipient))
             {
-                await emailSender.SendCruiseConfirmMessage(cruise, recipient, recipient.Email);
+                await emailSender.StageCruiseConfirmMessage(cruise, recipient, recipient.Email);
             }
         }
     }

@@ -53,11 +53,11 @@ public static class FormCEndpoints
     )
     {
         var application = await dbContext
-            .CruiseApplications.IncludeFormA()
+            .CruiseApplications.AsNoTracking()
+            .IncludeFormA()
             .IncludeFormC()
             .IncludeFormCContent()
             .IncludeCruise()
-            .AsSplitQuery()
             .SingleOrDefaultAsync(
                 application => application.Id == applicationId,
                 cancellationToken
@@ -129,13 +129,10 @@ public static class FormCEndpoints
         CancellationToken cancellationToken
     )
     {
-        var application = await dbContext
-            .CruiseApplications.IncludeForms()
-            .IncludeCruise()
-            .SingleOrDefaultAsync(
-                application => application.Id == applicationId,
-                cancellationToken
-            );
+        var application = await dbContext.CruiseApplications.SingleOrDefaultAsync(
+            application => application.Id == applicationId,
+            cancellationToken
+        );
         if (application is null)
             return Error.ResourceNotFound().ToProblemHttpResult();
         if (application.Status != CruiseApplicationStatus.Reported)

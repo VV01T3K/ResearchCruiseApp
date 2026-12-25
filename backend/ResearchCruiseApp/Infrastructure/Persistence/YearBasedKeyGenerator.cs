@@ -28,17 +28,23 @@ internal class YearBasedKeyGenerator(
         var currentYear = globalizationService
             .GetCurrentDate()
             .Year.ToString(CultureInfo.InvariantCulture);
-        var ordinalNumberStartIdx = currentYear.Length + 1;
-        var existingEntities = await entities.ToListAsync(cancellationToken);
-        var maxCurrentYearOrdinalNumber = existingEntities
-            .Where(e => e.Number.StartsWith(currentYear, StringComparison.Ordinal))
-            .MaxBy(e => int.Parse(e.Number[ordinalNumberStartIdx..], CultureInfo.InvariantCulture))
-            ?.Number[ordinalNumberStartIdx..]
-            ?? "0";
+        var yearPrefix = $"{currentYear}/";
+        var ordinalNumberStartIdx = yearPrefix.Length;
+        var existingNumbers = await entities
+            .AsNoTracking()
+            .Where(e => e.Number.StartsWith(yearPrefix))
+            .Select(e => e.Number)
+            .ToListAsync(cancellationToken);
+        var maxCurrentYearOrdinalNumber = existingNumbers
+            .Select(number =>
+                int.Parse(number.AsSpan(ordinalNumberStartIdx), CultureInfo.InvariantCulture)
+            )
+            .DefaultIfEmpty(0)
+            .Max();
 
         return Enumerable
-            .Range(int.Parse(maxCurrentYearOrdinalNumber, CultureInfo.InvariantCulture) + 1, count)
-            .Select(ordinalNumber => $"{currentYear}/{ordinalNumber}")
+            .Range(maxCurrentYearOrdinalNumber + 1, count)
+            .Select(ordinalNumber => $"{yearPrefix}{ordinalNumber}")
             .ToList();
     }
 

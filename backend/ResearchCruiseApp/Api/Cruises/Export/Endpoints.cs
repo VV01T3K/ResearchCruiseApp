@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using ResearchCruiseApp.Api.Cruises.Shared;
 using ResearchCruiseApp.Domain;
 using ResearchCruiseApp.Infrastructure.Identity.Permissions;
 using ResearchCruiseApp.Infrastructure.Persistence;
-using DomainCruise = ResearchCruiseApp.Domain.Entities.Cruise;
 
 namespace ResearchCruiseApp.Api.Cruises;
 
@@ -35,26 +33,29 @@ public static class ExportEndpoints
             return Error.InvalidArgument("Rok jest niepoprawny.").ToProblemHttpResult();
         }
 
+        var visibilityFilter = await userPermissionVerifier.GetCruiseVisibilityFilter();
+        var yearPrefix = $"{parsedYear:D4}-";
+        var previousYearEndPrefix = $"{parsedYear - 1:D4}-12-31";
         var cruises = await dbContext
-            .Cruises.IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA)
+            .Cruises.AsNoTracking()
+            .Where(visibilityFilter)
+            .Where(cruise =>
+                cruise.StartDate.StartsWith(yearPrefix)
+                || cruise.StartDate.StartsWith(previousYearEndPrefix)
+            )
             .ToListAsync(cancellationToken);
-        var visibleCruises = new List<DomainCruise>();
         var timeZone = globalizationService.GetTimeZoneInfo();
-
-        foreach (var cruise in cruises)
-        {
-            if (
+        var visibleCruises = cruises
+            .Where(cruise =>
                 PlanningEndpoints.TryParseUtc(cruise.StartDate, out var start)
                 && TimeZoneInfo.ConvertTimeFromUtc(start, timeZone).Year == parsedYear
-                && await userPermissionVerifier.CanCurrentUserViewCruise(cruise)
             )
-            {
-                visibleCruises.Add(cruise);
-            }
-        }
+            .ToList();
 
-        var file = await csvExporter.ExportCruisesToGoogleCalendar(visibleCruises);
+        var file = await csvExporter.ExportCruisesToGoogleCalendar(
+            visibleCruises,
+            cancellationToken
+        );
         return TypedResults.Ok(new ExportResponse(file.Name, file.Content));
     }
 }

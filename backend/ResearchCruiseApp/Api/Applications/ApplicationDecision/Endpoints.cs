@@ -31,9 +31,7 @@ public static class ApplicationDecisionEndpoints
     )
     {
         var application = await dbContext
-            .CruiseApplications.IncludeForms()
-            .IncludeFormAContent()
-            .IncludeCruise()
+            .CruiseApplications.IncludeCruise()
             .SingleOrDefaultAsync(
                 application => application.Id == applicationId,
                 cancellationToken

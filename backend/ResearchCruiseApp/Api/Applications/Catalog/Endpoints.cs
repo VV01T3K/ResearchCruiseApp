@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using ResearchCruiseApp.Api.Applications.Shared;
 using ResearchCruiseApp.Application.ExternalServices.Persistence.Repositories;
 using ResearchCruiseApp.Domain;
-using ResearchCruiseApp.Domain.Entities;
 using ResearchCruiseApp.Infrastructure.Identity.Permissions;
 using ResearchCruiseApp.Infrastructure.Persistence;
 
@@ -83,11 +82,8 @@ public static class CatalogEndpoints
         );
 
         var query = dbContext
-            .CruiseApplications.Where(await userPermissionVerifier.GetApplicationVisibilityFilter())
-            .IncludeForms()
-            .IncludeFormAContent()
-            .IncludeEffects()
-            .IncludeCruise()
+            .CruiseApplications.AsNoTracking()
+            .Where(await userPermissionVerifier.GetApplicationVisibilityFilter())
             .ApplyFilter(filter);
 
         query = sortBy switch
@@ -109,7 +105,11 @@ public static class CatalogEndpoints
             ),
         };
 
-        var applications = await query.Take(clampedPageSize + 1).ToListAsync(cancellationToken);
+        var applications = await query
+            .Take(clampedPageSize + 1)
+            .Select(ApplicationReader.SummaryProjection)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
         var hasMore = applications.Count > clampedPageSize;
         if (hasMore)
             applications.RemoveAt(clampedPageSize);
@@ -131,11 +131,11 @@ public static class CatalogEndpoints
         return TypedResults.Ok(new ApplicationsPageResponse(visibleApplications, nextCursor));
     }
 
-    private static string GetSortValue(CruiseApplication application, string sortBy) =>
+    private static string GetSortValue(ApplicationSummaryRow application, string sortBy) =>
         sortBy switch
         {
             "date" => application.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            "year" => application.FormA!.Year,
+            "year" => application.FormAYear!,
             _ => application.Number.ToString(CultureInfo.InvariantCulture),
         };
 
@@ -145,15 +145,21 @@ public static class CatalogEndpoints
         CancellationToken cancellationToken
     )
     {
-        // GUID text casing differs by database provider. SQL LOWER is translatable and
-        // culture independent for hexadecimal IDs; ToLowerInvariant is not translated.
-#pragma warning disable CA1304, CA1311
-        var managerIds = dbContext
-            .CruiseApplications.Where(await userPermissionVerifier.GetApplicationVisibilityFilter())
+        var managerGuids = await dbContext
+            .CruiseApplications.AsNoTracking()
+            .Where(await userPermissionVerifier.GetApplicationVisibilityFilter())
             .Where(a => a.FormA != null)
-            .Select(a => a.FormA!.CruiseManagerId.ToString().ToLower());
+            .Select(a => a.FormA!.CruiseManagerId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        if (managerGuids.Count == 0)
+            return TypedResults.Ok(new List<ApplicationPersonResponse>());
+
+        var managerIds = managerGuids.Select(id => id.ToString()).ToList();
         var managers = await dbContext
-            .Users.Where(u => managerIds.Contains(u.Id.ToLower()))
+            .Users.AsNoTracking()
+            .Where(u => managerIds.Contains(u.Id))
             .OrderBy(u => u.LastName)
             .ThenBy(u => u.FirstName)
             .ThenBy(u => u.Id)
@@ -164,7 +170,6 @@ public static class CatalogEndpoints
                 u.LastName
             ))
             .ToListAsync(cancellationToken);
-#pragma warning restore CA1304, CA1311
 
         return TypedResults.Ok(managers);
     }
@@ -178,17 +183,13 @@ public static class CatalogEndpoints
     )
     {
         var application = await dbContext
-            .CruiseApplications.IncludeForms()
-            .IncludeFormAContent()
-            .IncludeCruise()
-            .SingleOrDefaultAsync(
-                application => application.Id == applicationId,
-                cancellationToken
-            );
-        if (
-            application is null
-            || !await userPermissionVerifier.CanCurrentUserViewCruiseApplication(application)
-        )
+            .CruiseApplications.AsNoTracking()
+            .Where(await userPermissionVerifier.GetApplicationVisibilityFilter())
+            .Where(application => application.Id == applicationId)
+            .Select(ApplicationReader.SummaryProjection)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(cancellationToken);
+        if (application is null)
         {
             return TypedResults.NotFound();
         }

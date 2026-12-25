@@ -68,10 +68,6 @@ public static class LifecycleEndpoints
         var cruise = await dbContext
             .Cruises.IncludeCruiseApplications()
                 .ThenInclude(application => application.FormA)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormB)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormC)
             .SingleOrDefaultAsync(cruise => cruise.Id == cruiseId, cancellationToken);
         if (cruise is null)
         {
@@ -100,7 +96,13 @@ public static class LifecycleEndpoints
 
         cruise.Status = CruiseStatus.Confirmed;
         var formBRequested = CruiseLifecycleService.RequestFormB(cruise.CruiseApplications);
-        await CruiseConfirmationEmails.Send(cruise, formBRequested, emailSender, identityService);
+        await CruiseConfirmationEmails.Send(
+            cruise,
+            formBRequested,
+            emailSender,
+            identityService,
+            cancellationToken
+        );
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();

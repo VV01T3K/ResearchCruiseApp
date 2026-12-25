@@ -101,6 +101,7 @@ public static class CruiseEndpoints
 
         var affectedCruises = await dbContext
             .Cruises.IncludeCruiseApplications()
+                .ThenInclude(application => application.FormA)
             .Where(cruise =>
                 request.CruiseApplicationIds.Any(id =>
                     cruise.CruiseApplications.Select(application => application.Id).Contains(id)
@@ -114,7 +115,7 @@ public static class CruiseEndpoints
         );
         newCruise.Status = CruiseStatus.New;
         await dbContext.Cruises.AddAsync(newCruise, cancellationToken);
-        await ClearUnavailableManagers(affectedCruises, dbContext, cancellationToken);
+        ClearUnavailableManagers(affectedCruises);
         affectedCruises.ForEach(cruise => dbContext.Entry(cruise).State = EntityState.Modified);
 
         return TypedResults.Created();
@@ -156,24 +157,26 @@ public static class CruiseEndpoints
             .CruiseApplicationIds.Where(id =>
                 !cruise.CruiseApplications.Any(application => application.Id == id)
             )
-            .ToList();
-        if (newApplicationIds.Count != 0)
-        {
-            var newApplications = await dbContext
-                .CruiseApplications.Where(application => newApplicationIds.Contains(application.Id))
-                .ToListAsync(cancellationToken);
-            if (
-                newApplications.Any(application =>
-                    application.Status != CruiseApplicationStatus.Accepted
-                )
+            .ToHashSet();
+        var newCruiseApplications =
+            request.CruiseApplicationIds.Count == 0
+                ? []
+                : await dbContext
+                    .CruiseApplications.Include(application => application.FormA)
+                    .Include(application => application.Cruise)
+                    .Where(application => request.CruiseApplicationIds.Contains(application.Id))
+                    .ToListAsync(cancellationToken);
+        if (
+            newApplicationIds.Count != 0
+            && newCruiseApplications.Any(application =>
+                newApplicationIds.Contains(application.Id)
+                && application.Status != CruiseApplicationStatus.Accepted
             )
-            {
-                return Error
-                    .InvalidArgument(
-                        "Można dodać do rejsu jedynie zgłoszenia w stanie: zaakceptowane"
-                    )
-                    .ToProblemHttpResult();
-            }
+        )
+        {
+            return Error
+                .InvalidArgument("Można dodać do rejsu jedynie zgłoszenia w stanie: zaakceptowane")
+                .ToProblemHttpResult();
         }
 
         cruise.StartDate = request.StartDate;
@@ -181,17 +184,12 @@ public static class CruiseEndpoints
         cruise.Title = request.Title;
         cruise.ShipUnavailable = request.ShipUnavailable;
 
-        var managerResult = await UpdateManagers(cruise, request, identityService);
+        var managerResult = await UpdateManagers(cruise, request, dbContext, cancellationToken);
         if (!managerResult.IsSuccess)
         {
             return managerResult.Error!.ToProblemHttpResult();
         }
 
-        var newCruiseApplications = await dbContext
-            .CruiseApplications.Include(application => application.FormA)
-            .Include(application => application.Cruise)
-            .Where(application => request.CruiseApplicationIds.Contains(application.Id))
-            .ToListAsync(cancellationToken);
         // Membership lives on application rows, so bump every cruise whose list changes.
         var changedCruises = newCruiseApplications
             .Select(application => application.Cruise)
@@ -219,7 +217,8 @@ public static class CruiseEndpoints
             cruise,
             formBRequested.Where(application => newApplicationIds.Contains(application.Id)),
             emailSender,
-            identityService
+            identityService,
+            cancellationToken
         );
         await dbContext.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(new RevisionResponse(cruise.RowVersion.ToRevision()));
@@ -263,23 +262,42 @@ public static class CruiseEndpoints
     private static async Task<Result> UpdateManagers(
         DomainCruise cruise,
         UpdateRequest request,
-        IdentityService identityService
+        ApplicationDbContext dbContext,
+        CancellationToken cancellationToken
     )
     {
-        if (
-            request.MainManagerId != Guid.Empty
-            && await identityService.GetUserDtoById(request.MainManagerId) is null
-        )
-        {
-            return Error.ResourceNotFound("Podany kierownik nie istnieje");
-        }
-
+        var managerIdsToCheck = new List<string>(2);
+        if (request.MainManagerId != Guid.Empty)
+            managerIdsToCheck.Add(request.MainManagerId.ToString());
         if (
             request.DeputyManagerId != Guid.Empty
-            && await identityService.GetUserDtoById(request.DeputyManagerId) is null
+            && request.DeputyManagerId != request.MainManagerId
         )
+            managerIdsToCheck.Add(request.DeputyManagerId.ToString());
+
+        if (managerIdsToCheck.Count > 0)
         {
-            return Error.ResourceNotFound("Podany zastępca nie istnieje");
+            var existingIds = await dbContext
+                .Users.AsNoTracking()
+                .Where(user => managerIdsToCheck.Contains(user.Id))
+                .Select(user => user.Id)
+                .ToHashSetAsync(cancellationToken);
+
+            if (
+                request.MainManagerId != Guid.Empty
+                && !existingIds.Contains(request.MainManagerId.ToString())
+            )
+            {
+                return Error.ResourceNotFound("Podany kierownik nie istnieje");
+            }
+
+            if (
+                request.DeputyManagerId != Guid.Empty
+                && !existingIds.Contains(request.DeputyManagerId.ToString())
+            )
+            {
+                return Error.ResourceNotFound("Podany zastępca nie istnieje");
+            }
         }
 
         cruise.MainCruiseManagerId = request.MainManagerId;
@@ -287,22 +305,10 @@ public static class CruiseEndpoints
         return Result.Empty;
     }
 
-    private static async Task ClearUnavailableManagers(
-        List<DomainCruise> editedCruises,
-        ApplicationDbContext dbContext,
-        CancellationToken cancellationToken
-    )
+    private static void ClearUnavailableManagers(List<DomainCruise> editedCruises)
     {
         foreach (var cruise in editedCruises)
         {
-            foreach (var cruiseApplication in cruise.CruiseApplications)
-            {
-                await dbContext
-                    .Entry(cruiseApplication)
-                    .Reference(applicationEntry => applicationEntry.FormA)
-                    .LoadAsync(cancellationToken);
-            }
-
             if (cruise.CruiseApplications.Any(application => application.FormA is null))
                 continue;
 
