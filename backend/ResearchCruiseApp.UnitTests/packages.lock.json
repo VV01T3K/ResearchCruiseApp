@@ -34,10 +34,10 @@
       },
       "MailKit": {
         "type": "Transitive",
-        "resolved": "5.1.1",
-        "contentHash": "vcOmgTo5AFVOWpUt356YU+eUcg7s+3xecSgMDegLJaXeQ8L68QWxQFAS+kPNvDZddMjoGhWuWSPxlGDCDLsNrg==",
+        "resolved": "5.2.0",
+        "contentHash": "Ppqoq2BKkwwDDQJgsNmNRmr+qkDH6WSG8T3HrjX+qhkIzbohpHak0idVT/aF1L8VFhnMHOGIMAfxh9/2acxteg==",
         "dependencies": {
-          "MimeKit.Core": "5.1.1"
+          "MimeKit.Core": "5.2.0"
         }
       },
       "MicroElements.AspNetCore.OpenApi.FluentValidation": {
@@ -505,25 +505,25 @@
       },
       "MimeKit": {
         "type": "Transitive",
-        "resolved": "5.1.1",
-        "contentHash": "FSqT19WmKyKU9VxHUiBgXZ25APw6ZUnjaWJ00Jtq7xa1UrMIIOd+7lrSexSsL9jHmO5jC7J1ZiAziAhPGOtDbA==",
+        "resolved": "5.2.0",
+        "contentHash": "ZDsDFvVJn3Zolh8hx1c0Lk3ILhueVEhFVS1ce3a5iqVTwoglJDmwiGyI8XRGcX5BZu1NygqnXoORf6RWC7BfUw==",
         "dependencies": {
-          "MimeKit.Core": "5.1.1",
-          "MimeKit.Cryptography": "5.1.1"
+          "MimeKit.Core": "5.2.0",
+          "MimeKit.Cryptography": "5.2.0"
         }
       },
       "MimeKit.Core": {
         "type": "Transitive",
-        "resolved": "5.1.1",
-        "contentHash": "qxMi1kECCCG07Z/Yogvc1TXRNTJvpDhV2j4blHmpm4Ddjsacj6iKqb6WopMBf14zOCpCjPWDi0GciAp8MCj9tw=="
+        "resolved": "5.2.0",
+        "contentHash": "70fuALKkNl9z/fpuRfIv7EkCsE27c649E0crdYlRiTBQiI5r/m55gDgoXMzi8XRO88s5D+6LOVsXoPkeODWvaQ=="
       },
       "MimeKit.Cryptography": {
         "type": "Transitive",
-        "resolved": "5.1.1",
-        "contentHash": "0trI2H8F9fAdTj0AP0ssRTN15DGUdKmxUIBzzH/TuZ+lWxABy5mAU+Jfhjrm9rmvkS9spEuOUUn7oWnqi7piPw==",
+        "resolved": "5.2.0",
+        "contentHash": "v9qljcqzZ+smIpAHgWIOif2dkJ3zpj4qEOkkUj3N9SOZ+6K5CDdw3o4E2E6YX9mLEtva2J1XqViNi4kNqVvDRQ==",
         "dependencies": {
           "BouncyCastle.Cryptography": "2.7.0",
-          "MimeKit.Core": "5.1.1",
+          "MimeKit.Core": "5.2.0",
           "System.Security.Cryptography.Pkcs": "10.0.16"
         }
       },
@@ -674,7 +674,7 @@
         "type": "Project",
         "dependencies": {
           "FluentValidation.DependencyInjectionExtensions": "[12.2.0, )",
-          "MailKit": "[5.1.1, )",
+          "MailKit": "[5.2.0, )",
           "MicroElements.AspNetCore.OpenApi.FluentValidation": "[7.3.3, )",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.16, )",
           "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": "[10.0.16, )",
@@ -684,7 +684,7 @@
           "Microsoft.Data.SqlClient": "[8.0.0, )",
           "Microsoft.EntityFrameworkCore.SqlServer": "[10.0.16, )",
           "Microsoft.OpenApi": "[2.13.1, )",
-          "MimeKit": "[5.1.1, )",
+          "MimeKit": "[5.2.0, )",
           "Scalar.AspNetCore": "[3.6.0, )",
           "Sentry.AspNetCore": "[7.1.0, )",
           "UrlBase64": "[2.0.0, )"
