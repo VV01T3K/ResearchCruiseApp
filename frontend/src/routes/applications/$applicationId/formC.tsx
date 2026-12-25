@@ -16,20 +16,22 @@ import {
   formCDefaultValues,
   getFormCSubmissionSchema,
 } from '@/features/applications/schemas/formC.schema';
-import { getGetApplicationCruiseSuspenseQueryOptions } from '@/api/generated/endpoints/applications.gen';
+import {
+  getGetApplicationCruiseSuspenseQueryOptions,
+  getGetApplicationFormAContextSuspenseQueryOptions,
+  getGetApplicationFormBContextSuspenseQueryOptions,
+  getGetApplicationQueryKey,
+  useUpdateApplicationFormC,
+} from '@/api/generated/endpoints/applications.gen';
+import { getGetCurrentUserCruiseEffectsQueryKey } from '@/api/generated/endpoints/users.gen';
 import {
   formAQueryOptions,
   formBQueryOptions,
   formCQueryOptions,
 } from '@/features/applications/hooks/useApplicationFormQueries';
-import {
-  getGetApplicationFormAContextSuspenseQueryOptions,
-  getGetApplicationFormBContextSuspenseQueryOptions,
-  useUpdateApplicationFormC,
-} from '@/api/generated/endpoints/applications.gen';
+import { applicationsInfiniteQueryKeyPrefix } from '@/features/applications/hooks/useApplications';
 import { ApiError, getErrorMessage } from '@/api/errors';
 import { ResearchTaskEffectValues } from '@/features/applications/schemas/types/ResearchTaskEffectValues';
-import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
 import { UnsavedChangesGuard } from '@/integrations/tanstack/router/UnsavedChangesGuard';
 import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking';
@@ -42,6 +44,25 @@ export const Route = createFileRoute('/applications/$applicationId/formC')({
   validateSearch: z.object({
     mode: z.optional(z.enum(['edit', 'view'])),
   }),
+  loader: ({ context, params }) => {
+    void context.queryClient.query(formAQueryOptions(params.applicationId)).catch(() => {});
+    void context.queryClient.query(formBQueryOptions(params.applicationId)).catch(() => {});
+    void context.queryClient.query(formCQueryOptions(params.applicationId)).catch(() => {});
+    void context.queryClient
+      .query(
+        getGetApplicationFormAContextSuspenseQueryOptions(
+          { applicationId: params.applicationId },
+          { query: { staleTime: 30_000 } }
+        )
+      )
+      .catch(() => {});
+    void context.queryClient
+      .query(getGetApplicationFormBContextSuspenseQueryOptions({ query: { staleTime: 30_000 } }))
+      .catch(() => {});
+    void context.queryClient
+      .query(getGetApplicationCruiseSuspenseQueryOptions(params.applicationId, { query: { staleTime: 30_000 } }))
+      .catch(() => {});
+  },
 });
 
 function FormCPage() {
@@ -53,17 +74,25 @@ function FormCPage() {
       formAQueryOptions(applicationId),
       formBQueryOptions(applicationId),
       formCQueryOptions(applicationId),
-      getGetApplicationFormAContextSuspenseQueryOptions(
-        { applicationId },
-        { query: { staleTime: groupedQueryStaleTime } }
-      ),
-      getGetApplicationFormBContextSuspenseQueryOptions({ query: { staleTime: groupedQueryStaleTime } }),
-      getGetApplicationCruiseSuspenseQueryOptions(applicationId, { query: { staleTime: groupedQueryStaleTime } }),
+      getGetApplicationFormAContextSuspenseQueryOptions({ applicationId }, { query: { staleTime: 30_000 } }),
+      getGetApplicationFormBContextSuspenseQueryOptions({ query: { staleTime: 30_000 } }),
+      getGetApplicationCruiseSuspenseQueryOptions(applicationId, { query: { staleTime: 30_000 } }),
     ],
   });
   const saving = useSaveTracking();
   const updateMutation = useUpdateApplicationFormC({
-    mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
+    mutation: {
+      meta: {
+        handlesError: true,
+        onAccepted: saving.onAccepted,
+        invalidates: [
+          getGetApplicationQueryKey(applicationId),
+          applicationsInfiniteQueryKeyPrefix,
+          getGetCurrentUserCruiseEffectsQueryKey(),
+        ],
+        awaitRefetch: false,
+      },
+    },
   });
   const [saved, setSaved] = useState<{ data: typeof formC.data; values: FormCValues }>();
 

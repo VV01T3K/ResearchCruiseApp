@@ -17,7 +17,7 @@ function useApplicationId() {
 }
 
 export function useApplication() {
-  return useGetApplicationSuspense(useApplicationId()).data;
+  return useGetApplicationSuspense(useApplicationId(), { query: { staleTime: 30_000 } }).data;
 }
 
 function mapEvaluationToValues(evaluation: CruiseApplicationEvaluation) {
@@ -45,5 +45,7 @@ function mapEvaluationToValues(evaluation: CruiseApplicationEvaluation) {
 export type ApplicationEvaluation = ReturnType<typeof mapEvaluationToValues>;
 
 export function useApplicationEvaluation() {
-  return useGetApplicationEvaluationSuspense(useApplicationId(), { query: { select: mapEvaluationToValues } }).data;
+  return useGetApplicationEvaluationSuspense(useApplicationId(), {
+    query: { select: mapEvaluationToValues, staleTime: 30_000 },
+  }).data;
 }

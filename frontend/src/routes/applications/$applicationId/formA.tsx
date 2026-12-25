@@ -21,8 +21,12 @@ import {
   getFormASubmissionSchema,
 } from '@/features/applications/schemas/formA.schema';
 import { formAQueryOptions } from '@/features/applications/hooks/useApplicationFormQueries';
+import { applicationsInfiniteQueryKeyPrefix } from '@/features/applications/hooks/useApplications';
 import {
+  getGetApplicationFormAContextQueryKey,
   getGetApplicationFormAContextSuspenseQueryOptions,
+  getGetApplicationManagersQueryKey,
+  getGetApplicationQueryKey,
   getGetApplicationSuspenseQueryOptions,
   useUpdateApplicationFormA,
 } from '@/api/generated/endpoints/applications.gen';
@@ -30,7 +34,6 @@ import { CruiseApplicationStatus } from '@/api/generated/schemas';
 import { SupervisorEmailCorrection } from '@/features/applications/components/SupervisorEmailCorrection';
 import { useGetCruiseBlockades } from '@/api/generated/endpoints/cruises.gen';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
-import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
 import { UnsavedChangesGuard } from '@/integrations/tanstack/router/UnsavedChangesGuard';
 import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking';
@@ -44,6 +47,20 @@ export const Route = createFileRoute('/applications/$applicationId/formA')({
   validateSearch: z.object({
     mode: z.optional(z.enum(['edit', 'view'])),
   }),
+  loader: ({ context, params }) => {
+    void context.queryClient
+      .query(
+        getGetApplicationFormAContextSuspenseQueryOptions(
+          { applicationId: params.applicationId },
+          { query: { staleTime: 30_000 } }
+        )
+      )
+      .catch(() => {});
+    void context.queryClient.query(formAQueryOptions(params.applicationId)).catch(() => {});
+    void context.queryClient
+      .query(getGetApplicationSuspenseQueryOptions(params.applicationId, { query: { staleTime: 30_000 } }))
+      .catch(() => {});
+  },
 });
 
 function FormAPage() {
@@ -53,17 +70,26 @@ function FormAPage() {
   const currentUser = useCurrentUser()!;
   const [initialStateQuery, formA, { data: application }] = useSuspenseQueries({
     queries: [
-      getGetApplicationFormAContextSuspenseQueryOptions(
-        { applicationId },
-        { query: { staleTime: groupedQueryStaleTime } }
-      ),
+      getGetApplicationFormAContextSuspenseQueryOptions({ applicationId }, { query: { staleTime: 30_000 } }),
       formAQueryOptions(applicationId),
-      getGetApplicationSuspenseQueryOptions(applicationId),
+      getGetApplicationSuspenseQueryOptions(applicationId, { query: { staleTime: 30_000 } }),
     ],
   });
   const saving = useSaveTracking();
   const saveMutation = useUpdateApplicationFormA({
-    mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
+    mutation: {
+      meta: {
+        handlesError: true,
+        onAccepted: saving.onAccepted,
+        invalidates: [
+          getGetApplicationQueryKey(applicationId),
+          applicationsInfiniteQueryKeyPrefix,
+          getGetApplicationManagersQueryKey(),
+          getGetApplicationFormAContextQueryKey(),
+        ],
+        awaitRefetch: false,
+      },
+    },
   });
 
   const editMode = mode === 'edit';

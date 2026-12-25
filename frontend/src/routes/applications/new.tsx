@@ -19,9 +19,13 @@ import {
   getFormASubmissionSchema,
 } from '@/features/applications/schemas/formA.schema';
 import {
+  getGetApplicationFormAContextQueryKey,
+  getGetApplicationFormAContextSuspenseQueryOptions,
+  getGetApplicationManagersQueryKey,
   useCreateApplication,
   useGetApplicationFormAContextSuspense,
 } from '@/api/generated/endpoints/applications.gen';
+import { applicationsInfiniteQueryKeyPrefix } from '@/features/applications/hooks/useApplications';
 import { useGetCruiseBlockades } from '@/api/generated/endpoints/cruises.gen';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
@@ -44,15 +48,31 @@ export const Route = createFileRoute('/applications/new')({
       });
     }
   },
+  loader: ({ context }) => {
+    void context.queryClient
+      .query(getGetApplicationFormAContextSuspenseQueryOptions(undefined, { query: { staleTime: 30_000 } }))
+      .catch(() => {});
+  },
 });
 
 function NewCruiseApplicationPage() {
   const { draft } = Route.useSearch();
   const currentUser = useCurrentUser()!;
-  const initialStateQuery = useGetApplicationFormAContextSuspense();
+  const initialStateQuery = useGetApplicationFormAContextSuspense(undefined, { query: { staleTime: 30_000 } });
   const saving = useSaveTracking();
   const saveMutation = useCreateApplication({
-    mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
+    mutation: {
+      meta: {
+        handlesError: true,
+        onAccepted: saving.onAccepted,
+        invalidates: [
+          applicationsInfiniteQueryKeyPrefix,
+          getGetApplicationManagersQueryKey(),
+          getGetApplicationFormAContextQueryKey(),
+        ],
+        awaitRefetch: false,
+      },
+    },
   });
 
   const [isSaveDraftModalOpen, setIsSaveDraftModalOpen] = useState(false);

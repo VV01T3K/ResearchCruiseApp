@@ -10,14 +10,15 @@ import {
 import type { FormBValues } from '@/features/applications/schemas/formB.schema';
 import type { FormCValues } from '@/features/applications/schemas/formC.schema';
 import { ApiError } from '@/api/errors';
-import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
 import { mapFormAToValues } from '@/features/applications/schemas/formA.schema';
 import { mapFormBToValues } from '@/features/applications/schemas/formB.schema';
 import { mapFormCToValues } from '@/features/applications/schemas/formC.schema';
 
+const formQueryStaleTime = 30_000;
+
 export function formAQueryOptions(applicationId: string) {
   return getGetApplicationFormASuspenseQueryOptions(applicationId, {
-    query: { select: mapFormAToValues, staleTime: groupedQueryStaleTime },
+    query: { select: mapFormAToValues, staleTime: formQueryStaleTime },
   });
 }
 
@@ -34,7 +35,7 @@ export function formBQueryOptions(applicationId: string) {
     },
     select: (data): FormBValues | null => (data ? mapFormBToValues(data) : null),
     retry: false,
-    staleTime: groupedQueryStaleTime,
+    staleTime: formQueryStaleTime,
   });
 }
 
@@ -51,6 +52,6 @@ export function formCQueryOptions(applicationId: string) {
     },
     select: (data): FormCValues | null => (data ? mapFormCToValues(data) : null),
     retry: false,
-    staleTime: groupedQueryStaleTime,
+    staleTime: formQueryStaleTime,
   });
 }
