@@ -8,6 +8,20 @@ internal class ContractReader(FileReader files, ILogger<ContractReader> logger)
     public async Task<ContractFields> Create(Contract contract)
     {
         var dto = ApplicationMappings.ToContractFields(contract);
+        dto.Scans = await ReadScans(contract);
+        return dto;
+    }
+
+    public ContractFields CreateWithoutScans(Contract contract)
+    {
+        var dto = ApplicationMappings.ToContractFields(contract);
+        dto.Id = contract.Id;
+        return dto;
+    }
+
+    public async Task<List<FileContent>> ReadScans(Contract contract)
+    {
+        var scans = new List<FileContent>(contract.Files.Count);
 
         foreach (var file in contract.Files)
         {
@@ -25,10 +39,10 @@ internal class ContractReader(FileReader files, ILogger<ContractReader> logger)
                 );
             }
 
-            dto.Scans.Add(await files.FromCompressed(name, file.FileContent));
+            scans.Add(await files.FromCompressed(name, file.FileContent));
         }
 
-        return dto;
+        return scans;
     }
 
     public async Task<ScoredContract> Create(FormAContract contract) =>

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 using ResearchCruiseApp.Api.Applications.Shared;
 using ResearchCruiseApp.Infrastructure.Identity.Permissions;
+using ResearchCruiseApp.Infrastructure.Persistence;
 
 namespace ResearchCruiseApp.Api.Applications;
 
@@ -22,6 +24,15 @@ public static class FormContextEndpoints
             .WithSummary("Get authenticated Form B context.")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .RequireAuthorization(AuthorizationPolicies.AnyKnownUser);
+
+        group
+            .MapGet("/contracts/{contractId:guid}/scans", GetHistoricalContractScans)
+            .WithName("GetHistoricalContractScans")
+            .WithSummary("Get scans for a historical contract.")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(AuthorizationPolicies.ApplicationReaders);
     }
 
     private static async Task<Ok<FormAOptions>> GetFormAContext(
@@ -39,5 +50,44 @@ public static class FormContextEndpoints
     )
     {
         return TypedResults.Ok(await forms.CreateFormB(cancellationToken));
+    }
+
+    private static async Task<Results<Ok<List<FileContent>>, NotFound>> GetHistoricalContractScans(
+        Guid contractId,
+        ApplicationDbContext dbContext,
+        ContractReader contracts,
+        UserPermissionVerifier userPermissionVerifier,
+        CancellationToken cancellationToken
+    )
+    {
+        var visibilityFilter = await userPermissionVerifier.GetApplicationVisibilityFilter();
+        var canAccess = await dbContext
+            .CruiseApplications.AsNoTracking()
+            .Where(visibilityFilter)
+            .AnyAsync(
+                application =>
+                    (
+                        application.FormA != null
+                        && application.FormA.FormAContracts.Any(c => c.Contract.Id == contractId)
+                    )
+                    || (
+                        application.FormC != null
+                        && application.FormC.Contracts.Any(c => c.Id == contractId)
+                    ),
+                cancellationToken
+            );
+
+        if (!canAccess)
+            return TypedResults.NotFound();
+
+        var contract = await dbContext
+            .Contracts.AsNoTracking()
+            .Include(row => row.Files)
+            .SingleOrDefaultAsync(row => row.Id == contractId, cancellationToken);
+
+        if (contract is null)
+            return TypedResults.NotFound();
+
+        return TypedResults.Ok(await contracts.ReadScans(contract));
     }
 }

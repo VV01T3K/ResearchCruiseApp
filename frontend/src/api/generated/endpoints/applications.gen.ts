@@ -23,6 +23,7 @@ import type {
   ApplicationsPageResponse,
   CruiseApplicationCandidateResponse,
   CruiseApplicationEvaluation,
+  FileContent,
   FormAFields,
   FormAOptions,
   FormAWriteRequest,
@@ -962,6 +963,95 @@ export function useGetApplicationFormBContextSuspense<TData = Awaited<ReturnType
   const queryOptions = getGetApplicationFormBContextSuspenseQueryOptions(options)
 
   const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFormBContext>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetHistoricalContractScansUrl = (contractId: string,) => {
+
+
+
+
+  return `/applications/contracts/${contractId}/scans`
+}
+
+/**
+ * @summary Get scans for a historical contract.
+ */
+export const getHistoricalContractScans = async (contractId: string, options?: Parameters<typeof customFetch>[1]): Promise<FileContent[]> => {
+
+  return customFetch<FileContent[]>(getGetHistoricalContractScansUrl(contractId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHistoricalContractScansQueryKey = (contractId: string,) => {
+    const queryKey = [
+    'applications','contracts',contractId,'scans'
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getHistoricalContractScans>>, ErrorType<ProblemDetails>>;
+    }
+
+
+export const getGetHistoricalContractScansSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof getHistoricalContractScans>>, TError = ErrorType<ProblemDetails>>(contractId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getHistoricalContractScans>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHistoricalContractScansQueryKey(contractId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHistoricalContractScans>>> = ({ signal }) => getHistoricalContractScans(contractId, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getHistoricalContractScans>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHistoricalContractScans>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type GetHistoricalContractScansSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getHistoricalContractScans>>>
+export type GetHistoricalContractScansSuspenseQueryError = ErrorType<ProblemDetails>
+
+
+/** @summary Get scans for a historical contract. */
+export function useGetHistoricalContractScansSuspense<TData = Awaited<ReturnType<typeof getHistoricalContractScans>>, TError = ErrorType<ProblemDetails>>(
+ contractId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getHistoricalContractScans>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHistoricalContractScans>>, TError> }
+/** @summary Get scans for a historical contract. */
+export function useGetHistoricalContractScansSuspense<TData = Awaited<ReturnType<typeof getHistoricalContractScans>>, TError = ErrorType<ProblemDetails>>(
+ contractId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getHistoricalContractScans>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHistoricalContractScans>>, TError> }
+/** @summary Get scans for a historical contract. */
+export function useGetHistoricalContractScansSuspense<TData = Awaited<ReturnType<typeof getHistoricalContractScans>>, TError = ErrorType<ProblemDetails>>(
+ contractId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getHistoricalContractScans>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHistoricalContractScans>>, TError> }
+/** @summary Get scans for a historical contract. */
+export function useGetHistoricalContractScansSuspense<TData = Awaited<ReturnType<typeof getHistoricalContractScans>>, TError = ErrorType<ProblemDetails>>(
+ contractId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getHistoricalContractScans>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHistoricalContractScans>>, TError> } {
+
+  const queryOptions = getGetHistoricalContractScansSuspenseQueryOptions(contractId,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHistoricalContractScans>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

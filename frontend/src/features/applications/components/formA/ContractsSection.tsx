@@ -1,8 +1,11 @@
+import { getHistoricalContractScans } from '@/api/generated/endpoints/applications.gen';
+import { getErrorMessage } from '@/api/errors';
 import { mapContractToValues } from '@/features/applications/schemas/formA.schema';
 import { ColumnDef } from '@/integrations/tanstack/table/features';
 
 import { Accordion } from '@/components/shared/Accordion';
 import { InputErrorsList } from '@/components/shared/inputs/parts/InputErrorsList';
+import { toast } from '@/components/shared/layout/toast';
 import { Table } from '@/components/shared/table/Table';
 import { ActionsHeader, DeleteRowCell } from '@/integrations/tanstack/table/DeleteRowCell';
 import { getErrors } from '@/integrations/tanstack/form/errors';
@@ -166,8 +169,17 @@ export function ContractsSection({ context }: { context: FormAViewModel }) {
                     key="historical"
                     options={initValues.historicalContracts.map((contract) => ({
                       label: `${contract.institutionName}, ${contract.institutionUnit}, ${contract.institutionLocalization} - ${contract.description}`,
-                      onSelect: () => {
-                        field.pushValue(mapContractToValues(contract));
+                      onSelect: async () => {
+                        let scans = contract.scans ?? [];
+                        if (scans.length === 0 && contract.id) {
+                          try {
+                            scans = await getHistoricalContractScans(contract.id);
+                          } catch (error) {
+                            toast.error(getErrorMessage(error, 'Nie udało się wczytać skanów umowy'));
+                            return;
+                          }
+                        }
+                        field.pushValue(mapContractToValues({ ...contract, scans }));
                         field.handleBlur();
                       },
                     }))}
