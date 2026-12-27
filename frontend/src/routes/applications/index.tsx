@@ -196,7 +196,8 @@ function ApplicationsPage() {
       enableSorting: false,
       meta: {
         filterOptions: cruiseManagerFilterOptions,
-        getFilterOptionLabel: (value) => managerLabels.get(value) ?? value,
+        getFilterOptionLabel: (value) =>
+          managerLabels.get(value) ?? (cruiseManagersQuery.isPending ? 'Wczytywanie...' : 'Nieznany kierownik'),
       },
       size: 120,
     },

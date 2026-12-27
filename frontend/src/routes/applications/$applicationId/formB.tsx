@@ -95,7 +95,6 @@ function FormBPage() {
           applicationsInfiniteQueryKeyPrefix,
           getGetApplicationsForCruisePlanningQueryKey(),
         ],
-        awaitRefetch: false,
       },
     },
   });
@@ -108,7 +107,6 @@ function FormBPage() {
           applicationsInfiniteQueryKeyPrefix,
           getGetApplicationsForCruisePlanningQueryKey(),
         ],
-        awaitRefetch: false,
       },
     },
   });

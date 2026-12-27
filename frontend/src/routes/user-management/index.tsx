@@ -33,8 +33,7 @@ function mapUsersWithRoles(users: UserResponse[]) {
 export const Route = createFileRoute('/user-management/')({
   component: UserManagementPage,
   beforeLoad: allowOnly.withRoles(Role.Administrator, Role.ShipOwner),
-  loader: ({ context }) =>
-    context.queryClient.query(getGetUsersSuspenseQueryOptions({ query: { staleTime: usersStaleTime } })),
+  loader: ({ context }) => context.queryClient.query({ ...getGetUsersSuspenseQueryOptions(), staleTime: 'static' }),
 });
 
 type ModalStates =

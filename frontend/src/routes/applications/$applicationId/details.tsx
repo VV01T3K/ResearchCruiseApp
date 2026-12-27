@@ -15,11 +15,11 @@ export const Route = createFileRoute('/applications/$applicationId/details')({
     Promise.all([
       context.queryClient.query({
         ...getGetApplicationSuspenseQueryOptions(params.applicationId),
-        staleTime: 30_000,
+        staleTime: 'static',
       }),
       context.queryClient.query({
         ...getGetApplicationEvaluationSuspenseQueryOptions(params.applicationId),
-        staleTime: 30_000,
+        staleTime: 'static',
       }),
     ]),
 });

@@ -368,6 +368,31 @@ test('form A research areas keep only PDF attachments and link them after saving
   await expect(areas.getByRole('button', { name: /^Usuń plik/ })).toHaveCount(0);
 });
 
+test('a form reopened right after saving shows the saved values', async ({ page, network }) => {
+  let form = formAFields();
+  let reads = 0;
+  network.use(
+    getGetApplicationFormAMockHandler(async () => {
+      reads += 1;
+      // The refetch after the save is slow and the one after reopening never arrives.
+      if (reads === 2) await new Promise((resolve) => setTimeout(resolve, 500));
+      if (reads > 2) await new Promise(() => {});
+      return form;
+    }),
+    getUpdateApplicationFormAMockHandler(() => {
+      form = { ...form, revision: 'AAAAAAAAB9I=', supervisorEmail: 'new-supervisor@example.com' };
+      return { revision: form.revision! };
+    })
+  );
+  await page.goto(formA);
+  const email = page.getByLabel('Adres e-mail przełożonego');
+  await email.fill('new-supervisor@example.com');
+  await page.getByRole('button', { name: 'Wyślij', exact: true }).click();
+  await expect(page).toHaveURL('/');
+  await page.goBack();
+  await expect(email).toHaveValue('new-supervisor@example.com');
+});
+
 test('form A cannot be saved before the scans of a picked contract have loaded', async ({
   page,
   network,

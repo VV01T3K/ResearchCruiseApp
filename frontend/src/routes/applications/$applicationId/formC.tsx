@@ -92,7 +92,6 @@ function FormCPage() {
           getGetApplicationsForCruisePlanningQueryKey(),
           getGetCurrentUserCruiseEffectsQueryKey(),
         ],
-        awaitRefetch: false,
       },
     },
   });

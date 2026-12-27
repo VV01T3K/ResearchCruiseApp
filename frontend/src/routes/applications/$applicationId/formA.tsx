@@ -87,7 +87,6 @@ function FormAPage() {
           getGetApplicationManagersQueryKey(),
           getGetApplicationFormAContextQueryKey(),
         ],
-        awaitRefetch: false,
       },
     },
   });
