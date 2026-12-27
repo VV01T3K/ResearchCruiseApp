@@ -9,8 +9,9 @@ import { ColumnDef } from '@/integrations/tanstack/table/features';
 import { MagnifyingGlassPlusIcon } from '@phosphor-icons/react';
 import { useMemo } from 'react';
 import { ManagerCell } from '@/features/cruises/components/ManagerCell';
+import { Alert } from '@/components/shared/Alert';
 import { Badge } from '@/components/shared/Badge';
-import { ButtonLink } from '@/components/shared/Button';
+import { Button, ButtonLink } from '@/components/shared/Button';
 import { Guard } from '@/components/shared/Guard';
 import { Layout } from '@/components/shared/Layout';
 import { Link } from '@/components/shared/Link';
@@ -340,6 +341,23 @@ function ApplicationsPage() {
   return (
     <>
       <Layout title="Zgłoszenia" variant="wide">
+        {cruiseManagersQuery.isError && (
+          <div className="mb-4">
+            <Alert variant="danger">
+              <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+                <span>Nie udało się wczytać listy kierowników do filtrowania.</span>
+                <Button
+                  size="sm"
+                  variant="dangerOutline"
+                  disabled={cruiseManagersQuery.isFetching}
+                  onClick={() => void cruiseManagersQuery.refetch()}
+                >
+                  Spróbuj ponownie
+                </Button>
+              </div>
+            </Alert>
+          </div>
+        )}
         <Table
           data={applications}
           virtualized

@@ -148,6 +148,31 @@ test.describe('application table', () => {
     expect(clearedParams.has('cruiseManager')).toBe(false);
   });
 
+  test('manager filter load failure shows an alert without blocking the table and retries', async ({
+    page,
+    network,
+  }) => {
+    const manager = application().mainManager;
+    network.use(
+      getGetApplicationManagersMockHandler(fail(500)),
+      getGetApplicationsMockHandler(listPage([application()]))
+    );
+    await page.goto('/applications');
+
+    await expect(page.getByRole('cell', { name: '2026/17', exact: true })).toBeVisible();
+    const alert = page.getByRole('alert');
+    await expect(alert).toBeVisible();
+
+    network.use(getGetApplicationManagersMockHandler([manager]));
+    await alert.getByRole('button', { name: 'Spróbuj ponownie' }).click();
+    await expect(alert).toBeHidden();
+
+    await page.getByRole('button', { name: 'Filtruj: Kierownik' }).click();
+    await expect(
+      page.getByRole('checkbox', { name: `${manager.firstName} ${manager.lastName} (${manager.email})` })
+    ).toBeVisible();
+  });
+
   for (const width of [1440, 390]) {
     test(`large lists remain bounded and reachable at ${width}px`, async ({ page, network }) => {
       await page.setViewportSize({ width, height: 900 });

@@ -19,6 +19,7 @@ import {
 import {
   getGetApplicationCruiseSuspenseQueryOptions,
   getGetApplicationQueryKey,
+  getGetApplicationsForCruisePlanningQueryKey,
 } from '@/api/generated/endpoints/applications.gen';
 import { formAQueryOptions, formBQueryOptions } from '@/features/applications/hooks/useApplicationFormQueries';
 import { applicationsInfiniteQueryKeyPrefix } from '@/features/applications/hooks/useApplications';
@@ -89,7 +90,11 @@ function FormBPage() {
       meta: {
         handlesError: true,
         onAccepted: saving.onAccepted,
-        invalidates: [applicationQueryKey, applicationsInfiniteQueryKeyPrefix],
+        invalidates: [
+          applicationQueryKey,
+          applicationsInfiniteQueryKeyPrefix,
+          getGetApplicationsForCruisePlanningQueryKey(),
+        ],
         awaitRefetch: false,
       },
     },
@@ -98,7 +103,11 @@ function FormBPage() {
     mutation: {
       meta: {
         handlesError: true,
-        invalidates: [applicationQueryKey, applicationsInfiniteQueryKeyPrefix],
+        invalidates: [
+          applicationQueryKey,
+          applicationsInfiniteQueryKeyPrefix,
+          getGetApplicationsForCruisePlanningQueryKey(),
+        ],
         awaitRefetch: false,
       },
     },

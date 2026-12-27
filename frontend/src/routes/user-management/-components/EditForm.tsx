@@ -24,10 +24,8 @@ import { trackFormSubmit } from '@/integrations/sentry/client';
 import { navigateToFirstError } from '@/integrations/tanstack/form/errors';
 import { getRoleLabel, Role } from '@/integrations/auth/types';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
-import {
-  getGetApplicationFormAContextQueryKey,
-  getGetApplicationManagersQueryKey,
-} from '@/api/generated/endpoints/applications.gen';
+import { getGetApplicationsQueryKey } from '@/api/generated/endpoints/applications.gen';
+import { getGetCruisesQueryKey } from '@/api/generated/endpoints/cruises.gen';
 import {
   getGetAvailableCruiseManagersQueryKey,
   getGetCurrentUserQueryKey,
@@ -104,8 +102,8 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
   const sharedUserInvalidationKeys = [
     getGetUsersQueryKey(),
     getGetAvailableCruiseManagersQueryKey(),
-    getGetApplicationManagersQueryKey(),
-    getGetApplicationFormAContextQueryKey(),
+    getGetApplicationsQueryKey(),
+    getGetCruisesQueryKey(),
   ] as const;
 
   const userMutationInvalidationKeys = isOwnAccount
@@ -114,8 +112,8 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
 
   function invalidateUserQueries() {
     void queryClient.invalidateQueries({ queryKey: getGetAvailableCruiseManagersQueryKey() });
-    void queryClient.invalidateQueries({ queryKey: getGetApplicationManagersQueryKey() });
-    void queryClient.invalidateQueries({ queryKey: getGetApplicationFormAContextQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetApplicationsQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetCruisesQueryKey() });
     if (isOwnAccount) {
       void queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey(), exact: true });
     }

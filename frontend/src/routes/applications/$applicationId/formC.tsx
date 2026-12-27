@@ -21,6 +21,7 @@ import {
   getGetApplicationFormAContextSuspenseQueryOptions,
   getGetApplicationFormBContextSuspenseQueryOptions,
   getGetApplicationQueryKey,
+  getGetApplicationsForCruisePlanningQueryKey,
   useUpdateApplicationFormC,
 } from '@/api/generated/endpoints/applications.gen';
 import { getGetCurrentUserCruiseEffectsQueryKey } from '@/api/generated/endpoints/users.gen';
@@ -88,6 +89,7 @@ function FormCPage() {
         invalidates: [
           getGetApplicationQueryKey(applicationId),
           applicationsInfiniteQueryKeyPrefix,
+          getGetApplicationsForCruisePlanningQueryKey(),
           getGetCurrentUserCruiseEffectsQueryKey(),
         ],
         awaitRefetch: false,
