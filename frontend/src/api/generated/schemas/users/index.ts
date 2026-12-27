@@ -6,7 +6,6 @@ export * from './createUserRequest.gen.ts';
 export * from './cruiseEffectResponse.gen.ts';
 export * from './cruiseEffectsResponse.gen.ts';
 export * from './cruiseManagerResponse.gen.ts';
-export * from './currentUserResponse.gen.ts';
 export * from './effectResponse.gen.ts';
 export * from './importPublicationRequest.gen.ts';
 export * from './importPublicationsResponse.gen.ts';

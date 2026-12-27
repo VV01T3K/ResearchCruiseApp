@@ -116,4 +116,44 @@ public sealed class CruiseExportTests(SqlFixture fixture) : IAsyncLifetime
         });
         Assert.Empty(app.Transport.Messages);
     }
+
+    [Fact]
+    public async Task Export_WhenStartDateUsesPositiveOffsetAcrossYearBoundary_IncludesCruiseInLocalYear()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new TestApplication(fixture.ConnectionString);
+        var manager = await TestUsers.Create(
+            app,
+            "offset-manager@example.invalid",
+            RoleName.CruiseManager
+        );
+        var reader = await TestUsers.Create(app, "offset-reader@example.invalid", RoleName.Guest);
+        await app.InDatabase(async db =>
+        {
+            db.Cruises.Add(
+                new Cruise
+                {
+                    Number = "2026/1",
+                    MainCruiseManagerId = Guid.Parse(manager.Id),
+                    StartDate = "2027-01-01T00:30:00+02:00",
+                    EndDate = "2027-01-01T02:00:00+02:00",
+                    Status = CruiseStatus.New,
+                    CruiseApplications = [],
+                }
+            );
+            await db.SaveChangesAsync(ct);
+        });
+        using var client = await TestApplications.Login(app, reader.Email!);
+
+        using var response = await client.GetAsync("/cruises/export?year=2026", ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var file = await response.Content.ReadFromJsonAsync<ExportResponse>(ct);
+        Assert.NotNull(file);
+        const string prefix = "data:text/csv;base64,";
+        var csv = Encoding.UTF8.GetString(
+            WebEncoders.Base64UrlDecode(file.Content[prefix.Length..])
+        );
+        Assert.Contains("31.12.2026,23:30", csv, StringComparison.Ordinal);
+    }
 }

@@ -226,9 +226,48 @@ public static class PublicationsEndpoints
             .Where(publication => publication.UserId == currentUserId.Value)
             .ToListAsync(cancellationToken);
 
-        foreach (var userPublication in userPublications)
+        if (userPublications.Count == 0)
         {
-            await DeleteUserPublication(userPublication, dbContext, cancellationToken);
+            return TypedResults.NoContent();
+        }
+
+        var publicationIds = userPublications
+            .Select(userPublication => userPublication.Publication.Id)
+            .Distinct()
+            .ToList();
+
+        var referencedByFormA = await dbContext
+            .FormAPublications.AsNoTracking()
+            .Where(formAPublication => publicationIds.Contains(formAPublication.Publication.Id))
+            .Select(formAPublication => formAPublication.Publication.Id)
+            .Distinct()
+            .ToHashSetAsync(cancellationToken);
+
+        var referencedByOtherUsers = await dbContext
+            .UserPublications.AsNoTracking()
+            .Where(userPublication =>
+                publicationIds.Contains(userPublication.Publication.Id)
+                && userPublication.UserId != currentUserId.Value
+            )
+            .Select(userPublication => userPublication.Publication.Id)
+            .Distinct()
+            .ToHashSetAsync(cancellationToken);
+
+        dbContext.UserPublications.RemoveRange(userPublications);
+
+        foreach (
+            var publication in userPublications
+                .Select(userPublication => userPublication.Publication)
+                .DistinctBy(publication => publication.Id)
+        )
+        {
+            if (
+                !referencedByFormA.Contains(publication.Id)
+                && !referencedByOtherUsers.Contains(publication.Id)
+            )
+            {
+                dbContext.Publications.Remove(publication);
+            }
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);

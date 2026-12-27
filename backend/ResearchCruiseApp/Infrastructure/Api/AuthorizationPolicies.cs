@@ -53,7 +53,8 @@ public static class AuthorizationPolicies
                                 RoleName.Shipowner,
                                 RoleName.CruiseManager,
                                 RoleName.ShipCrew,
-                            ]
+                            ],
+                            httpContext.RequestAborted
                         )
                 )
         );
@@ -74,7 +75,11 @@ public static class AuthorizationPolicies
                     )
                     && await httpContext
                         .RequestServices.GetRequiredService<IdentityService>()
-                        .IsActiveWithAnyRole(userId, [RoleName.Administrator, RoleName.Shipowner])
+                        .IsActiveWithAnyRole(
+                            userId,
+                            [RoleName.Administrator, RoleName.Shipowner],
+                            httpContext.RequestAborted
+                        )
                 )
         );
 

@@ -19,9 +19,16 @@ import type { Role, SignInResult } from '@/integrations/auth/types';
 import { logout as logoutSession, useLogin } from '@/api/generated/endpoints/auth.gen';
 import { getCurrentUser, getGetCurrentUserQueryKey } from '@/api/generated/endpoints/users.gen';
 
+let consumedSessionUser: UserResponse | null | undefined;
+
 async function fetchCurrentUser(): Promise<UserResponse | null> {
   try {
     if (!(await getValidAccessToken())) return null;
+    const sessionUser = getSession()?.user;
+    if (sessionUser && sessionUser !== consumedSessionUser) {
+      consumedSessionUser = sessionUser;
+      return sessionUser;
+    }
     return await getCurrentUser();
   } catch (error) {
     if (
@@ -50,11 +57,13 @@ export function clearAccountQueries(queryClient: QueryClient, user: UserResponse
 }
 
 function clearSession(queryClient: QueryClient) {
+  consumedSessionUser = undefined;
   setSession(undefined);
   clearAccountQueries(queryClient);
 }
 
 function clearSessionEverywhere(queryClient: QueryClient, expired = false) {
+  consumedSessionUser = undefined;
   completeLogout(expired);
   clearAccountQueries(queryClient);
 }
@@ -94,7 +103,8 @@ export function useSignIn() {
     setSession(response);
     try {
       // Fetched outside the query cache: sign-in reports this failure itself.
-      const user = await fetchCurrentUser();
+      const user = response.user ?? (await fetchCurrentUser());
+      if (response.user) consumedSessionUser = response.user;
       if (!user || !getSession()) throw new Error('Nie udało się wczytać profilu konta.');
       clearAccountQueries(queryClient, user);
       return 'success';

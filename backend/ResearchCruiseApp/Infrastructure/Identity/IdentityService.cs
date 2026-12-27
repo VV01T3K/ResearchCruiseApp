@@ -41,6 +41,38 @@ internal class IdentityService(
         RoleName.Shipowner,
         RoleName.CruiseManager,
     ];
+    private static readonly string[] CruiseManagerRoleNamesArray = [.. CruiseManagerRoleNames];
+
+    private sealed record UserAccessState(bool Accepted, List<string> Roles);
+
+    private readonly Dictionary<Guid, UserAccessState?> _accessCache = [];
+
+    private async Task<UserAccessState?> GetUserAccessState(
+        Guid userId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (_accessCache.TryGetValue(userId, out var cached))
+            return cached;
+
+        var userIdString = userId.ToString();
+        var state = await dbContext
+            .Users.AsNoTracking()
+            .Where(user => user.Id == userIdString)
+            .Select(user => new UserAccessState(
+                user.Accepted,
+                (
+                    from userRole in dbContext.UserRoles
+                    join role in dbContext.Roles on userRole.RoleId equals role.Id
+                    where userRole.UserId == user.Id && role.Name != null
+                    select role.Name
+                ).ToList()
+            ))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        _accessCache[userId] = state;
+        return state;
+    }
 
     public async Task<UserDto?> GetUserDtoById(Guid id)
     {
@@ -50,10 +82,22 @@ internal class IdentityService(
 
     public async Task<List<UserDto>> GetAllUsersDtos(CancellationToken cancellationToken)
     {
-        var users = await userManager.Users.ToListAsync(cancellationToken);
+        var users = await userManager
+            .Users.AsNoTracking()
+            .Select(user => new
+            {
+                user.Id,
+                user.UserName,
+                user.Email,
+                user.FirstName,
+                user.LastName,
+                user.EmailConfirmed,
+                user.Accepted,
+            })
+            .ToListAsync(cancellationToken);
         var userRoles = await (
-            from userRole in dbContext.UserRoles
-            join role in dbContext.Roles on userRole.RoleId equals role.Id
+            from userRole in dbContext.UserRoles.AsNoTracking()
+            join role in dbContext.Roles.AsNoTracking() on userRole.RoleId equals role.Id
             select new { userRole.UserId, role.Name }
         ).ToListAsync(cancellationToken);
         var rolesByUserId = userRoles.ToLookup(
@@ -62,11 +106,16 @@ internal class IdentityService(
         );
 
         return users
-            .Select(user =>
+            .Select(user => new UserDto
             {
-                var userDto = UserMappings.ToUserDto(user);
-                userDto.Roles = rolesByUserId[user.Id].ToList();
-                return userDto;
+                Id = Guid.Parse(user.Id),
+                UserName = user.UserName ?? string.Empty,
+                Email = user.Email ?? string.Empty,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                EmailConfirmed = user.EmailConfirmed,
+                Accepted = user.Accepted,
+                Roles = rolesByUserId[user.Id].ToList(),
             })
             .ToList();
     }
@@ -76,42 +125,82 @@ internal class IdentityService(
         CancellationToken cancellationToken
     )
     {
-        var userIds = ids.Select(id => id.ToString()).Distinct().ToList();
+        var userIds = ids.Where(id => id != Guid.Empty)
+            .Select(id => id.ToString())
+            .Distinct()
+            .ToList();
+        if (userIds.Count == 0)
+            return [];
+
         var users = await userManager
-            .Users.Where(user => userIds.Contains(user.Id))
+            .Users.AsNoTracking()
+            .Where(user => userIds.Contains(user.Id))
+            .Select(user => new
+            {
+                user.Id,
+                user.Email,
+                user.FirstName,
+                user.LastName,
+            })
             .ToListAsync(cancellationToken);
 
-        return users.Select(UserMappings.ToCruiseManagerOptionDto).ToDictionary(user => user.Id);
+        return users.ToDictionary(
+            user => Guid.Parse(user.Id),
+            user => new CruiseManagerOptionDto
+            {
+                Id = Guid.Parse(user.Id),
+                Email = user.Email ?? string.Empty,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+            }
+        );
     }
 
     public async Task<List<CruiseManagerOptionDto>> GetAllCruiseManagersDtos(
         CancellationToken cancellationToken
     )
     {
-        var users = new List<User>();
+        var users = await dbContext
+            .Users.AsNoTracking()
+            .Where(user =>
+                user.Accepted
+                && (
+                    from userRole in dbContext.UserRoles
+                    join role in dbContext.Roles on userRole.RoleId equals role.Id
+                    where
+                        userRole.UserId == user.Id
+                        && CruiseManagerRoleNamesArray.Contains(role.Name!)
+                    select userRole
+                ).Any()
+            )
+            .Select(user => new
+            {
+                user.Id,
+                user.Email,
+                user.FirstName,
+                user.LastName,
+            })
+            .ToListAsync(cancellationToken);
 
-        foreach (var roleName in CruiseManagerRoleNames)
-        {
-            var roleUsers = await userManager.GetUsersInRoleAsync(roleName);
-            users.AddRange(roleUsers);
-        }
-
-        var distinctUsers = users.DistinctBy(u => u.Id).Where(u => u.Accepted).ToList();
-
-        return distinctUsers.Select(UserMappings.ToCruiseManagerOptionDto).ToList();
+        return users
+            .Select(user => new CruiseManagerOptionDto
+            {
+                Id = Guid.Parse(user.Id),
+                Email = user.Email ?? string.Empty,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+            })
+            .ToList();
     }
 
-    public async Task<bool> IsActiveWithAnyRole(Guid id, IEnumerable<string> roleNames)
+    public async Task<bool> IsActiveWithAnyRole(
+        Guid id,
+        IEnumerable<string> roleNames,
+        CancellationToken cancellationToken = default
+    )
     {
-        var userId = id.ToString();
-        var names = roleNames.ToArray();
-        return await (
-            from userRole in dbContext.UserRoles
-            join role in dbContext.Roles on userRole.RoleId equals role.Id
-            join user in dbContext.Users on userRole.UserId equals user.Id
-            where user.Id == userId && user.Accepted && names.Contains(role.Name!)
-            select userRole
-        ).AnyAsync();
+        var state = await GetUserAccessState(id, cancellationToken);
+        return state is { Accepted: true } && roleNames.Any(state.Roles.Contains);
     }
 
     public async Task<bool> UserWithEmailExists(string email)
@@ -131,6 +220,7 @@ internal class IdentityService(
         if (!identityResult.Succeeded)
             return identityResult.ToApplicationResult();
 
+        _accessCache.Remove(id);
         await emailSender.SendAccountAcceptedMessage(await CreateUserDto(user));
 
         return Result.Empty;
@@ -147,6 +237,8 @@ internal class IdentityService(
         user.RefreshTokenExpiry = null;
 
         var identityResult = await userManager.UpdateAsync(user);
+        if (identityResult.Succeeded)
+            _accessCache.Remove(id);
 
         return identityResult.Succeeded ? Result.Empty : identityResult.ToApplicationResult();
     }
@@ -190,6 +282,9 @@ internal class IdentityService(
         if (!identityResult.Succeeded)
             return identityResult.ToApplicationResult();
 
+        if (Guid.TryParse(user.Id, out var createdUserId))
+            _accessCache.Remove(createdUserId);
+
         var emailConfirmationCode = await CreateEmailConfirmationCode(user);
         await emailSender.SendEmailConfirmationEmail(
             await CreateUserDto(user),
@@ -201,11 +296,18 @@ internal class IdentityService(
         return identityResult.ToApplicationResult();
     }
 
-    public async Task<bool> CanUserLogin(string email, string password)
+    public async Task<Result<LoginResponseDto>> LoginUser(string email, string password)
     {
         var user = await userManager.FindByEmailAsync(email);
-        return user is { Accepted: true, EmailConfirmed: true }
-            && await userManager.CheckPasswordAsync(user, password);
+        if (
+            user is not { Accepted: true, EmailConfirmed: true }
+            || !await userManager.CheckPasswordAsync(user, password)
+        )
+        {
+            return Error.UnknownIdentity("Podano błędne hasło lub użytkownik nie istnieje.");
+        }
+
+        return await CreateLoginResponseDto(user);
     }
 
     public async Task ResendEmailConfirmationEmail(string email, string roleName)
@@ -218,15 +320,6 @@ internal class IdentityService(
         var userDto = await CreateUserDto(user);
 
         await emailSender.SendEmailConfirmationEmail(userDto, roleName, emailConfirmationCode);
-    }
-
-    public async Task<Result<LoginResponseDto>> LoginUser(string userEmail)
-    {
-        var user = await userManager.FindByEmailAsync(userEmail);
-        if (user is null)
-            return Error.UnknownIdentity();
-
-        return await CreateLoginResponseDto(user);
     }
 
     public async Task<Result<LoginResponseDto>> RefreshUserTokens(string refreshToken)
@@ -413,6 +506,9 @@ internal class IdentityService(
             var deleteResult = await userManager.DeleteAsync(existingUser);
             if (!deleteResult.Succeeded)
                 return deleteResult.ToApplicationResult().Error!;
+
+            if (Guid.TryParse(existingUser.Id, out var deletedUserId))
+                _accessCache.Remove(deletedUserId);
         }
 
         var result = await CreateUserWithRoles(email, firstName, lastName, password, [roleName]);
@@ -482,11 +578,8 @@ internal class IdentityService(
 
     public async Task<IList<string>> GetUserRolesNames(Guid userId)
     {
-        var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null)
-            return [];
-
-        return await userManager.GetRolesAsync(user);
+        var state = await GetUserAccessState(userId);
+        return state is null ? [] : [.. state.Roles];
     }
 
     public async Task<IList<string>> GetCurrentUserRoleNames()
@@ -495,16 +588,15 @@ internal class IdentityService(
         if (currentUserId is null)
             return [];
 
-        var currentUser = await userManager.FindByIdAsync(currentUserId.ToString()!);
-        if (currentUser is null)
-            return [];
-
-        return await userManager.GetRolesAsync(currentUser);
+        return await GetUserRolesNames(currentUserId.Value);
     }
 
     public Task<List<string?>> GetAllRoleNames(CancellationToken cancellationToken)
     {
-        return roleManager.Roles.Select(role => role.Name).ToListAsync(cancellationToken);
+        return roleManager
+            .Roles.AsNoTracking()
+            .Select(role => role.Name)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<Result> DeleteUser(Guid userId, CancellationToken cancellationToken = default)
@@ -542,6 +634,8 @@ internal class IdentityService(
             return Error.ResourceNotFound();
 
         var identityResult = await userManager.AddToRoleAsync(user, roleName);
+        if (identityResult.Succeeded)
+            _accessCache.Remove(userId);
         return identityResult.Succeeded ? Result.Empty : identityResult.ToApplicationResult();
     }
 
@@ -584,6 +678,7 @@ internal class IdentityService(
         if (identityResult.Succeeded && !currentRoles.Contains(roleName))
             identityResult = await userManager.AddToRoleAsync(user, roleName);
 
+        _accessCache.Remove(userId);
         return identityResult.ToApplicationResult();
     }
 
@@ -594,14 +689,20 @@ internal class IdentityService(
             return Error.ResourceNotFound();
 
         var identityResult = await userManager.DeleteAsync(user);
+        if (identityResult.Succeeded)
+            _accessCache.Remove(userId);
 
         return identityResult.Succeeded ? Result.Empty : identityResult.ToApplicationResult();
     }
 
-    private async Task<int> GetUsersCountInRole(string roleName)
+    private Task<int> GetUsersCountInRole(string roleName)
     {
-        var usersInRole = await userManager.GetUsersInRoleAsync(roleName);
-        return usersInRole.Count;
+        return (
+            from userRole in dbContext.UserRoles
+            join role in dbContext.Roles on userRole.RoleId equals role.Id
+            where role.Name == roleName
+            select userRole
+        ).CountAsync();
     }
 
     private async Task<Result> ExecuteAdminInvariantGuarded(
@@ -661,6 +762,8 @@ internal class IdentityService(
             return Error.ResourceNotFound();
 
         var identityResult = await userManager.RemoveFromRoleAsync(user, roleName);
+        if (identityResult.Succeeded)
+            _accessCache.Remove(userId);
         return identityResult.Succeeded ? Result.Empty : identityResult.ToApplicationResult();
     }
 
@@ -701,10 +804,8 @@ internal class IdentityService(
 
     private async Task<Result<LoginResponseDto>> CreateLoginResponseDto(User user)
     {
-        var accessTokenResult = await CreateAccessToken(user);
-        if (!accessTokenResult.IsSuccess)
-            return accessTokenResult.Error!;
-        var accessToken = accessTokenResult.Data;
+        var roles = await userManager.GetRolesAsync(user);
+        var accessToken = CreateAccessToken(user, roles);
 
         var (refreshToken, refreshTokenExpiry) = CreateRefreshToken();
 
@@ -721,12 +822,16 @@ internal class IdentityService(
         if (!identityResult.Succeeded)
             return Error.ServerError();
 
+        var userDto = UserMappings.ToUserDto(user);
+        userDto.Roles = roles;
+
         var loginResponseDto = new LoginResponseDto
         {
             AccessToken = new JwtSecurityTokenHandler().WriteToken(accessToken),
-            AccessTokenExpirationDate = accessToken?.ValidTo ?? clock.GetUtcNow().UtcDateTime,
+            AccessTokenExpirationDate = accessToken.ValidTo,
             RefreshToken = refreshToken,
             RefreshTokenExpirationDate = refreshTokenExpiry.ToUniversalTime(),
+            User = userDto,
         };
         return loginResponseDto;
     }
@@ -739,7 +844,7 @@ internal class IdentityService(
         return code;
     }
 
-    private async Task<Result<JwtSecurityToken>> CreateAccessToken(User user)
+    private JwtSecurityToken CreateAccessToken(User user, IList<string> roles)
     {
         var settings = jwtSettings.Value;
         var authenticationClaims = new List<Claim>
@@ -748,19 +853,16 @@ internal class IdentityService(
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
         };
 
-        var roles = await userManager.GetRolesAsync(user);
         authenticationClaims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
         var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Secret));
-        var token = new JwtSecurityToken(
+        return new JwtSecurityToken(
             issuer: settings.ValidIssuer,
             audience: settings.ValidAudience,
             expires: clock.GetUtcNow().UtcDateTime.AddSeconds(settings.AccessTokenLifetimeSeconds),
             claims: authenticationClaims,
             signingCredentials: new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256)
         );
-
-        return token;
     }
 
     private (string token, DateTime expiry) CreateRefreshToken()

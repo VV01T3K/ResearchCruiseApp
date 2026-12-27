@@ -2,7 +2,6 @@ using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using ResearchCruiseApp.Api.Applications.Shared;
-using ResearchCruiseApp.Api.Cruises.Shared;
 using ResearchCruiseApp.Domain;
 using ResearchCruiseApp.Domain.Entities;
 using ResearchCruiseApp.Infrastructure.Persistence;
@@ -53,23 +52,16 @@ public static class PlanningEndpoints
     {
         await yearBasedKeyGenerator.Lock<DomainCruise>(cancellationToken);
         var applications = await dbContext
-            .CruiseApplications.IncludeForms()
-            .IncludeFormAContent()
-            .ToListAsync(cancellationToken);
-        var cruises = await dbContext
-            .Cruises.IncludeCruiseApplications()
+            .CruiseApplications.IncludeFormA()
+            .Where(application =>
+                application.Status == CruiseApplicationStatus.Accepted && application.Cruise == null
+            )
+            .OrderBy(application => application.Number)
             .ToListAsync(cancellationToken);
 
         var newCruises = new List<DomainCruise>();
         var skipped = new List<SkippedApplicationResponse>();
-        foreach (
-            var application in applications
-                .Where(application =>
-                    application.Status == CruiseApplicationStatus.Accepted
-                    && !cruises.Any(cruise => cruise.CruiseApplications.Contains(application))
-                )
-                .OrderBy(application => application.Number)
-        )
+        foreach (var application in applications)
         {
             if (application.FormA is null)
             {
@@ -155,13 +147,15 @@ public static class PlanningEndpoints
         CancellationToken cancellationToken
     )
     {
-        var cruises = await dbContext.Cruises.ToListAsync(cancellationToken);
-
-        return cruises
+        var cruises = await dbContext
+            .Cruises.AsNoTracking()
             .Where(cruise =>
                 cruise.ShipUnavailable
                 && (cruise.Status == CruiseStatus.New || cruise.Status == CruiseStatus.Confirmed)
             )
+            .ToListAsync(cancellationToken);
+
+        return cruises
             .Where(cruise =>
                 ParsePeriod(cruise) is var (start, end)
                 && start < new DateTime(year + 1, 1, 1)

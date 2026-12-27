@@ -18,6 +18,7 @@ public static class FormCEndpoints
             .WithSummary("Get Form C.")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(AuthorizationPolicies.AnyKnownUser);
 
         group
@@ -44,7 +45,7 @@ public static class FormCEndpoints
             .RequireAuthorization(AuthorizationPolicies.AdministratorsOrShipowners);
     }
 
-    private static async Task<Results<Ok<FormCFields>, NotFound>> Get(
+    private static async Task<Results<Ok<FormCFields>, NotFound, ProblemHttpResult>> Get(
         Guid applicationId,
         ApplicationDbContext dbContext,
         UserPermissionVerifier userPermissionVerifier,
@@ -52,16 +53,33 @@ public static class FormCEndpoints
         CancellationToken cancellationToken
     )
     {
-        var application = await dbContext
-            .CruiseApplications.IncludeFormA()
+        var query = dbContext
+            .CruiseApplications.AsNoTracking()
+            .IncludeFormA()
             .IncludeFormC()
             .IncludeFormCContent()
-            .IncludeCruise()
-            .AsSplitQuery()
-            .SingleOrDefaultAsync(
-                application => application.Id == applicationId,
-                cancellationToken
-            );
+            .IncludeCruise();
+        var read = await dbContext.ReadOneRevision(
+            () =>
+                query.SingleOrDefaultAsync(
+                    application => application.Id == applicationId,
+                    cancellationToken
+                ),
+            async application =>
+                application is not null
+                && !application.RowVersion.Matches(
+                    (
+                        await dbContext
+                            .CruiseApplications.Where(current => current.Id == applicationId)
+                            .Select(current => current.RowVersion)
+                            .SingleOrDefaultAsync(cancellationToken)
+                    )?.ToRevision()
+                )
+        );
+        if (!read.IsSuccess)
+            return read.Error!.ToProblemHttpResult();
+
+        var application = read.Data;
         if (
             application?.FormC is null
             || !await userPermissionVerifier.CanCurrentUserViewForm(application)
@@ -129,13 +147,10 @@ public static class FormCEndpoints
         CancellationToken cancellationToken
     )
     {
-        var application = await dbContext
-            .CruiseApplications.IncludeForms()
-            .IncludeCruise()
-            .SingleOrDefaultAsync(
-                application => application.Id == applicationId,
-                cancellationToken
-            );
+        var application = await dbContext.CruiseApplications.SingleOrDefaultAsync(
+            application => application.Id == applicationId,
+            cancellationToken
+        );
         if (application is null)
             return Error.ResourceNotFound().ToProblemHttpResult();
         if (application.Status != CruiseApplicationStatus.Reported)

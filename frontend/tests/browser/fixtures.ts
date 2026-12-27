@@ -80,8 +80,8 @@ export const test = base.extend<{
         handlers: [
           http.get('*/api/health', () => HttpResponse.json({ status: 'ok' })),
           http.get('*/api/version', () => HttpResponse.json('2.5.1')),
-          getGetCurrentSessionMockHandler(account ? session() : null),
-          getRefreshTokensMockHandler(account ? session() : fail(401)),
+          getGetCurrentSessionMockHandler(account ? session(undefined, account) : null),
+          getRefreshTokensMockHandler(account ? session(undefined, account) : fail(401)),
           getGetCurrentUserMockHandler(account ?? fail(401)),
         ],
         // The app's own pages and assets load normally; every API request needs a handler.

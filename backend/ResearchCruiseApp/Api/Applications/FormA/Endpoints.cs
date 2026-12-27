@@ -98,7 +98,8 @@ public static class FormAEndpoints
     )
     {
         var query = dbContext
-            .CruiseApplications.IncludeFormA()
+            .CruiseApplications.AsNoTracking()
+            .IncludeFormA()
             .IncludeFormAContent()
             .IncludeFormAResearchAreaFiles()
             .IncludeFormAContractFiles();
@@ -227,13 +228,22 @@ public static class FormAEndpoints
         )
             cruiseDurationDays = cruiseHours / 24.0;
 
-        var cruises = await dbContext.Cruises.ToListAsync(cancellationToken);
-        var blockades = cruises
+        var blockingCruises = await dbContext
+            .Cruises.AsNoTracking()
             .Where(cruise =>
                 cruise.ShipUnavailable
                 && (cruise.Status == CruiseStatus.New || cruise.Status == CruiseStatus.Confirmed)
             )
-            .Select(PlanningEndpoints.ParsePeriod)
+            .Select(cruise => new { cruise.StartDate, cruise.EndDate })
+            .ToListAsync(cancellationToken);
+        var blockades = blockingCruises
+            .Select(cruise =>
+                PlanningEndpoints.TryParseUtc(cruise.StartDate, out var start)
+                && PlanningEndpoints.TryParseUtc(cruise.EndDate, out var end)
+                && start <= end
+                    ? ((DateTime Start, DateTime End)?)(start, end)
+                    : null
+            )
             .OfType<(DateTime Start, DateTime End)>();
 
         return CruiseWindowAvailability.HasNoFreeWindow(

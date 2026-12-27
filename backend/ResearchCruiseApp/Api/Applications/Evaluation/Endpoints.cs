@@ -28,9 +28,22 @@ public static class EvaluationEndpoints
     )
     {
         var application = await dbContext
-            .CruiseApplications.IncludeForms()
-            .IncludeFormAContent()
-            .IncludeFormAContractFiles()
+            .CruiseApplications.AsNoTracking()
+            .AsSplitQuery()
+            .IncludeFormA()
+            .Include(a => a.FormA!.FormAResearchTasks)
+                .ThenInclude(t => t.ResearchTask)
+            .Include(a => a.FormA!.FormAContracts)
+                .ThenInclude(c => c.Contract)
+                    .ThenInclude(c => c.Files)
+            .Include(a => a.FormA!.FormAUgUnits)
+                .ThenInclude(u => u.UgUnit)
+            .Include(a => a.FormA!.FormAGuestUnits)
+                .ThenInclude(u => u.GuestUnit)
+            .Include(a => a.FormA!.FormAPublications)
+                .ThenInclude(p => p.Publication)
+            .Include(a => a.FormA!.FormASpubTasks)
+                .ThenInclude(s => s.SpubTask)
             .SingleOrDefaultAsync(
                 application => application.Id == applicationId,
                 cancellationToken

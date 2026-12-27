@@ -44,7 +44,8 @@ public static class AssignmentsEndpoints
         }
 
         var applications = await dbContext
-            .CruiseApplications.Where(application =>
+            .CruiseApplications.AsNoTracking()
+            .Where(application =>
                 application.FormA != null
                 && (
                     application.FormA.CruiseManagerId == userId
@@ -61,7 +62,8 @@ public static class AssignmentsEndpoints
             })
             .ToListAsync(cancellationToken);
         var cruises = await dbContext
-            .Cruises.Where(cruise =>
+            .Cruises.AsNoTracking()
+            .Where(cruise =>
                 cruise.MainCruiseManagerId == userId || cruise.MainDeputyManagerId == userId
             )
             .OrderBy(cruise => cruise.StartDate)

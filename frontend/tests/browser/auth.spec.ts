@@ -112,7 +112,9 @@ test.describe('authenticated session', () => {
   for (const failing of ['profile', 'session'] as const) {
     test(`a server error from the ${failing} request does not log the user out`, async ({ page, network }) => {
       network.use(
-        failing === 'profile' ? getGetCurrentUserMockHandler(fail(500)) : getGetCurrentSessionMockHandler(fail(500))
+        ...(failing === 'profile'
+          ? [getGetCurrentSessionMockHandler(session()), getGetCurrentUserMockHandler(fail(500))]
+          : [getGetCurrentSessionMockHandler(fail(500))])
       );
       await page.goto('/user-management');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -175,7 +177,8 @@ test.describe('authenticated session', () => {
     const link = page.getByRole('link', { name: /Zarządzanie użytkownikami/ });
     await expect(link).toBeVisible();
 
-    network.use(getGetCurrentUserMockHandler({ ...admin, roles: ['Guest'] }));
+    const demoted = { ...admin, roles: ['Guest'] };
+    network.use(getGetCurrentUserMockHandler(demoted), getGetCurrentSessionMockHandler(session(undefined, demoted)));
     await page.clock.fastForward(60_001);
     await link.click();
     await expect(page).toHaveURL('/');

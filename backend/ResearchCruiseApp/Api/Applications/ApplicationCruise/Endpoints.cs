@@ -29,7 +29,8 @@ public static class ApplicationCruiseEndpoints
     )
     {
         var application = await dbContext
-            .CruiseApplications.IncludeForms()
+            .CruiseApplications.AsNoTracking()
+            .IncludeFormA()
             .IncludeCruise()
             .SingleOrDefaultAsync(
                 application => application.Id == applicationId,
@@ -43,14 +44,14 @@ public static class ApplicationCruiseEndpoints
             return TypedResults.NotFound();
         }
 
-        await dbContext
-            .Entry(application.Cruise)
-            .Collection(cruise => cruise.CruiseApplications)
-            .Query()
-            .AsSplitQuery()
+        application.Cruise.CruiseApplications = await dbContext
+            .CruiseApplications.AsNoTracking()
+            .Where(candidate =>
+                candidate.Cruise != null && candidate.Cruise.Id == application.Cruise.Id
+            )
             .IncludeFormA()
             .IncludeFormAPoints()
-            .LoadAsync(cancellationToken);
+            .ToListAsync(cancellationToken);
 
         return TypedResults.Ok(
             await ApplicationCruiseResponse.From(application.Cruise, identityService, evaluator)
