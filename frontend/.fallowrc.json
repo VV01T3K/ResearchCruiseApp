@@ -3,13 +3,13 @@
     {
       "files": ["src/api/generated/**", "src/routeTree.gen.ts"],
       "rules": {
-        "unused-exports": "off",
-        "unused-types": "off"
+        "unused-export": "off",
+        "unused-type": "off"
       }
     }
   ],
   "ignoreDependencies": ["@shadcn/lint", "@tanstack/eslint-plugin-query", "eslint-plugin-react-hooks"],
-  "duplicates": {
+  "duplication": {
     "ignore": ["src/api/generated/**", "src/routeTree.gen.ts"]
   },
   "health": {
@@ -19,7 +19,11 @@
     "allow": [["src/api/fetch.ts", "src/integrations/auth/session.ts", "src/api/generated/endpoints/auth.gen.ts"]]
   },
   "rules": {
-    "complexity-crap": "off",
-    "unused-dev-dependencies": "error"
+    "duplicate-export": "error",
+    "high-crap-score": "off",
+    "unresolved-import": "error",
+    "unused-class-member": "error",
+    "unused-dev-dependency": "error",
+    "unused-enum-member": "error"
   }
 }
