@@ -34,7 +34,11 @@ internal sealed class StartupInfoReporter(IServiceScopeFactory scopeFactory, IHu
             """
             SELECT CONCAT(LOWER(type_desc), '_', file_id),
                 CONCAT(size / 128, ' MB, ', FILEPROPERTY(name, 'SpaceUsed') / 128, ' MB used, limit ',
-                    CASE max_size WHEN -1 THEN 'none' ELSE CONCAT(CONVERT(bigint, max_size) / 128, ' MB') END)
+                    CASE
+                        WHEN growth = 0 OR max_size = 0 THEN 'current size'
+                        WHEN max_size = -1 THEN 'none'
+                        ELSE CONCAT(CONVERT(bigint, max_size) / 128, ' MB')
+                    END)
             FROM sys.database_files
             """
         ),
@@ -62,7 +66,8 @@ internal sealed class StartupInfoReporter(IServiceScopeFactory scopeFactory, IHu
                 SUM(a.total_pages) * 8, ' KB')
             FROM sys.tables t
             JOIN sys.partitions p ON p.object_id = t.object_id
-            JOIN sys.allocation_units a ON a.container_id = p.partition_id
+            JOIN sys.allocation_units a
+                ON a.container_id = CASE a.type WHEN 2 THEN p.partition_id ELSE p.hobt_id END
             GROUP BY t.name
             """
         ),
