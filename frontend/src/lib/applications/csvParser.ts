@@ -49,22 +49,25 @@ function findCsvHeader(lines: string[][]) {
 
     const latHeaderIndex = findColumnIndex(['lat', 'latitude']);
     const lonHeaderIndex = findColumnIndex(['long', 'longitude']);
-    const columnIndices = {
+    const namedColumns = {
       number: findColumnIndex(['number', 'day', 'dzien']),
       hours: findColumnIndex(['hours', 'godziny', 'liczba godzin']),
       taskName: findColumnIndex(['taskname', 'task name', 'zadanie', 'nazwa zadania', 'nazwa_zadania']),
       region: findColumnIndex(['region', 'rejon', 'rejon zadania', 'rejon_zadania']),
       latDd: latHeaderIndex,
-      latMm: latHeaderIndex === -1 ? -1 : latHeaderIndex + 1,
-      latDir: latHeaderIndex === -1 ? -1 : latHeaderIndex + 2,
       lonDd: lonHeaderIndex,
-      lonMm: lonHeaderIndex === -1 ? -1 : lonHeaderIndex + 1,
-      lonDir: lonHeaderIndex === -1 ? -1 : lonHeaderIndex + 2,
       pointName: findColumnIndex(['nazwa punktu']),
       comment: findColumnIndex(['comment', 'uwagi', 'remarks', 'notatki']),
     };
+    const columnIndices = {
+      ...namedColumns,
+      latMm: latHeaderIndex === -1 ? -1 : latHeaderIndex + 1,
+      latDir: latHeaderIndex === -1 ? -1 : latHeaderIndex + 2,
+      lonMm: lonHeaderIndex === -1 ? -1 : lonHeaderIndex + 1,
+      lonDir: lonHeaderIndex === -1 ? -1 : lonHeaderIndex + 2,
+    };
 
-    const foundColumnsCount = Object.values(columnIndices).filter((index) => index !== -1).length;
+    const foundColumnsCount = Object.values(namedColumns).filter((index) => index !== -1).length;
     return { headerRowIndex, columnIndices, latHeaderIndex, lonHeaderIndex, foundColumnsCount };
   });
   const mostColumns = candidates.reduce((most, { foundColumnsCount }) => Math.max(most, foundColumnsCount), 1);
