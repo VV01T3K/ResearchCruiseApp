@@ -92,6 +92,9 @@ internal sealed class StartupInfoReporter(IServiceScopeFactory scopeFactory, IHu
         if (!hub.IsEnabled)
             return;
 
+        // Startup log lines wait here as breadcrumbs, and those of seeding can hold emails and passwords.
+        using var isolated = hub.PushScope();
+        hub.ConfigureScope(scope => scope.ClearBreadcrumbs());
         var report = hub.StartTransaction(
             new TransactionContext("startup-info", "task", isSampled: true)
         );

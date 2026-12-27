@@ -259,21 +259,21 @@ public sealed class SentryTelemetryTests(SqlFixture fixture) : IAsyncLifetime
             using var reporter = ActivatorUtilities.CreateInstance<StartupInfoReporter>(
                 telemetry.Services
             );
+            var hub = telemetry.Services.GetRequiredService<IHub>();
+            hub.AddBreadcrumb("A startup log line");
 
             await reporter.StartAsync(ct);
             await reporter.ExecuteTask!;
-            await telemetry
-                .Services.GetRequiredService<IHub>()
-                .FlushAsync(TimeSpan.FromSeconds(10));
+            await hub.FlushAsync(TimeSpan.FromSeconds(10));
 
             Assert.DoesNotContain(transport.Payloads(), payload =>
                 payload.TryGetProperty("exception", out _)
             );
-            var contexts = Assert
-                .Single(transport.Payloads(), payload =>
-                    payload.TryGetProperty("transaction", out _)
-                )
-                .GetProperty("contexts");
+            var report = Assert.Single(transport.Payloads(), payload =>
+                payload.TryGetProperty("transaction", out _)
+            );
+            Assert.DoesNotContain("A startup log line", report.GetRawText());
+            var contexts = report.GetProperty("contexts");
             foreach (var name in new[] { "sql_server", "database_size", "tables", "stored_files" })
                 Assert.False(contexts.GetProperty(name).TryGetProperty("unavailable", out _), name);
             Assert.Equal(
