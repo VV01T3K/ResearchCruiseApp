@@ -296,7 +296,7 @@ internal class FormInitValuesReader(
             {
                 file.ContractId,
                 file.FileName,
-                Size = file.FileContent!.Length,
+                Size = (int?)file.FileContent!.Length,
             })
             .ToListAsync(cancellationToken);
         var scans = files.ToLookup(file => file.ContractId, file => $"{file.Size}:{file.FileName}");

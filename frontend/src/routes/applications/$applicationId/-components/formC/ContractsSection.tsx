@@ -176,9 +176,10 @@ export function ContractsSection({ context }: { context: FormCViewModel }) {
                         if (scans.length === 0 && contract.id) {
                           const loadingToast = toast.loading('Wczytywanie skanów umowy...');
                           try {
-                            scans = await queryClient.query(
-                              getGetHistoricalContractScansSuspenseQueryOptions(contract.id)
-                            );
+                            scans = await queryClient.query({
+                              ...getGetHistoricalContractScansSuspenseQueryOptions(contract.id),
+                              networkMode: 'always',
+                            });
                           } catch (error) {
                             toast.error(getErrorMessage(error, 'Nie udało się wczytać skanów umowy'));
                             return;
