@@ -45,7 +45,7 @@ jobs:
         run: ../.github/scripts/changes.sh frontend
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.23.1
+        uses: voidzero-dev/setup-vp@v1.23.2
         with:
           working-directory: frontend
           node-version-file: .node-version
@@ -103,7 +103,7 @@ jobs:
 
       - name: Setup Vite+
         if: steps.changes.outputs.skip != 'true'
-        uses: voidzero-dev/setup-vp@v1.23.1
+        uses: voidzero-dev/setup-vp@v1.23.2
         with:
           working-directory: backend
           version-file: ../frontend/package.json
