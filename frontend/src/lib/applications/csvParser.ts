@@ -42,7 +42,7 @@ function checkRow(row: CruiseDayValues, fileRow: number) {
 }
 
 function findCsvHeader(lines: string[][]) {
-  for (const [headerRowIndex, cells] of lines.entries()) {
+  const candidates = lines.map((cells, headerRowIndex) => {
     const headers = cells.map((cell) => cell.toLowerCase().trim());
     const findColumnIndex = (possibleNames: string[]) =>
       headers.indexOf(possibleNames.find((name) => headers.includes(name)) ?? possibleNames[0]);
@@ -65,11 +65,10 @@ function findCsvHeader(lines: string[][]) {
     };
 
     const foundColumnsCount = Object.values(columnIndices).filter((index) => index !== -1).length;
-    if (foundColumnsCount > 0) {
-      return { headerRowIndex, columnIndices, latHeaderIndex, lonHeaderIndex, foundColumnsCount };
-    }
-  }
-  return undefined;
+    return { headerRowIndex, columnIndices, latHeaderIndex, lonHeaderIndex, foundColumnsCount };
+  });
+  const mostColumns = candidates.reduce((most, { foundColumnsCount }) => Math.max(most, foundColumnsCount), 1);
+  return candidates.find(({ foundColumnsCount }) => foundColumnsCount === mostColumns);
 }
 
 function readCsv(text: string, delimiter: string) {

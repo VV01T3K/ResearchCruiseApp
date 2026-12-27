@@ -191,6 +191,7 @@ it.each([
   ['Plan rejsu', ';'],
   ['Plan rejsu, lato 2027', ';'],
   ['Rejon, lato 2027', ';'],
+  ['Rejon, lato 2027', ','],
   ['Plan; rejsu', ','],
   ['"Plan\nrejsu";;', ';'],
 ])('takes the delimiter from the header below the title %j (%s)', (title, delimiter) => {
