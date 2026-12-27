@@ -273,24 +273,44 @@ test('a group deletion deletes every selected user and reports the ones that fai
   expect(requests.bodies(`DELETE /users/${outsider.id}`)).toHaveLength(1);
 });
 
-test('a group acceptance cannot be repeated while the user list refreshes', async ({ page, network, requests }) => {
-  const { promise: refreshed, resolve: refresh } = Promise.withResolvers<void>();
+test('a group acceptance cannot be repeated until every request and the user list refresh finish', async ({
+  page,
+  network,
+  requests,
+}) => {
+  const users = [cruiseManager({ accepted: false }), cruiseManager({ ...outsider, accepted: false })];
+  const accepted = Promise.withResolvers<void>();
+  const refreshed = Promise.withResolvers<void>();
   network.use(
-    getGetUsersMockHandler([cruiseManager({ accepted: false })]),
-    getAcceptUserMockHandler(() => network.use(getGetUsersMockHandler(() => refreshed.then(() => [cruiseManager()]))))
+    getGetUsersMockHandler(users),
+    getAcceptUserMockHandler(async ({ params }) => {
+      if (params.userId === deputy.id) await accepted.promise;
+      network.use(
+        getGetUsersMockHandler(() => refreshed.promise.then(() => users.map((user) => ({ ...user, accepted: true }))))
+      );
+    })
   );
   await page.goto('/user-management');
   await selectAll(page);
   await page.getByRole('button', { name: 'Akcje Grupowe' }).click();
   const dialog = page.getByRole('dialog', { name: 'Akcje grupowe' });
-  const refetch = page.waitForRequest((request) => request.method() === 'GET' && request.url().endsWith('/api/users'));
+  const expectDisabledActions = async () => {
+    for (const button of await dialog.getByRole('button', { name: /zaznaczonych użytkowników/ }).all())
+      await expect(button).toBeDisabled();
+  };
+  const lastAccepted = page.waitForResponse((response) => response.url().endsWith(`/users/${outsider.id}/acceptance`));
   await dialog.getByRole('button', { name: 'Akceptuj zaznaczonych użytkowników' }).click();
+  await (await lastAccepted).finished();
+  // The button used to come back right after the last request, so give it time to.
+  await page.waitForTimeout(300);
+  await expectDisabledActions();
+  const refetch = page.waitForRequest((request) => request.method() === 'GET' && request.url().endsWith('/api/users'));
+  accepted.resolve();
   await refetch;
-  for (const button of await dialog.getByRole('button', { name: /zaznaczonych użytkowników/ }).all())
-    await expect(button).toBeDisabled();
-  refresh();
+  await expectDisabledActions();
+  refreshed.resolve();
   await expect(dialog).toBeHidden();
-  expect(requests.bodies(`PUT /users/${deputy.id}/acceptance`)).toHaveLength(1);
+  for (const user of users) expect(requests.bodies(`PUT /users/${user.id}/acceptance`)).toHaveLength(1);
 });
 
 test('a group deactivation names the affected user and sends requests only for accepted users', async ({

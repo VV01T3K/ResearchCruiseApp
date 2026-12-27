@@ -37,10 +37,9 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
   const [deletionConfirmed, setDeletionConfirmed] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | undefined>(undefined);
   const [assignmentWarning, setAssignmentWarning] = React.useState<UserAssignments[] | null>();
-  const [isRefreshing, setIsRefreshing] = React.useState(false);
+  const [isSaving, setIsSaving] = React.useState(false);
 
   function invalidateAfterBatch(affectedUserIds: string[]) {
-    setIsRefreshing(true);
     void queryClient.invalidateQueries({ queryKey: getGetAvailableCruiseManagersQueryKey() });
     void queryClient.invalidateQueries({ queryKey: getGetApplicationsQueryKey() });
     void queryClient.invalidateQueries({ queryKey: getGetCruisesQueryKey() });
@@ -88,6 +87,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
       }
     }
 
+    setIsSaving(true);
     const promises = selectedUsers.map((user) => deleteUserMutation.mutateAsync({ userId: user.id }));
     const results = await Promise.allSettled(promises);
     const failedCount = results.filter((result) => result.status === 'rejected').length;
@@ -115,6 +115,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
       return;
     }
 
+    setIsSaving(true);
     const promises = usersToAccept.map((user) => acceptUserMutation.mutateAsync({ userId: user.id }));
     const results = await Promise.allSettled(promises);
     const failedCount = results.filter((result) => result.status === 'rejected').length;
@@ -148,6 +149,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
       }
     }
 
+    setIsSaving(true);
     const promises = usersToUnAccept.map((user) => unAcceptUserMutation.mutateAsync({ userId: user.id }));
     const results = await Promise.allSettled(promises);
     const failedCount = results.filter((result) => result.status === 'rejected').length;
@@ -181,7 +183,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
           type="button"
           variant={deletionConfirmed ? 'dangerOutline' : 'danger'}
           className="w-full"
-          disabled={isRefreshing || deleteUserMutation.isPending || !!submitError || includesOwnAccount}
+          disabled={isSaving || !!submitError || includesOwnAccount}
           onClick={() => void handleDeleteSelectedUsers()}
         >
           {deletionConfirmed ? (
@@ -205,7 +207,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
         <Button
           variant="success"
           className="mt-4 w-full"
-          disabled={isRefreshing || acceptUserMutation.isPending || !!submitError}
+          disabled={isSaving || !!submitError}
           onClick={() => void handleAcceptSelectedUsers()}
         >
           <div className="flex items-center gap-4">
@@ -221,7 +223,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
         <Button
           variant="danger"
           className="mt-4 w-full"
-          disabled={isRefreshing || unAcceptUserMutation.isPending || !!submitError || includesOwnAccount}
+          disabled={isSaving || !!submitError || includesOwnAccount}
           onClick={() => void handleUnAcceptSelectedUsers()}
         >
           {assignmentWarning !== undefined ? (
