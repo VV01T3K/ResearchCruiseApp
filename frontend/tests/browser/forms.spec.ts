@@ -433,9 +433,10 @@ test('a contract picked while form A is being saved is not lost when the save fi
   await saving;
   const scans = page.waitForRequest((request) => request.url().endsWith('/scans'));
   await page.getByRole('combobox', { name: 'Dodaj historyczną umowę' }).press('Enter');
-  await expect(page.getByRole('option', { name: /Instytut Morski/ })).toBeVisible();
   // The saving toast can cover the option, so pick it with the keyboard.
+  await expect(page.getByLabel('Szukaj na liście')).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('option', { name: /Instytut Morski/ })).toHaveAttribute('data-highlighted');
   await page.keyboard.press('Enter');
   await scans;
   saved.resolve();
