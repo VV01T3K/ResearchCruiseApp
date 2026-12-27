@@ -1,7 +1,10 @@
+using System.Collections.Concurrent;
+
 namespace ResearchCruiseApp.Infrastructure.Email;
 
 internal class TemplateFileReader
 {
+    private static readonly ConcurrentDictionary<string, string> Templates = new();
     private readonly string _emailTemplatesPath;
 
     public TemplateFileReader(IHostEnvironment environment)
@@ -75,5 +78,6 @@ internal class TemplateFileReader
             _emailTemplatesPath + Path.DirectorySeparatorChar + "passwordResetEmailSubject.html"
         );
 
-    private static Task<string> ReadFileText(string filePath) => File.ReadAllTextAsync(filePath);
+    private static Task<string> ReadFileText(string filePath) =>
+        Task.FromResult(Templates.GetOrAdd(filePath, File.ReadAllText));
 }

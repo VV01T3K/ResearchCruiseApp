@@ -184,7 +184,12 @@ public static class CruiseEndpoints
         cruise.Title = request.Title;
         cruise.ShipUnavailable = request.ShipUnavailable;
 
-        var managerResult = await UpdateManagers(cruise, request, dbContext, cancellationToken);
+        var managerResult = await UpdateManagers(
+            cruise,
+            request,
+            identityService,
+            cancellationToken
+        );
         if (!managerResult.IsSuccess)
         {
             return managerResult.Error!.ToProblemHttpResult();
@@ -262,43 +267,18 @@ public static class CruiseEndpoints
     private static async Task<Result> UpdateManagers(
         DomainCruise cruise,
         UpdateRequest request,
-        ApplicationDbContext dbContext,
+        IdentityService identityService,
         CancellationToken cancellationToken
     )
     {
-        var managerIdsToCheck = new List<string>(2);
-        if (request.MainManagerId != Guid.Empty)
-            managerIdsToCheck.Add(request.MainManagerId.ToString());
-        if (
-            request.DeputyManagerId != Guid.Empty
-            && request.DeputyManagerId != request.MainManagerId
-        )
-            managerIdsToCheck.Add(request.DeputyManagerId.ToString());
-
-        if (managerIdsToCheck.Count > 0)
-        {
-            var existingIds = await dbContext
-                .Users.AsNoTracking()
-                .Where(user => managerIdsToCheck.Contains(user.Id))
-                .Select(user => user.Id)
-                .ToHashSetAsync(cancellationToken);
-
-            if (
-                request.MainManagerId != Guid.Empty
-                && !existingIds.Contains(request.MainManagerId.ToString())
-            )
-            {
-                return Error.ResourceNotFound("Podany kierownik nie istnieje");
-            }
-
-            if (
-                request.DeputyManagerId != Guid.Empty
-                && !existingIds.Contains(request.DeputyManagerId.ToString())
-            )
-            {
-                return Error.ResourceNotFound("Podany zastępca nie istnieje");
-            }
-        }
+        var managers = await identityService.GetCruiseManagerOptionsByIds(
+            [request.MainManagerId, request.DeputyManagerId],
+            cancellationToken
+        );
+        if (request.MainManagerId != Guid.Empty && !managers.ContainsKey(request.MainManagerId))
+            return Error.ResourceNotFound("Podany kierownik nie istnieje");
+        if (request.DeputyManagerId != Guid.Empty && !managers.ContainsKey(request.DeputyManagerId))
+            return Error.ResourceNotFound("Podany zastępca nie istnieje");
 
         cruise.MainCruiseManagerId = request.MainManagerId;
         cruise.MainDeputyManagerId = request.DeputyManagerId;
