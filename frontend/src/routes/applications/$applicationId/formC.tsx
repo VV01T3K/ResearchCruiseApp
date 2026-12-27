@@ -1,5 +1,5 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
-import { useSuspenseQueries } from '@tanstack/react-query';
+import { useQueryClient, useSuspenseQueries } from '@tanstack/react-query';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
@@ -61,6 +61,7 @@ function FormCPage() {
       getGetApplicationCruiseSuspenseQueryOptions(applicationId, { query: { staleTime: groupedQueryStaleTime } }),
     ],
   });
+  const queryClient = useQueryClient();
   const saving = useSaveTracking();
   const updateMutation = useUpdateApplicationFormC({
     mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
@@ -176,6 +177,7 @@ function FormCPage() {
         disabled={mode !== 'edit'}
         recoveryKey={`${applicationId}/formC`}
         saving={saving}
+        isAddingContent={() => queryClient.isFetching({ queryKey: ['applications', 'contracts'] }) > 0}
       />
     </>
   );

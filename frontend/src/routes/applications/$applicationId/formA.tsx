@@ -1,6 +1,6 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
 import { useSelector } from '@tanstack/react-form';
-import { useSuspenseQueries } from '@tanstack/react-query';
+import { useQueryClient, useSuspenseQueries } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 import { allowOnly } from '@/lib/guards';
@@ -61,6 +61,7 @@ function FormAPage() {
       getGetApplicationSuspenseQueryOptions(applicationId),
     ],
   });
+  const queryClient = useQueryClient();
   const saving = useSaveTracking();
   const saveMutation = useUpdateApplicationFormA({
     mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
@@ -160,7 +161,13 @@ function FormAPage() {
           <FormView context={context} />
         </form.AppForm>
       </Layout>
-      <UnsavedChangesGuard form={form} disabled={!editMode} recoveryKey={`${applicationId}/formA`} saving={saving} />
+      <UnsavedChangesGuard
+        form={form}
+        disabled={!editMode}
+        recoveryKey={`${applicationId}/formA`}
+        saving={saving}
+        isAddingContent={() => queryClient.isFetching({ queryKey: ['applications', 'contracts'] }) > 0}
+      />
 
       <Modal
         title="Zapisz wersję roboczą Formularza A"

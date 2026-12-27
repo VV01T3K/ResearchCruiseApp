@@ -12,9 +12,10 @@ type Props = {
   disabled?: boolean;
   recoveryKey?: string;
   saving?: Pick<SaveTracking, 'isSaved'>;
+  isAddingContent?: () => boolean;
 };
 
-export function UnsavedChangesGuard({ form, disabled = false, recoveryKey, saving }: Props) {
+export function UnsavedChangesGuard({ form, disabled = false, recoveryKey, saving, isAddingContent }: Props) {
   const [recovered, setRecovered] = useState(() =>
     recoveryKey && !disabled ? getFormRecovery(recoveryKey) : undefined
   );
@@ -35,7 +36,7 @@ export function UnsavedChangesGuard({ form, disabled = false, recoveryKey, savin
 
   // An accepted save only waits for its refetch, so leaving loses nothing unless the user edited since.
   const isSaved = () => !!saving?.isSaved(form.state.values);
-  const hasUnsavedChanges = () => !disabled && form.state.isDirty && !isSaved();
+  const hasUnsavedChanges = () => !disabled && ((form.state.isDirty && !isSaved()) || !!isAddingContent?.());
 
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) =>

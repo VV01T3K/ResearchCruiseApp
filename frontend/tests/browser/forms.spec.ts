@@ -368,7 +368,7 @@ test('form A research areas keep only PDF attachments and link them after saving
   await expect(areas.getByRole('button', { name: /^Usuń plik/ })).toHaveCount(0);
 });
 
-test('form A cannot be saved before the scans of a picked contract have loaded', async ({
+test('form A cannot be saved or left unnoticed before the scans of a picked contract have loaded', async ({
   page,
   network,
   requests,
@@ -395,6 +395,11 @@ test('form A cannot be saved before the scans of a picked contract have loaded',
   await page.getByRole('combobox', { name: 'Dodaj historyczną umowę' }).click();
   await page.getByRole('option', { name: /Instytut Morski/ }).click();
   await expect(send).toBeDisabled();
+  await page.getByRole('link', { name: 'Portal rejsów badawczych R/V Oceanograf' }).click();
+  await page
+    .getByRole('dialog', { name: 'Niezapisane zmiany' })
+    .getByRole('button', { name: 'Zostań na stronie' })
+    .click();
   sendScans();
   await send.click();
   await expect(page).toHaveURL('/');

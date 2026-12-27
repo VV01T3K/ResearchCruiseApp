@@ -1,4 +1,5 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
+import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
 import { allowOnly } from '@/lib/guards';
@@ -50,6 +51,7 @@ function NewCruiseApplicationPage() {
   const { draft } = Route.useSearch();
   const currentUser = useCurrentUser()!;
   const initialStateQuery = useGetApplicationFormAContextSuspense();
+  const queryClient = useQueryClient();
   const saving = useSaveTracking();
   const saveMutation = useCreateApplication({
     mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
@@ -135,7 +137,12 @@ function NewCruiseApplicationPage() {
           <FormView context={context} />
         </form.AppForm>
       </Layout>
-      <UnsavedChangesGuard form={form} recoveryKey={`new/${draft}`} saving={saving} />
+      <UnsavedChangesGuard
+        form={form}
+        recoveryKey={`new/${draft}`}
+        saving={saving}
+        isAddingContent={() => queryClient.isFetching({ queryKey: ['applications', 'contracts'] }) > 0}
+      />
 
       <Modal
         title="Zapisz wersję roboczą Formularza A"
