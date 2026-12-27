@@ -231,6 +231,41 @@ public sealed class ContractScanHttpTests(SqlFixture fixture) : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task HistoricalContracts_WhenEqualContractsAreStoredTwice_ListsThemOnce()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new TestApplication(fixture.ConnectionString);
+        var form = await CompleteForm(app);
+        using var client = await TestApplications.Login(app, "owner@example.invalid");
+        var small = new FileContent { Name = "scan.txt", Content = Content(20, false) };
+        var large = new FileContent { Name = "scan.txt", Content = Content(20_000, false) };
+        foreach (var scan in new[] { small, large, small, large })
+        {
+            form.Contracts.Clear();
+            form.Contracts.Add(Contract(scan));
+            await CreateDraft(app, client, form);
+        }
+        await app.InDatabase(async db => Assert.True(await db.Contracts.CountAsync(ct) > 2));
+
+        var context = await client.GetFromJsonAsync<FormAOptions>(
+            "/applications/form-a/context",
+            ct
+        );
+
+        Assert.Equal(2, context!.HistoricalContracts.Count);
+        var contents = new List<string>();
+        foreach (var contract in context.HistoricalContracts)
+        {
+            var scans = await client.GetFromJsonAsync<List<FileContent>>(
+                $"/applications/contracts/{contract.Id}/scans",
+                ct
+            );
+            contents.Add(Assert.Single(scans!).Content);
+        }
+        Assert.Equal([small.Content, large.Content], contents.OrderBy(content => content.Length));
+    }
+
     private static ContractFields Contract(params FileContent[] scans) =>
         new()
         {

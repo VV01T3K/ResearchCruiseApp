@@ -112,10 +112,13 @@ internal class FormInitValuesReader(
         result.HistoricalResearchTasks = applications
             .SelectMany(application => application.FormA?.FormAResearchTasks ?? [])
             .Select(task => task.ResearchTask)
-            .DistinctBy(task => task.Id)
+            .Distinct()
             .Select(ApplicationMappings.ToResearchTaskFields)
             .ToList();
-        result.HistoricalContracts = CreateHistoricalContracts(applications);
+        result.HistoricalContracts = await CreateHistoricalContracts(
+            applications,
+            cancellationToken
+        );
         result.HistoricalGuestInstitutions = applications
             .SelectMany(application => application.FormA?.FormAGuestUnits ?? [])
             .Select(unit => unit.GuestUnit.Name)
@@ -125,7 +128,7 @@ internal class FormInitValuesReader(
         result.HistoricalSpubTasks = applications
             .SelectMany(application => application.FormA?.FormASpubTasks ?? [])
             .Select(task => task.SpubTask)
-            .DistinctBy(task => task.Id)
+            .Distinct()
             .Select(ApplicationMappings.ToSpubTaskFields)
             .ToList();
         result.HistoricalPublications = await GetHistoricalPublications(cancellationToken);
@@ -276,15 +279,42 @@ internal class FormInitValuesReader(
                 .ToListAsync(cancellationToken);
     }
 
-    private List<ContractFields> CreateHistoricalContracts(
-        IEnumerable<CruiseApplication> applications
-    ) =>
-        applications
+    private async Task<List<ContractFields>> CreateHistoricalContracts(
+        IEnumerable<CruiseApplication> applications,
+        CancellationToken cancellationToken
+    )
+    {
+        var used = applications
             .SelectMany(application => application.FormA?.FormAContracts ?? [])
             .Select(contract => contract.Contract)
             .DistinctBy(contract => contract.Id)
+            .ToList();
+        var usedIds = used.Select(contract => contract.Id).ToList();
+        var files = await dbContext
+            .ContractFiles.Where(file => usedIds.Contains(file.ContractId))
+            .Select(file => new
+            {
+                file.ContractId,
+                file.FileName,
+                Size = file.FileContent!.Length,
+            })
+            .ToListAsync(cancellationToken);
+        var scans = files.ToLookup(file => file.ContractId, file => $"{file.Size}:{file.FileName}");
+
+        // Equal contracts can be stored more than once; the size tells scans apart without loading them.
+        return used.DistinctBy(contract =>
+                (
+                    contract.Category,
+                    contract.InstitutionName,
+                    contract.InstitutionUnit,
+                    contract.InstitutionLocalization,
+                    contract.Description,
+                    string.Join('\n', scans[contract.Id].Order())
+                )
+            )
             .Select(contracts.CreateWithoutScans)
             .ToList();
+    }
 
     private async Task<List<PublicationFields>> GetHistoricalPublications(
         CancellationToken cancellationToken
