@@ -273,6 +273,26 @@ test('a group deletion deletes every selected user and reports the ones that fai
   expect(requests.bodies(`DELETE /users/${outsider.id}`)).toHaveLength(1);
 });
 
+test('a group acceptance cannot be repeated while the user list refreshes', async ({ page, network, requests }) => {
+  const { promise: refreshed, resolve: refresh } = Promise.withResolvers<void>();
+  network.use(
+    getGetUsersMockHandler([cruiseManager({ accepted: false })]),
+    getAcceptUserMockHandler(() => network.use(getGetUsersMockHandler(() => refreshed.then(() => [cruiseManager()]))))
+  );
+  await page.goto('/user-management');
+  await selectAll(page);
+  await page.getByRole('button', { name: 'Akcje Grupowe' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Akcje grupowe' });
+  const refetch = page.waitForRequest((request) => request.method() === 'GET' && request.url().endsWith('/api/users'));
+  await dialog.getByRole('button', { name: 'Akceptuj zaznaczonych użytkowników' }).click();
+  await refetch;
+  for (const button of await dialog.getByRole('button', { name: /zaznaczonych użytkowników/ }).all())
+    await expect(button).toBeDisabled();
+  refresh();
+  await expect(dialog).toBeHidden();
+  expect(requests.bodies(`PUT /users/${deputy.id}/acceptance`)).toHaveLength(1);
+});
+
 test('a group deactivation names the affected user and sends requests only for accepted users', async ({
   page,
   network,

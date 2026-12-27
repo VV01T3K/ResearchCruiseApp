@@ -37,8 +37,10 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
   const [deletionConfirmed, setDeletionConfirmed] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | undefined>(undefined);
   const [assignmentWarning, setAssignmentWarning] = React.useState<UserAssignments[] | null>();
+  const [isRefreshing, setIsRefreshing] = React.useState(false);
 
   function invalidateAfterBatch(affectedUserIds: string[]) {
+    setIsRefreshing(true);
     void queryClient.invalidateQueries({ queryKey: getGetAvailableCruiseManagersQueryKey() });
     void queryClient.invalidateQueries({ queryKey: getGetApplicationsQueryKey() });
     void queryClient.invalidateQueries({ queryKey: getGetCruisesQueryKey() });
@@ -179,7 +181,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
           type="button"
           variant={deletionConfirmed ? 'dangerOutline' : 'danger'}
           className="w-full"
-          disabled={deleteUserMutation.isPending || !!submitError || includesOwnAccount}
+          disabled={isRefreshing || deleteUserMutation.isPending || !!submitError || includesOwnAccount}
           onClick={() => void handleDeleteSelectedUsers()}
         >
           {deletionConfirmed ? (
@@ -203,7 +205,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
         <Button
           variant="success"
           className="mt-4 w-full"
-          disabled={acceptUserMutation.isPending || !!submitError}
+          disabled={isRefreshing || acceptUserMutation.isPending || !!submitError}
           onClick={() => void handleAcceptSelectedUsers()}
         >
           <div className="flex items-center gap-4">
@@ -219,7 +221,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
         <Button
           variant="danger"
           className="mt-4 w-full"
-          disabled={unAcceptUserMutation.isPending || !!submitError || includesOwnAccount}
+          disabled={isRefreshing || unAcceptUserMutation.isPending || !!submitError || includesOwnAccount}
           onClick={() => void handleUnAcceptSelectedUsers()}
         >
           {assignmentWarning !== undefined ? (
