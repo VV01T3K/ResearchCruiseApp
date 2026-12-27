@@ -56,31 +56,38 @@ internal class CruiseEffectService(
 
     public async Task DeleteResearchTasksEffects(FormC formC, CancellationToken cancellationToken)
     {
+        if (formC.ResearchTaskEffects.Count == 0)
+            return;
+
+        var researchTaskIds = formC
+            .ResearchTaskEffects.Select(effect => effect.ResearchTask.Id)
+            .Distinct()
+            .ToList();
+        var deletableResearchTaskIds = await dbContext
+            .ResearchTasks.AsNoTracking()
+            .Where(task =>
+                researchTaskIds.Contains(task.Id)
+                && !task.FormAResearchTasks.Any()
+                && task.ResearchTasksEffects.Any(effect => effect.FormC.Id == formC.Id)
+                && !task.ResearchTasksEffects.Any(effect => effect.FormC.Id != formC.Id)
+            )
+            .Select(task => task.Id)
+            .ToHashSetAsync(cancellationToken);
+
         foreach (var researchTaskEffect in formC.ResearchTaskEffects)
         {
-            var researchTask = researchTaskEffect.ResearchTask;
             dbContext.ResearchTaskEffects.Remove(researchTaskEffect);
+            dbContext.UserEffects.RemoveRange(researchTaskEffect.UserEffects);
+        }
 
-            foreach (var userEffect in researchTaskEffect.UserEffects)
-            {
-                dbContext.UserEffects.Remove(userEffect);
-            }
-
-            if (
-                !await dbContext
-                    .ResearchTasks.Where(candidate => candidate.Id == researchTask.Id)
-                    .SelectMany(candidate => candidate.FormAResearchTasks)
-                    .AnyAsync(cancellationToken)
-                && await dbContext
-                    .ResearchTasks.Where(candidate => candidate.Id == researchTask.Id)
-                    .SelectMany(candidate => candidate.ResearchTasksEffects)
-                    .Select(effect => effect.FormC.Id)
-                    .Distinct()
-                    .CountAsync(cancellationToken) == 1
-            ) // The given one
-            {
+        foreach (
+            var researchTask in formC
+                .ResearchTaskEffects.Select(effect => effect.ResearchTask)
+                .DistinctBy(task => task.Id)
+        )
+        {
+            if (deletableResearchTaskIds.Contains(researchTask.Id))
                 dbContext.ResearchTasks.Remove(researchTask);
-            }
         }
     }
 
