@@ -9,10 +9,8 @@ import { Role } from '@/integrations/auth/types';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
 import { plural } from '@/lib/plural';
 import type { UserResponse } from '@/api/generated/schemas';
-import {
-  getGetApplicationFormAContextQueryKey,
-  getGetApplicationManagersQueryKey,
-} from '@/api/generated/endpoints/applications.gen';
+import { getGetApplicationsQueryKey } from '@/api/generated/endpoints/applications.gen';
+import { getGetCruisesQueryKey } from '@/api/generated/endpoints/cruises.gen';
 import {
   getGetAvailableCruiseManagersQueryKey,
   getGetCurrentUserQueryKey,
@@ -42,8 +40,8 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
 
   function invalidateAfterBatch(affectedUserIds: string[]) {
     void queryClient.invalidateQueries({ queryKey: getGetAvailableCruiseManagersQueryKey() });
-    void queryClient.invalidateQueries({ queryKey: getGetApplicationManagersQueryKey() });
-    void queryClient.invalidateQueries({ queryKey: getGetApplicationFormAContextQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetApplicationsQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetCruisesQueryKey() });
     if (currentUser && affectedUserIds.includes(currentUser.id)) {
       void queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey(), exact: true });
     }
