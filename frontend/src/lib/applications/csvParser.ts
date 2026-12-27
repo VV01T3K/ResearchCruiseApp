@@ -41,6 +41,42 @@ function checkRow(row: CruiseDayValues, fileRow: number) {
   }
 }
 
+function findCsvHeader(lines: string[][]) {
+  for (const [headerRowIndex, cells] of lines.entries()) {
+    const headers = cells.map((cell) => cell.toLowerCase().trim());
+    const findColumnIndex = (possibleNames: string[]) =>
+      headers.indexOf(possibleNames.find((name) => headers.includes(name)) ?? possibleNames[0]);
+
+    const latHeaderIndex = findColumnIndex(['lat', 'latitude']);
+    const lonHeaderIndex = findColumnIndex(['long', 'longitude']);
+    const columnIndices = {
+      number: findColumnIndex(['number', 'day', 'dzien']),
+      hours: findColumnIndex(['hours', 'godziny', 'liczba godzin']),
+      taskName: findColumnIndex(['taskname', 'task name', 'zadanie', 'nazwa zadania', 'nazwa_zadania']),
+      region: findColumnIndex(['region', 'rejon', 'rejon zadania', 'rejon_zadania']),
+      latDd: latHeaderIndex,
+      latMm: latHeaderIndex === -1 ? -1 : latHeaderIndex + 1,
+      latDir: latHeaderIndex === -1 ? -1 : latHeaderIndex + 2,
+      lonDd: lonHeaderIndex,
+      lonMm: lonHeaderIndex === -1 ? -1 : lonHeaderIndex + 1,
+      lonDir: lonHeaderIndex === -1 ? -1 : lonHeaderIndex + 2,
+      pointName: findColumnIndex(['nazwa punktu']),
+      comment: findColumnIndex(['comment', 'uwagi', 'remarks', 'notatki']),
+    };
+
+    const foundColumnsCount = Object.values(columnIndices).filter((index) => index !== -1).length;
+    if (foundColumnsCount > 0) {
+      return { headerRowIndex, columnIndices, latHeaderIndex, lonHeaderIndex, foundColumnsCount };
+    }
+  }
+  return undefined;
+}
+
+function readCsv(text: string, delimiter: string) {
+  const { data: lines, errors } = Papa.parse<string[]>(text, { delimiter });
+  return { lines, errors, header: findCsvHeader(lines) };
+}
+
 /**
  * Parses a CSV string and converts it to an array of CruiseDayValues objects
  * Expected CSV columns: number/day/dzien, hours/godziny/liczba godzin, taskName/task name/nazwa zadania/zadanie, region/rejon, position/pozycja, comment/uwagi etc
@@ -50,14 +86,12 @@ function checkRow(row: CruiseDayValues, fileRow: number) {
  */
 export function parseCruiseDayDetailsFromCsv(csvContent: string): CruiseDayValues[] {
   const text = csvContent.replace(/^\uFEFF/, '').trimEnd();
-  const delimiter = text
-    .split('\n')
-    .find((line) => line.trim())
-    ?.includes(';')
-    ? ';'
-    : ',';
-  const { data: lines, errors } = Papa.parse<string[]>(text, { delimiter });
-
+  const [{ lines, errors, header }] = [';', ',']
+    .map((delimiter) => readCsv(text, delimiter))
+    .sort(
+      (a, b) =>
+        (b.header?.foundColumnsCount ?? 0) - (a.header?.foundColumnsCount ?? 0) || a.errors.length - b.errors.length
+    );
   if (errors.length > 0) {
     throw new CruiseDayImportError(
       'Nie udało się odczytać pliku. Sprawdź, czy to plik CSV lub XLSX zapisany z arkusza kalkulacyjnego.'
@@ -68,60 +102,11 @@ export function parseCruiseDayDetailsFromCsv(csvContent: string): CruiseDayValue
     throw new CruiseDayImportError('Plik CSV musi zawierać wiersz nagłówka i przynajmniej jeden wiersz danych');
   }
 
-  let headers: string[];
-  let headerRowIndex = 0;
+  if (!header) {
+    throw new CruiseDayImportError('Plik CSV nie zawiera wierszy danych');
+  }
 
-  let columnIndices: Record<string, number>;
-
-  let foundColumnsCount = 0;
-  let latHeaderIndex = -1;
-  let lonHeaderIndex = -1;
-
-  do {
-    headers = lines[headerRowIndex].map((h) => h.toLowerCase().trim());
-
-    const findColumnIndex = (possibleNames: string[]): number => {
-      const normalizedNames = possibleNames.map((name) => name.toLowerCase());
-      for (const name of normalizedNames) {
-        const index = headers.indexOf(name);
-        if (index !== -1) {
-          return index;
-        }
-      }
-      return -1;
-    };
-
-    latHeaderIndex = findColumnIndex(['lat', 'latitude']);
-    lonHeaderIndex = findColumnIndex(['long', 'longitude']);
-
-    const latDdIdx = latHeaderIndex !== -1 ? latHeaderIndex : -1;
-    const latMmIdx = latHeaderIndex !== -1 ? latHeaderIndex + 1 : -1;
-    const latDirIdx = latHeaderIndex !== -1 ? latHeaderIndex + 2 : -1;
-
-    const lonDdIdx = lonHeaderIndex !== -1 ? lonHeaderIndex : -1;
-    const lonMmIdx = lonHeaderIndex !== -1 ? lonHeaderIndex + 1 : -1;
-    const lonDirIdx = lonHeaderIndex !== -1 ? lonHeaderIndex + 2 : -1;
-
-    columnIndices = {
-      number: findColumnIndex(['number', 'day', 'dzien']),
-      hours: findColumnIndex(['hours', 'godziny', 'liczba godzin']),
-      taskName: findColumnIndex(['taskname', 'task name', 'zadanie', 'nazwa zadania', 'nazwa_zadania']),
-      region: findColumnIndex(['region', 'rejon', 'rejon zadania', 'rejon_zadania']),
-      latDd: latDdIdx,
-      latMm: latMmIdx,
-      latDir: latDirIdx,
-      lonDd: lonDdIdx,
-      lonMm: lonMmIdx,
-      lonDir: lonDirIdx,
-      pointName: findColumnIndex(['nazwa punktu']),
-      comment: findColumnIndex(['comment', 'uwagi', 'remarks', 'notatki']),
-    };
-
-    foundColumnsCount = Object.values(columnIndices).filter((index) => index !== -1).length;
-
-    headerRowIndex++;
-  } while (foundColumnsCount === 0 && headerRowIndex < lines.length);
-  headerRowIndex--;
+  const { headerRowIndex, columnIndices, latHeaderIndex, lonHeaderIndex } = header;
 
   if (
     (latHeaderIndex !== -1 || lonHeaderIndex !== -1 || columnIndices.pointName !== -1) &&

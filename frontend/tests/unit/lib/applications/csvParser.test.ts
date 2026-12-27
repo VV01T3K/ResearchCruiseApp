@@ -185,6 +185,23 @@ it('detects the delimiter after a leading blank line', () => {
     { number: 1, hours: 8, taskName: 'Pomiary' },
   ]);
 });
+it.each([
+  ['Plan rejsu;;', ';'],
+  ['Plan rejsu', ','],
+  ['Plan rejsu', ';'],
+  ['Plan rejsu, lato 2027', ';'],
+  ['Rejon, lato 2027', ';'],
+  ['Plan; rejsu', ','],
+  ['"Plan\nrejsu";;', ';'],
+])('takes the delimiter from the header below the title %j (%s)', (title, delimiter) => {
+  const rows = [
+    ['day', 'comment', 'hours'],
+    ['1', 'Test', '8'],
+  ].map((cells) => cells.join(delimiter));
+  expect(parseCruiseDayDetailsFromCsv([title, ...rows].join('\n'))).toMatchObject([
+    { number: 1, comment: 'Test', hours: 8 },
+  ]);
+});
 it('allows missing optional columns', () => {
   expect(parseCruiseDayDetailsFromCsv('day\n1')).toEqual([
     { number: 1, hours: 0, taskName: '', region: '', position: '', comment: '' },
