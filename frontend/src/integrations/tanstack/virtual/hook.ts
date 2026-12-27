@@ -23,23 +23,10 @@ export function useVirtualTableRows<T extends { id: string }>(rows: T[], enabled
     if (!enabled || !body) {
       return;
     }
-    const updateScrollMargin = () => {
-      const next = body.getBoundingClientRect().top + window.scrollY;
-      setScrollMargin((prev) => (prev === next ? prev : next));
-    };
+    const updateScrollMargin = () => setScrollMargin(body.getBoundingClientRect().top + window.scrollY);
     updateScrollMargin();
     const observer = new ResizeObserver(updateScrollMargin);
-    const thead = body.parentElement?.querySelector('thead');
-    if (thead) {
-      observer.observe(thead);
-    }
-    for (let current = body.parentElement; current && current !== document.body; current = current.parentElement) {
-      let sibling = current.previousElementSibling;
-      while (sibling) {
-        observer.observe(sibling);
-        sibling = sibling.previousElementSibling;
-      }
-    }
+    observer.observe(document.body);
     window.addEventListener('resize', updateScrollMargin);
     return () => {
       observer.disconnect();
