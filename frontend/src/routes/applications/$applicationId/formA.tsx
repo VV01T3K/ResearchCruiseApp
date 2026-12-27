@@ -40,6 +40,7 @@ import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking'
 import { useLeaveAfterSave } from '@/integrations/tanstack/router/useLeaveAfterSave';
 import { setServerFormErrors } from '@/integrations/tanstack/form/errors';
 import { ApiError, getErrorMessage } from '@/api/errors';
+import { getGetCurrentUserPublicationsQueryKey } from '@/api/generated/endpoints/users.gen';
 
 export const Route = createFileRoute('/applications/$applicationId/formA')({
   component: FormAPage,
@@ -86,6 +87,7 @@ function FormAPage() {
           applicationsInfiniteQueryKeyPrefix,
           getGetApplicationManagersQueryKey(),
           getGetApplicationFormAContextQueryKey(),
+          getGetCurrentUserPublicationsQueryKey(),
         ],
       },
     },

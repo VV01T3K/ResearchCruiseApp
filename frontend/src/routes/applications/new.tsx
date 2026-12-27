@@ -34,6 +34,7 @@ import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking'
 import { useLeaveAfterSave } from '@/integrations/tanstack/router/useLeaveAfterSave';
 import { setServerFormErrors } from '@/integrations/tanstack/form/errors';
 import { getErrorMessage } from '@/api/errors';
+import { getGetCurrentUserPublicationsQueryKey } from '@/api/generated/endpoints/users.gen';
 
 export const Route = createFileRoute('/applications/new')({
   component: NewCruiseApplicationPage,
@@ -69,6 +70,7 @@ function NewCruiseApplicationPage() {
           applicationsInfiniteQueryKeyPrefix,
           getGetApplicationManagersQueryKey(),
           getGetApplicationFormAContextQueryKey(),
+          getGetCurrentUserPublicationsQueryKey(),
         ],
         awaitRefetch: false,
       },

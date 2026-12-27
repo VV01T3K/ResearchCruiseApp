@@ -1,11 +1,13 @@
+import { getUpdateApplicationFormAMockHandler } from '@/api/generated/mocks/applications/applications.msw.gen';
 import {
   getDeleteAllCurrentUserPublicationsMockHandler,
   getDeleteCurrentUserPublicationMockHandler,
   getGetCurrentUserPublicationsMockHandler,
   getImportCurrentUserPublicationsMockHandler,
 } from '@/api/generated/mocks/users/users.msw.gen';
-import { test, expect, fail } from './fixtures';
+import { test, expect, applicationForms, fail } from './fixtures';
 import { admin, publication } from '../data/accounts';
+import { applicationId } from '../data/forms';
 
 test.use({ account: admin });
 
@@ -34,6 +36,27 @@ test('a Windows-1250 CSV upload submits the parsed publications and refreshes th
   await expect(page.getByRole('cell', { name: 'Salinity', exact: true })).toBeVisible();
   const { id: _, ...imported } = publication();
   expect(requests.bodies('POST /users/me/publications/import')).toEqual([[imported]]);
+});
+
+test('a publication added by saving form A shows up on return to the list', async ({ page, network }) => {
+  network.use(
+    ...applicationForms(),
+    getGetCurrentUserPublicationsMockHandler([]),
+    getUpdateApplicationFormAMockHandler(() => {
+      network.use(getGetCurrentUserPublicationsMockHandler([publication()]));
+      return { revision: 'AAAAAAAAB9I=' };
+    })
+  );
+  await page.goto(`/applications/${applicationId}/formA?mode=edit`);
+  await page.getByRole('link', { name: 'Portal rejsów badawczych R/V Oceanograf' }).click();
+  await page.locator('a[href="/my-publications"]').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Moje publikacje');
+  await page.goBack();
+  await page.goBack();
+  await page.getByRole('button', { name: 'Wyślij', exact: true }).click();
+  await expect(page).toHaveURL('/');
+  await page.locator('a[href="/my-publications"]').click();
+  await expect(page.getByRole('cell', { name: 'Salinity', exact: true })).toBeVisible();
 });
 
 test('publications can be deleted one at a time or all at once after confirmation', async ({
