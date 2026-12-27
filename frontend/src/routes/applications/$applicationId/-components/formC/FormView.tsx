@@ -1,9 +1,7 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
 import { useIsFetching } from '@tanstack/react-query';
 import { contractScansFilter } from '@/features/applications/hooks/useHistoricalContracts';
-import { useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
-import { useReactToPrint } from 'react-to-print';
+import { usePrintSnapshot } from '@/features/applications/hooks/usePrintSnapshot';
 
 import { ActionsSection } from '@/features/applications/components/form-bc/ActionsSection';
 import { AdditionalPermissionsSection } from '@/features/applications/components/form-bc/AdditionalPermissionsSection';
@@ -26,7 +24,6 @@ import { ShipUsageSection } from './ShipUsageSection';
 import { SPUBReportDataSection } from './SPUBReportDataSection';
 import { SPUBTasksSection } from './SPUBTasksSection';
 import { useFormCContext, type FormCViewModel } from '@/features/applications/models/formC-view-model';
-import type { FormCValues } from '@/features/applications/schemas/formC.schema';
 
 type Props = {
   context: FormCViewModel & {
@@ -37,18 +34,7 @@ type Props = {
 export function FormView({ context }: Props) {
   const form = useFormCContext();
   const isLoadingScans = useIsFetching(contractScansFilter) > 0;
-  const componentRef = useRef<HTMLDivElement>(null);
-  const [printValues, setPrintValues] = useState<FormCValues | null>(null);
-
-  const handlePrint = useReactToPrint({
-    contentRef: componentRef,
-    onBeforePrint: () => {
-      flushSync(() => setPrintValues(form.state.values));
-      return Promise.resolve();
-    },
-    onAfterPrint: () => setPrintValues(null),
-    onPrintError: () => setPrintValues(null),
-  });
+  const { contentRef, printValues, handlePrint } = usePrintSnapshot(form);
 
   return (
     <>
@@ -96,7 +82,7 @@ export function FormView({ context }: Props) {
           context={context}
         />
       </form>
-      {printValues && <PrintTemplate ref={componentRef} context={context} values={printValues} />}
+      {printValues && <PrintTemplate ref={contentRef} context={context} values={printValues} />}
     </>
   );
 }

@@ -20,7 +20,7 @@ export const Route = createFileRoute('/cruise-effects')({
   component: CruiseEffectsPage,
   beforeLoad: allowOnly.withRoles(Role.Administrator, Role.ShipOwner, Role.CruiseManager, Role.ShipCrew),
   loader: ({ context }) =>
-    context.queryClient.query({ ...getGetCurrentUserCruiseEffectsSuspenseQueryOptions(), staleTime: 30_000 }),
+    context.queryClient.query({ ...getGetCurrentUserCruiseEffectsSuspenseQueryOptions(), staleTime: 'static' }),
   preloadStaleTime: 0,
 });
 

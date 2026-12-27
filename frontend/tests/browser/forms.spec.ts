@@ -720,6 +720,11 @@ for (const [label, path, heading] of [
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __printed: string[] }).__printed))
       .toEqual([expect.stringContaining(heading)]);
+
+    await page.emulateMedia({ media: 'print' });
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    // The page's own title and the one of the printed document.
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toHaveCount(2);
     expect(errors).toEqual([]);
   });
 }

@@ -2,6 +2,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
 
 import { CloseButton } from '@/components/shared/Button';
+import { FatalErrorBoundary } from '@/components/shared/FatalErrorBoundary';
 import {
   closeFeedback,
   openFeedback,
@@ -82,9 +83,18 @@ export function FeedbackTab() {
                 Opis, załączniki, adres strony, nagranie sesji i adres e-mail konta trafią do programistów, aby pomóc
                 naprawić problem.
               </Dialog.Description>
-              <Suspense fallback={null}>
-                <FeedbackFormLoader context={context} close={closeFeedback} popupRef={popupRef} />
-              </Suspense>
+              <FatalErrorBoundary
+                fallback={
+                  <p>
+                    Nie udało się wczytać formularza. Odśwież stronę i spróbuj ponownie albo napisz na
+                    rejsy.help@ug.edu.pl.
+                  </p>
+                }
+              >
+                <Suspense fallback={null}>
+                  <FeedbackFormLoader context={context} close={closeFeedback} popupRef={popupRef} />
+                </Suspense>
+              </FatalErrorBoundary>
             </Dialog.Popup>
           </Dialog.Portal>
         )}

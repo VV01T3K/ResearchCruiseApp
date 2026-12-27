@@ -1,7 +1,5 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
-import { useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
-import { useReactToPrint } from 'react-to-print';
+import { usePrintSnapshot } from '@/features/applications/hooks/usePrintSnapshot';
 
 import { ActionsSection } from '@/features/applications/components/form-bc/ActionsSection';
 import { AdditionalPermissionsSection } from '@/features/applications/components/form-bc/AdditionalPermissionsSection';
@@ -21,7 +19,6 @@ import { ResearchTasksSection } from './ResearchTasksSection';
 import { ShipUsageSection } from './ShipUsageSection';
 import { SPUBTasksSection } from './SPUBTasksSection';
 import { useFormBContext, type FormBViewModel } from '@/features/applications/models/formB-view-model';
-import type { FormBValues } from '@/features/applications/schemas/formB.schema';
 
 type Props = {
   context: FormBViewModel & {
@@ -32,18 +29,7 @@ type Props = {
 };
 export function FormView({ context }: Props) {
   const form = useFormBContext();
-  const componentRef = useRef<HTMLDivElement>(null);
-  const [printValues, setPrintValues] = useState<FormBValues | null>(null);
-
-  const handlePrint = useReactToPrint({
-    contentRef: componentRef,
-    onBeforePrint: () => {
-      flushSync(() => setPrintValues(form.state.values));
-      return Promise.resolve();
-    },
-    onAfterPrint: () => setPrintValues(null),
-    onPrintError: () => setPrintValues(null),
-  });
+  const { contentRef, printValues, handlePrint } = usePrintSnapshot(form);
 
   return (
     <>
@@ -89,7 +75,7 @@ export function FormView({ context }: Props) {
           context={context}
         />
       </form>
-      {printValues && <PrintTemplate ref={componentRef} context={context} values={printValues} />}
+      {printValues && <PrintTemplate ref={contentRef} context={context} values={printValues} />}
     </>
   );
 }

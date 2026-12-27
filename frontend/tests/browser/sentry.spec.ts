@@ -72,6 +72,18 @@ test.describe('signed in', () => {
     await expect(dialog).toBeHidden();
   });
 
+  test('a feedback form that cannot be downloaded leaves the page working', async ({ page }) => {
+    await captureEnvelopes(page);
+    await page.route('**/FeedbackForm-*.js', (route) => route.fulfill({ status: 404 }));
+    await page.goto('/help');
+    await page.getByRole('button', { name: 'Zgłoś problem' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Zgłoś problem' });
+    await expect(dialog).toContainText('rejsy.help@ug.edu.pl');
+    await dialog.getByRole('button', { name: 'Zamknij' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+
   test('closing and reopening the feedback form keeps the draft text and attachment', async ({ page }) => {
     await captureEnvelopes(page);
     await page.goto('/help');
