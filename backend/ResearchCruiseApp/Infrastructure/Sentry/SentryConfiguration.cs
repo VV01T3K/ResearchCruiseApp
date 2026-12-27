@@ -35,6 +35,7 @@ public static class SentryConfiguration
     public static void AddResearchCruiseAppSentry(this WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton<ISentryEventProcessor, AbortedRequestEventProcessor>();
+        builder.Services.AddHostedService<StartupInfoReporter>();
         builder.WebHost.UseSentry(options =>
         {
             options.SendDefaultPii = false;

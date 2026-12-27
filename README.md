@@ -135,7 +135,9 @@ SQL Server 2022 CU.
 - **Email** needs `SMTP_USERNAME` and `SMTP_PASSWORD` (a Gmail app password) in the deployment
   environment, never in a tracked file. Messages are queued in the database and retried by a
   background worker, so a mail outage delays them but does not fail the user's request.
-- **Sentry** is off until `SENTRY_DSN_FRONTEND` and `SENTRY_DSN_BACKEND` are set.
+- **Sentry** is off until `SENTRY_DSN_FRONTEND` and `SENTRY_DSN_BACKEND` are set. Each backend start
+  then sends one `startup-info` transaction with database settings, row counts and sizes, never record
+  contents.
 
 The university's IT follows [the production upgrade guide](docs/wdrozenie-produkcyjne.md) (in
 Polish).
