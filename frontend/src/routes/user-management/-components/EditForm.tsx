@@ -57,6 +57,7 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
   const queryClient = useQueryClient();
   const currentUser = useCurrentUser();
   const isOwnAccount = editMode && user.id === currentUser?.id;
+  const savedProfile = React.useRef<UpdateUserRequest | undefined>(user);
   const [submitError, setSubmitError] = React.useState<string | undefined>(undefined);
   const [deletionConfirmed, setDeletionConfirmed] = React.useState(false);
   const [assignmentWarning, setAssignmentWarning] = React.useState<{
@@ -180,8 +181,9 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
       const profile = { email: value.email, firstName: value.firstName, lastName: value.lastName };
 
       if (editMode) {
+        const saved = savedProfile.current ?? user;
         const profileChanged =
-          user.email !== value.email || user.firstName !== value.firstName || user.lastName !== value.lastName;
+          saved.email !== value.email || saved.firstName !== value.firstName || saved.lastName !== value.lastName;
         const roleChanged = user.roles[0] !== value.role;
 
         if (!profileChanged && !roleChanged) {
@@ -202,6 +204,7 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
               userId: user.id,
               data: profile satisfies UpdateUserRequest,
             });
+            savedProfile.current = profile;
             mutated = true;
           }
           if (roleChanged) {

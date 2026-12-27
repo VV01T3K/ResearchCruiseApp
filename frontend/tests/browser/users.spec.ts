@@ -246,6 +246,34 @@ test('the last administrator cannot be deleted alone or in a group', async ({ pa
   expect(requests.bodies(`DELETE /users/${deputy.id}`)).toHaveLength(0);
 });
 
+test('a profile put back after a failed role change is saved again', async ({ page, network, requests }) => {
+  network.use(
+    getGetUsersMockHandler([cruiseManager({ roles: ['Guest'] })]),
+    getUpdateUserMockHandler(),
+    getReplaceUserRoleMockHandler(fail(503))
+  );
+  await page.goto('/user-management');
+  await page.getByRole('button', { name: 'Edytuj', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edytuj użytkownika' });
+  const save = dialog.getByRole('button', { name: 'Zapisz', exact: true });
+  await dialog.getByLabel('Imię', { exact: true }).fill('Mistake');
+  await dialog.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'Kierownik' }).click();
+  await save.click();
+  await dialog.getByRole('alert').getByRole('button', { name: 'Zamknij' }).click();
+
+  await dialog.getByLabel('Imię', { exact: true }).fill(deputy.firstName);
+  await dialog.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'Gość' }).click();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  const profile = { email: deputy.email, lastName: deputy.lastName };
+  expect(requests.bodies(`PATCH /users/${deputy.id}`)).toEqual([
+    { ...profile, firstName: 'Mistake' },
+    { ...profile, firstName: deputy.firstName },
+  ]);
+});
+
 test('a group deletion deletes every selected user and reports the ones that failed', async ({
   page,
   network,
