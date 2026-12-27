@@ -290,18 +290,26 @@ internal class FormInitValuesReader(
             .DistinctBy(contract => contract.Id)
             .ToList();
         var usedIds = used.Select(contract => contract.Id).ToList();
-        var files = await dbContext
-            .ContractFiles.Where(file => usedIds.Contains(file.ContractId))
+        var usedFiles = dbContext.ContractFiles.Where(file => usedIds.Contains(file.ContractId));
+        // SQL Server ignores trailing zero bytes when it compares binary data, so compare the length too.
+        var files = await usedFiles
             .Select(file => new
             {
                 file.ContractId,
                 file.FileName,
-                Size = (int?)file.FileContent!.Length,
+                SameContentAs = usedFiles
+                    .Where(other =>
+                        other.FileContent!.Length == file.FileContent!.Length
+                        && other.FileContent == file.FileContent
+                    )
+                    .Min(other => other.Id),
             })
             .ToListAsync(cancellationToken);
-        var scans = files.ToLookup(file => file.ContractId, file => $"{file.Size}:{file.FileName}");
+        var scans = files.ToLookup(
+            file => file.ContractId,
+            file => $"{file.SameContentAs}:{file.FileName}"
+        );
 
-        // Equal contracts can be stored more than once; the size tells scans apart without loading them.
         return used.DistinctBy(contract =>
                 (
                     contract.Category,

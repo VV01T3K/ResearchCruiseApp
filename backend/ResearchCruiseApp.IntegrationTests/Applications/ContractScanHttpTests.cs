@@ -238,15 +238,20 @@ public sealed class ContractScanHttpTests(SqlFixture fixture) : IAsyncLifetime
         await using var app = new TestApplication(fixture.ConnectionString);
         var form = await CompleteForm(app);
         using var client = await TestApplications.Login(app, "owner@example.invalid");
-        var small = new FileContent { Name = "scan.txt", Content = Content(20, false) };
-        var large = new FileContent { Name = "scan.txt", Content = Content(20_000, false) };
-        foreach (var scan in new[] { small, large, small, large })
+        var first = new FileContent { Name = "scan.txt", Content = Content(20, false) };
+        var sameSize = new FileContent { Name = "scan.txt", Content = Content(20, false, 'b') };
+        foreach (var scan in new[] { first, sameSize, first, sameSize })
         {
             form.Contracts.Clear();
             form.Contracts.Add(Contract(scan));
             await CreateDraft(app, client, form);
         }
-        await app.InDatabase(async db => Assert.True(await db.Contracts.CountAsync(ct) > 2));
+        await app.InDatabase(async db =>
+        {
+            Assert.True(await db.Contracts.CountAsync(ct) > 2);
+            var sizes = db.ContractFiles.Select(file => file.FileContent!.Length);
+            Assert.Single(await sizes.Distinct().ToListAsync(ct));
+        });
 
         var context = await client.GetFromJsonAsync<FormAOptions>(
             "/applications/form-a/context",
@@ -263,7 +268,7 @@ public sealed class ContractScanHttpTests(SqlFixture fixture) : IAsyncLifetime
             );
             contents.Add(Assert.Single(scans!).Content);
         }
-        Assert.Equal([small.Content, large.Content], contents.OrderBy(content => content.Length));
+        Assert.Equal([first.Content, sameSize.Content], contents.Order(StringComparer.Ordinal));
     }
 
     private static ContractFields Contract(params FileContent[] scans) =>
@@ -277,10 +282,10 @@ public sealed class ContractScanHttpTests(SqlFixture fixture) : IAsyncLifetime
             Scans = scans.ToList(),
         };
 
-    private static string Content(int size, bool dataUri)
+    private static string Content(int size, bool dataUri, char fill = 'a')
     {
         var bytes = new byte[size];
-        Array.Fill(bytes, (byte)'a');
+        Array.Fill(bytes, (byte)fill);
         var content = Convert.ToBase64String(bytes);
         return dataUri ? "data:application/octet-stream;base64," + content : content;
     }
