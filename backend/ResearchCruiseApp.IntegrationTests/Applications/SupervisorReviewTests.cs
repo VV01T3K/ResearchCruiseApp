@@ -1,8 +1,10 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using ResearchCruiseApp.Api.Applications;
 using ResearchCruiseApp.Domain;
 using ResearchCruiseApp.Domain.Entities;
@@ -469,6 +471,36 @@ public sealed class SupervisorReviewTests(SqlFixture fixture) : IAsyncLifetime
         });
     }
 
+    [Fact]
+    public async Task Review_WhenCodeIsReplacedBetweenReads_DeniesAccess()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var beforeFormRead = new BeforeFormRead();
+        await using var app = new TestApplication(
+            fixture.ConnectionString,
+            interceptor: beforeFormRead
+        );
+        var (target, _) = await Seed(app);
+        using var client = app.CreateApiClient();
+        var code = WebEncoders.Base64UrlEncode(target.SupervisorCode);
+        beforeFormRead.Action = () =>
+            app.InDatabase(db =>
+                db.CruiseApplications.Where(row => row.Id == target.Id)
+                    .ExecuteUpdateAsync(
+                        update => update.SetProperty(row => row.SupervisorCode, new byte[] { 42 }),
+                        ct
+                    )
+            );
+
+        using var response = await client.GetAsync(
+            $"/applications/{target.Id}/supervisor-review?code={code}",
+            ct
+        );
+
+        Assert.Null(beforeFormRead.Action);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     private static async Task<(CruiseApplication Target, CruiseApplication Other)> Seed(
         TestApplication app
     )
@@ -507,4 +539,28 @@ public sealed class SupervisorReviewTests(SqlFixture fixture) : IAsyncLifetime
                 SupervisorEmail = "supervisor@example.invalid",
             },
         };
+
+    // Runs once, after the code check and before the form itself is read.
+    private sealed class BeforeFormRead : DbCommandInterceptor
+    {
+        internal Func<Task>? Action { get; set; }
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (
+                Action is { } action
+                && command.CommandText.Contains("[CruiseManagerId]", StringComparison.Ordinal)
+            )
+            {
+                Action = null;
+                await action();
+            }
+            return result;
+        }
+    }
 }

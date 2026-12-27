@@ -90,7 +90,11 @@ public static class SupervisorReviewEndpoints
                 application => application.Id == applicationId,
                 cancellationToken
             );
-        if (application?.FormA is null)
+        // The code can be replaced between the two reads.
+        if (
+            application?.FormA is null
+            || !cruiseApplicationsService.CheckSupervisorCode(application.SupervisorCode, code)
+        )
             return TypedResults.NotFound();
 
         var form = await forms.Create(application.FormA);
