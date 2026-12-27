@@ -1,4 +1,5 @@
-import { getHistoricalContractScans } from '@/api/generated/endpoints/applications.gen';
+import { useQueryClient } from '@tanstack/react-query';
+import { getGetHistoricalContractScansSuspenseQueryOptions } from '@/api/generated/endpoints/applications.gen';
 import { getErrorMessage } from '@/api/errors';
 import { mapContractToValues } from '@/features/applications/schemas/formA.schema';
 import { ColumnDef } from '@/integrations/tanstack/table/features';
@@ -17,6 +18,7 @@ import { ContractValues, getContractCategoryName } from '@/features/applications
 
 export function ContractsSection({ context }: { context: FormAViewModel }) {
   const form = useTypedAppFormContext({ defaultValues: formADefaultValues });
+  const queryClient = useQueryClient();
   const { isReadonly, initValues } = context;
 
   function getColumns(): ColumnDef<ContractValues>[] {
@@ -172,11 +174,16 @@ export function ContractsSection({ context }: { context: FormAViewModel }) {
                       onSelect: async () => {
                         let scans = contract.scans ?? [];
                         if (scans.length === 0 && contract.id) {
+                          const loadingToast = toast.loading('Wczytywanie skanów umowy...');
                           try {
-                            scans = await getHistoricalContractScans(contract.id);
+                            scans = await queryClient.query(
+                              getGetHistoricalContractScansSuspenseQueryOptions(contract.id)
+                            );
                           } catch (error) {
                             toast.error(getErrorMessage(error, 'Nie udało się wczytać skanów umowy'));
                             return;
+                          } finally {
+                            toast.dismiss(loadingToast);
                           }
                         }
                         field.pushValue(mapContractToValues({ ...contract, scans }));
