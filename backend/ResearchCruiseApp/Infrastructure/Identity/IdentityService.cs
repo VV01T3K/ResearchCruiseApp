@@ -47,6 +47,8 @@ internal class IdentityService(
 
     private readonly Dictionary<Guid, UserAccessState?> _accessCache = [];
 
+    public void ForgetAccessStates() => _accessCache.Clear();
+
     private async Task<UserAccessState?> GetUserAccessState(
         Guid userId,
         CancellationToken cancellationToken = default
