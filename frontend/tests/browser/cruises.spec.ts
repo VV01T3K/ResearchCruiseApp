@@ -772,6 +772,17 @@ test('the export downloads the CSV file of the chosen year', async ({ page, netw
   expect(requests.queries('GET /cruises/export')).toEqual([{ year: '2025' }]);
 });
 
+test('the calendar opens after a release has replaced its file', async ({ page, network }) => {
+  network.use(getGetCruisesMockHandler([]));
+  await page.route('**/CruiseCalendar-*.js', (route) => route.fulfill({ status: 404 }), { times: 1 });
+  await page.goto('/cruises');
+  const reloaded = page.waitForEvent('load');
+  await page.getByRole('tab', { name: 'Kalendarz' }).click();
+  await reloaded;
+  await page.getByRole('tab', { name: 'Kalendarz' }).click();
+  await expect(page.locator('[data-calendar-day-tile]').first()).toBeVisible();
+});
+
 test('calendar edit mode lets a confirmed cruise be dragged, but not an ended one, and opens them only on double click', async ({
   page,
   network,

@@ -1,7 +1,7 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, lazyRouteComponent } from '@tanstack/react-router';
 import { allowOnly } from '@/lib/guards';
 import { ArrowSquareOutIcon, PlusIcon } from '@phosphor-icons/react';
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Button, ButtonLink } from '@/components/shared/Button';
 import { Guard } from '@/components/shared/Guard';
 import { Layout } from '@/components/shared/Layout';
@@ -20,8 +20,10 @@ import {
 import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
 import type { AutoPlanResponse, CruiseResponse } from '@/api/generated/schemas';
 
-const CruiseCalendar = lazy(() =>
-  import('@/features/cruises/components/CruiseCalendar').then((module) => ({ default: module.CruiseCalendar }))
+// Reloads the page once when a newer release has replaced the file.
+const CruiseCalendar = lazyRouteComponent(
+  () => import('@/features/cruises/components/CruiseCalendar'),
+  'CruiseCalendar'
 );
 
 export const Route = createFileRoute('/cruises/')({
