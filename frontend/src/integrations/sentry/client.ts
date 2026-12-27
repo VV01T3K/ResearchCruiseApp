@@ -98,6 +98,7 @@ export function initializeSentry(router: RegisteredRouter): void {
           );
         })
         .catch(() => {
+          pendingReplay = true;
           replayOffReason = 'load_failed';
         });
     };

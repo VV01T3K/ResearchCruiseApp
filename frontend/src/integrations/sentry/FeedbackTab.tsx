@@ -1,5 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog';
-import { lazy, Suspense, useEffect, useRef, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
 
 import { CloseButton } from '@/components/shared/Button';
 import {
@@ -12,6 +12,9 @@ import {
 
 const loadFeedbackForm = () =>
   import('@/integrations/sentry/FeedbackForm').then((module) => ({ default: module.FeedbackForm }));
+const preloadFeedbackForm = () => {
+  void loadFeedbackForm().catch(() => undefined);
+};
 const FeedbackForm = lazy(loadFeedbackForm);
 
 function FeedbackFormLoader({
@@ -35,6 +38,8 @@ function FeedbackFormLoader({
 
 export function FeedbackTab() {
   const { open, context } = useFeedbackState();
+  const [hasOpened, setHasOpened] = useState(open);
+  if (open && !hasOpened) setHasOpened(true);
   const tabRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   if (!useCanSendFeedback()) return null;
@@ -46,8 +51,8 @@ export function FeedbackTab() {
         type="button"
         aria-label="Zgłoś problem"
         onClick={() => openFeedback({ origin: 'layout' })}
-        onMouseEnter={() => void loadFeedbackForm()}
-        onFocus={() => void loadFeedbackForm()}
+        onMouseEnter={preloadFeedbackForm}
+        onFocus={preloadFeedbackForm}
         className="group fixed right-0 bottom-8 z-40 flex items-center rounded-l-md bg-primary/80 py-2.5 pr-2 pl-2.5 text-sm font-medium text-inverse-foreground shadow-md transition-colors hover:cursor-pointer hover:bg-primary focus-visible:bg-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-hidden motion-reduce:transition-none [html:has([data-actions-section])_&]:bottom-[max(2rem,calc(var(--actions-height)+1rem))]"
       >
         <svg viewBox="0 0 50 44" fill="currentColor" className="h-4 w-4 shrink-0" aria-hidden>
@@ -61,26 +66,28 @@ export function FeedbackTab() {
         </span>
       </button>
       <Dialog.Root open={open} onOpenChange={(next) => !next && closeFeedback()} modal={false} disablePointerDismissal>
-        <Dialog.Portal>
-          <Dialog.Popup
-            ref={popupRef}
-            initialFocus={() => popupRef.current?.querySelector('textarea')}
-            finalFocus={tabRef}
-            className="fixed right-14 bottom-8 z-50 flex max-h-[calc(100dvh-var(--header-height)-3rem)] w-[calc(100vw-4.5rem)] max-w-sm origin-bottom-right flex-col overflow-hidden rounded-lg popup-surface p-4 transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 motion-reduce:transition-none [html:has([data-actions-section])_&]:bottom-[max(2rem,calc(var(--actions-height)+1rem))] [html:has([data-actions-section])_&]:max-h-[calc(100dvh-var(--header-height)-max(2rem,calc(var(--actions-height)+1rem))-1rem)]"
-          >
-            <header className="flex items-center justify-between">
-              <Dialog.Title className="text-xl font-semibold">Zgłoś problem</Dialog.Title>
-              <Dialog.Close render={<CloseButton aria-label="Zamknij" />} />
-            </header>
-            <Dialog.Description className="mb-4 text-sm text-muted-foreground">
-              Opis, załączniki, adres strony, nagranie sesji i adres e-mail konta trafią do programistów, aby pomóc
-              naprawić problem.
-            </Dialog.Description>
-            <Suspense fallback={null}>
-              <FeedbackFormLoader context={context} close={closeFeedback} popupRef={popupRef} />
-            </Suspense>
-          </Dialog.Popup>
-        </Dialog.Portal>
+        {hasOpened && (
+          <Dialog.Portal keepMounted>
+            <Dialog.Popup
+              ref={popupRef}
+              initialFocus={() => popupRef.current?.querySelector('textarea')}
+              finalFocus={tabRef}
+              className="fixed right-14 bottom-8 z-50 flex max-h-[calc(100dvh-var(--header-height)-3rem)] w-[calc(100vw-4.5rem)] max-w-sm origin-bottom-right flex-col overflow-hidden rounded-lg popup-surface p-4 transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 motion-reduce:transition-none [html:has([data-actions-section])_&]:bottom-[max(2rem,calc(var(--actions-height)+1rem))] [html:has([data-actions-section])_&]:max-h-[calc(100dvh-var(--header-height)-max(2rem,calc(var(--actions-height)+1rem))-1rem)]"
+            >
+              <header className="flex items-center justify-between">
+                <Dialog.Title className="text-xl font-semibold">Zgłoś problem</Dialog.Title>
+                <Dialog.Close render={<CloseButton aria-label="Zamknij" />} />
+              </header>
+              <Dialog.Description className="mb-4 text-sm text-muted-foreground">
+                Opis, załączniki, adres strony, nagranie sesji i adres e-mail konta trafią do programistów, aby pomóc
+                naprawić problem.
+              </Dialog.Description>
+              <Suspense fallback={null}>
+                <FeedbackFormLoader context={context} close={closeFeedback} popupRef={popupRef} />
+              </Suspense>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        )}
       </Dialog.Root>
     </>
   );
