@@ -62,6 +62,7 @@ function FormCPage() {
     ],
   });
   const queryClient = useQueryClient();
+  const isAddingContent = () => queryClient.isFetching({ queryKey: ['applications', 'contracts'] }) > 0;
   const saving = useSaveTracking();
   const updateMutation = useUpdateApplicationFormC({
     mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
@@ -112,7 +113,7 @@ function FormCPage() {
       navigateToFirstError({ toast: true });
     },
   });
-  const leaveAfterSave = useLeaveAfterSave(form);
+  const leaveAfterSave = useLeaveAfterSave(form, isAddingContent);
 
   useEffect(() => {
     if (mode !== 'edit') form.reset();
@@ -177,7 +178,7 @@ function FormCPage() {
         disabled={mode !== 'edit'}
         recoveryKey={`${applicationId}/formC`}
         saving={saving}
-        isAddingContent={() => queryClient.isFetching({ queryKey: ['applications', 'contracts'] }) > 0}
+        isAddingContent={isAddingContent}
       />
     </>
   );

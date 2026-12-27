@@ -9,6 +9,7 @@ import {
   getGetHistoricalContractScansMockHandler,
   getRefillApplicationFormBMockHandler,
   getUpdateApplicationFormAMockHandler,
+  getUpdateApplicationFormAResponseMock,
   getUpdateApplicationFormBMockHandler,
   getUpdateApplicationFormCMockHandler,
   getUpdateApplicationSupervisorEmailMockHandler,
@@ -406,6 +407,44 @@ test('form A cannot be saved or left unnoticed before the scans of a picked cont
   expect(requests.bodies(savedForm('form-a'))).toEqual([
     expect.objectContaining({ form: expect.objectContaining({ contracts: [{ ...contract, scans: [scan] }] }) }),
   ]);
+});
+
+test('a contract picked while form A is being saved is not lost when the save finishes', async ({ page, network }) => {
+  const contract = {
+    category: 'domestic' as const,
+    institutionName: 'Instytut Morski',
+    institutionUnit: 'Zakład Oceanografii',
+    institutionLocalization: 'Gdynia',
+    description: 'Wspólne pomiary',
+  };
+  const saved = Promise.withResolvers<void>();
+  const scansSent = Promise.withResolvers<void>();
+  network.use(
+    getGetApplicationFormAContextMockHandler({
+      ...formOptions(),
+      historicalContracts: [{ ...contract, id: applicationId, scans: [] }],
+    }),
+    getGetHistoricalContractScansMockHandler(() => scansSent.promise.then(() => [])),
+    getUpdateApplicationFormAMockHandler(() => saved.promise.then(() => getUpdateApplicationFormAResponseMock()))
+  );
+  await page.goto(formA);
+  const saving = page.waitForRequest((request) => request.method() === 'PUT');
+  await page.getByRole('button', { name: 'Wyślij', exact: true }).click();
+  await saving;
+  const scans = page.waitForRequest((request) => request.url().endsWith('/scans'));
+  await page.getByRole('combobox', { name: 'Dodaj historyczną umowę' }).press('Enter');
+  await expect(page.getByRole('option', { name: /Instytut Morski/ })).toBeVisible();
+  // The saving toast can cover the option, so pick it with the keyboard.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await scans;
+  saved.resolve();
+  await page
+    .getByRole('dialog', { name: 'Niezapisane zmiany' })
+    .getByRole('button', { name: 'Zostań na stronie' })
+    .click();
+  scansSent.resolve();
+  await expect(page.locator(`input[value="${contract.institutionName}"]`)).toBeVisible();
 });
 
 test('a new application can be created as an incomplete draft with a note', async ({ page, network, requests }) => {

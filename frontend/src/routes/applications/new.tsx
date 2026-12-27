@@ -52,6 +52,7 @@ function NewCruiseApplicationPage() {
   const currentUser = useCurrentUser()!;
   const initialStateQuery = useGetApplicationFormAContextSuspense();
   const queryClient = useQueryClient();
+  const isAddingContent = () => queryClient.isFetching({ queryKey: ['applications', 'contracts'] }) > 0;
   const saving = useSaveTracking();
   const saveMutation = useCreateApplication({
     mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
@@ -86,7 +87,7 @@ function NewCruiseApplicationPage() {
       navigateToFirstError({ toast: true });
     },
   });
-  const leaveAfterSave = useLeaveAfterSave(form);
+  const leaveAfterSave = useLeaveAfterSave(form, isAddingContent);
 
   const context = {
     form,
@@ -137,12 +138,7 @@ function NewCruiseApplicationPage() {
           <FormView context={context} />
         </form.AppForm>
       </Layout>
-      <UnsavedChangesGuard
-        form={form}
-        recoveryKey={`new/${draft}`}
-        saving={saving}
-        isAddingContent={() => queryClient.isFetching({ queryKey: ['applications', 'contracts'] }) > 0}
-      />
+      <UnsavedChangesGuard form={form} recoveryKey={`new/${draft}`} saving={saving} isAddingContent={isAddingContent} />
 
       <Modal
         title="Zapisz wersję roboczą Formularza A"

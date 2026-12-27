@@ -62,6 +62,7 @@ function FormAPage() {
     ],
   });
   const queryClient = useQueryClient();
+  const isAddingContent = () => queryClient.isFetching({ queryKey: ['applications', 'contracts'] }) > 0;
   const saving = useSaveTracking();
   const saveMutation = useUpdateApplicationFormA({
     mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
@@ -96,7 +97,7 @@ function FormAPage() {
       navigateToFirstError({ toast: true });
     },
   });
-  const leaveAfterSave = useLeaveAfterSave(form);
+  const leaveAfterSave = useLeaveAfterSave(form, isAddingContent);
   const formYear = useSelector(form.store, (state) => state.values.year);
   if (formYear !== selectedYear) setSelectedYear(formYear);
 
@@ -166,7 +167,7 @@ function FormAPage() {
         disabled={!editMode}
         recoveryKey={`${applicationId}/formA`}
         saving={saving}
-        isAddingContent={() => queryClient.isFetching({ queryKey: ['applications', 'contracts'] }) > 0}
+        isAddingContent={isAddingContent}
       />
 
       <Modal
