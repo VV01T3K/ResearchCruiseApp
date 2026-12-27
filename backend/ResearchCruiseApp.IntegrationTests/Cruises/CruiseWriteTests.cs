@@ -228,23 +228,45 @@ public sealed class CruiseWriteTests(SqlFixture fixture) : IAsyncLifetime
         });
     }
 
-    [Fact]
-    public async Task GetCruise_ReadsCruiseAndApplicationsInSingleQuery()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetCruise_WhenEditSavedBetweenSplitQueries_ReturnsEditedVersion(bool list)
     {
         var ct = TestContext.Current.CancellationToken;
-        var counter = new CruiseReadQueryCounter();
-        await using var app = new TestApplication(fixture.ConnectionString, interceptor: counter);
+        var pause = new ApplicationsQueryPause();
+        await using var app = new TestApplication(fixture.ConnectionString, interceptor: pause);
         var id = await CreateCruise(app);
         await TestUsers.Create(app, "office@example.invalid", RoleName.Administrator);
         using var client = await TestApplications.Login(app, "office@example.invalid");
         var route = $"/cruises/{id}";
-        counter.Armed = true;
-        var cruise = (await client.GetFromJsonAsync<JsonObject>(route, ct))!;
-        counter.Armed = false;
+        var revision = await FormRequests.CruiseRevision(client, id);
+        pause.Armed = true;
+        var reading = client.GetFromJsonAsync<JsonNode>(list ? "/cruises" : route, ct);
+        await pause.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+        using (
+            var edited = await client.PatchAsJsonAsync(
+                route,
+                new UpdateRequest(
+                    "2030-06-01",
+                    "2030-06-02",
+                    Guid.Empty,
+                    Guid.Empty,
+                    [],
+                    "Edited",
+                    false,
+                    revision
+                ),
+                ct
+            )
+        )
+            Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+        pause.Released.TrySetResult();
 
-        Assert.Equal("Original", cruise["title"]!.GetValue<string>());
-        Assert.Single(cruise["applications"]!.AsArray());
-        Assert.Equal(1, counter.CruiseSelectCount);
+        var read = (await reading)!;
+        var cruise = list ? Assert.Single(read.AsArray())! : read;
+        Assert.Equal("Edited", cruise["title"]!.GetValue<string>());
+        Assert.Empty(cruise["applications"]!.AsArray());
     }
 
     private static async Task<Guid> CreateCruise(TestApplication app)
@@ -296,13 +318,16 @@ public sealed class CruiseWriteTests(SqlFixture fixture) : IAsyncLifetime
         });
     }
 
-    // Counts SQL reads touching Cruises or CruiseApplications during a single GET /cruises/{id}.
-    private sealed class CruiseReadQueryCounter : DbCommandInterceptor
+    // Holds the first split query for cruise applications until the edit commits.
+    private sealed class ApplicationsQueryPause : DbCommandInterceptor
     {
         internal volatile bool Armed;
-        internal int CruiseSelectCount;
+        internal TaskCompletionSource Reached { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Released { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<DbDataReader> result,
@@ -311,16 +336,11 @@ public sealed class CruiseWriteTests(SqlFixture fixture) : IAsyncLifetime
         {
             if (
                 Armed
-                && (
-                    command.CommandText.Contains("[Cruises]", StringComparison.Ordinal)
-                    || command.CommandText.Contains(
-                        "[CruiseApplications]",
-                        StringComparison.Ordinal
-                    )
-                )
+                && command.CommandText.Contains("[CruiseApplications]", StringComparison.Ordinal)
+                && Reached.TrySetResult()
             )
-                Interlocked.Increment(ref CruiseSelectCount);
-            return new(result);
+                await Released.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+            return result;
         }
     }
 }

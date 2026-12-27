@@ -20,6 +20,7 @@ public static class ListsEndpoints
             .WithName("GetCruises")
             .WithSummary("Get visible cruises.")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(AuthorizationPolicies.AnyKnownUser);
     }
 
@@ -31,10 +32,11 @@ public static class ListsEndpoints
             .WithSummary("Get one visible cruise.")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(AuthorizationPolicies.AnyKnownUser);
     }
 
-    private static async Task<Ok<List<CruiseResponse>>> GetAll(
+    private static async Task<Results<Ok<List<CruiseResponse>>, ProblemHttpResult>> GetAll(
         IdentityService identityService,
         ApplicationDbContext dbContext,
         UserPermissionVerifier userPermissionVerifier,
@@ -43,11 +45,28 @@ public static class ListsEndpoints
     {
         var visibilityFilter = await userPermissionVerifier.GetCruiseVisibilityFilter();
         var applicationScope = await userPermissionVerifier.GetApplicationVisibilityScope();
-        var cruises = await dbContext
-            .Cruises.AsNoTracking()
-            .Where(visibilityFilter)
-            .Select(CruiseResponse.BuildProjection(applicationScope))
-            .ToListAsync(cancellationToken);
+        var visible = dbContext.Cruises.AsNoTracking().Where(visibilityFilter);
+        var read = await dbContext.ReadOneRevision(
+            () =>
+                visible
+                    .AsSplitQuery()
+                    .Select(CruiseResponse.BuildProjection(applicationScope))
+                    .ToListAsync(cancellationToken),
+            async rows =>
+                !rows.Select(cruise => cruise.RowVersion.ToRevision())
+                    .ToHashSet()
+                    .SetEquals(
+                        (
+                            await visible
+                                .Select(cruise => cruise.RowVersion)
+                                .ToListAsync(cancellationToken)
+                        ).Select(rowVersion => rowVersion.ToRevision())
+                    )
+        );
+        if (!read.IsSuccess)
+            return read.Error!.ToProblemHttpResult();
+
+        var cruises = read.Data!;
 
         var managers = await CruiseResponse.LoadManagers(
             cruises,
@@ -61,7 +80,7 @@ public static class ListsEndpoints
         return TypedResults.Ok(visibleCruises);
     }
 
-    private static async Task<Results<Ok<CruiseResponse>, NotFound>> GetById(
+    private static async Task<Results<Ok<CruiseResponse>, NotFound, ProblemHttpResult>> GetById(
         Guid cruiseId,
         IdentityService identityService,
         ApplicationDbContext dbContext,
@@ -71,12 +90,30 @@ public static class ListsEndpoints
     {
         var visibilityFilter = await userPermissionVerifier.GetCruiseVisibilityFilter();
         var applicationScope = await userPermissionVerifier.GetApplicationVisibilityScope();
-        var cruise = await dbContext
+        var visible = dbContext
             .Cruises.AsNoTracking()
             .Where(visibilityFilter)
-            .Where(current => current.Id == cruiseId)
-            .Select(CruiseResponse.BuildProjection(applicationScope))
-            .SingleOrDefaultAsync(cancellationToken);
+            .Where(cruise => cruise.Id == cruiseId);
+        var read = await dbContext.ReadOneRevision(
+            () =>
+                visible
+                    .AsSplitQuery()
+                    .Select(CruiseResponse.BuildProjection(applicationScope))
+                    .SingleOrDefaultAsync(cancellationToken),
+            async row =>
+                row is not null
+                && !row.RowVersion.Matches(
+                    (
+                        await visible
+                            .Select(cruise => cruise.RowVersion)
+                            .SingleOrDefaultAsync(cancellationToken)
+                    )?.ToRevision()
+                )
+        );
+        if (!read.IsSuccess)
+            return read.Error!.ToProblemHttpResult();
+
+        var cruise = read.Data;
         if (cruise is null)
         {
             return TypedResults.NotFound();
