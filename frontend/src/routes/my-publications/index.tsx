@@ -14,6 +14,7 @@ import { toast } from '@/components/shared/layout/toast';
 import { ActionsHeader } from '@/integrations/tanstack/table/DeleteRowCell';
 import { SelectAllPublicationsHeader, SelectPublicationCell } from './-components/PublicationTableCells';
 import { UploadButton } from './-components/UploadButton';
+import { getGetApplicationFormAContextQueryKey } from '@/api/generated/endpoints/applications.gen';
 import {
   getGetCurrentUserPublicationsQueryKey,
   getGetCurrentUserPublicationsSuspenseQueryOptions,
@@ -58,6 +59,7 @@ function MyPublicationsPage() {
     const results = await Promise.allSettled(
       ids.map((id) => deleteSelectedPublicationsMutation.mutateAsync({ publicationId: id }))
     );
+    void queryClient.invalidateQueries({ queryKey: getGetApplicationFormAContextQueryKey() });
     await queryClient.invalidateQueries({ queryKey: getGetCurrentUserPublicationsQueryKey() });
     setIsDeletingSelected(false);
     const deletedIds = new Set(ids.filter((_, i) => results[i].status === 'fulfilled'));

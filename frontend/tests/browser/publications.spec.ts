@@ -1,4 +1,7 @@
-import { getUpdateApplicationFormAMockHandler } from '@/api/generated/mocks/applications/applications.msw.gen';
+import {
+  getGetApplicationFormAContextMockHandler,
+  getUpdateApplicationFormAMockHandler,
+} from '@/api/generated/mocks/applications/applications.msw.gen';
 import {
   getDeleteAllCurrentUserPublicationsMockHandler,
   getDeleteCurrentUserPublicationMockHandler,
@@ -7,7 +10,7 @@ import {
 } from '@/api/generated/mocks/users/users.msw.gen';
 import { test, expect, applicationForms, fail } from './fixtures';
 import { admin, publication } from '../data/accounts';
-import { applicationId } from '../data/forms';
+import { applicationId, formOptions } from '../data/forms';
 
 test.use({ account: admin });
 
@@ -57,6 +60,35 @@ test('a publication added by saving form A shows up on return to the list', asyn
   await expect(page).toHaveURL('/');
   await page.locator('a[href="/my-publications"]').click();
   await expect(page.getByRole('cell', { name: 'Salinity', exact: true })).toBeVisible();
+});
+
+test('form A no longer offers publications deleted from the list', async ({ page, network }) => {
+  network.use(...applicationForms());
+  network.use(
+    getGetApplicationFormAContextMockHandler({ ...formOptions(), historicalPublications: [publication()] }),
+    getGetCurrentUserPublicationsMockHandler([publication()]),
+    getDeleteCurrentUserPublicationMockHandler(() =>
+      network.use(
+        getGetApplicationFormAContextMockHandler({ ...formOptions(), historicalPublications: [] }),
+        getGetCurrentUserPublicationsMockHandler([])
+      )
+    )
+  );
+  await page.goto(`/applications/${applicationId}/formA?mode=edit`);
+  const option = page.getByRole('option', { name: /Salinity/ });
+  await page.getByRole('combobox', { name: 'Dodaj historyczną publikację' }).click();
+  await expect(option).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Portal rejsów badawczych R/V Oceanograf' }).click();
+  await page.locator('a[href="/my-publications"]').click();
+  await page.locator('thead').getByRole('checkbox', { disabled: false }).check();
+  await page.getByRole('button', { name: 'Usuń zaznaczone publikacje' }).click();
+  await expect(page.getByRole('cell', { name: 'Salinity', exact: true })).toHaveCount(0);
+  await page.goBack();
+  await page.goBack();
+  await page.getByRole('combobox', { name: 'Dodaj historyczną publikację' }).click();
+  await expect(page.getByLabel('Szukaj na liście')).toBeVisible();
+  await expect(option).toHaveCount(0);
 });
 
 test('publications can be deleted one at a time or all at once after confirmation', async ({
