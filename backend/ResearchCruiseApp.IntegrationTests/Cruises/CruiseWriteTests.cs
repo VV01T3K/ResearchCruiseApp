@@ -269,6 +269,36 @@ public sealed class CruiseWriteTests(SqlFixture fixture) : IAsyncLifetime
         Assert.Empty(cruise["applications"]!.AsArray());
     }
 
+    [Fact]
+    public async Task GetApplicationCruise_WhenRemovedFromCruiseBetweenQueries_ReturnsNotFound()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        // The first query finds the application, the second loads the cruise's applications.
+        var pause = new ApplicationsQueryPause { Skip = 1 };
+        await using var app = new TestApplication(fixture.ConnectionString, interceptor: pause);
+        await CreateCruise(app);
+        await TestUsers.Create(app, "office@example.invalid", RoleName.Administrator);
+        using var client = await TestApplications.Login(app, "office@example.invalid");
+        var applicationId = Guid.Empty;
+        await app.InDatabase(async db =>
+            applicationId = (await db.CruiseApplications.SingleAsync(ct)).Id
+        );
+        pause.Armed = true;
+        var reading = client.GetAsync($"/applications/{applicationId}/cruise", ct);
+        await pause.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+        await app.InDatabase(async db =>
+        {
+            var cruise = await db.Cruises.Include(row => row.CruiseApplications).SingleAsync(ct);
+            cruise.Title = "Edited";
+            cruise.CruiseApplications.Clear();
+            await db.SaveChangesAsync(ct);
+        });
+        pause.Released.TrySetResult();
+
+        using var response = await reading;
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     private static async Task<Guid> CreateCruise(TestApplication app)
     {
         var application = await TestApplications.Create(app, CruiseApplicationStatus.Accepted);
@@ -318,10 +348,11 @@ public sealed class CruiseWriteTests(SqlFixture fixture) : IAsyncLifetime
         });
     }
 
-    // Holds the first split query for cruise applications until the edit commits.
+    // Holds a query for cruise applications until the edit commits.
     private sealed class ApplicationsQueryPause : DbCommandInterceptor
     {
         internal volatile bool Armed;
+        internal int Skip;
         internal TaskCompletionSource Reached { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Released { get; } =
@@ -337,6 +368,7 @@ public sealed class CruiseWriteTests(SqlFixture fixture) : IAsyncLifetime
             if (
                 Armed
                 && command.CommandText.Contains("[CruiseApplications]", StringComparison.Ordinal)
+                && Interlocked.Decrement(ref Skip) < 0
                 && Reached.TrySetResult()
             )
                 await Released.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
