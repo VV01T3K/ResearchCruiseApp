@@ -790,7 +790,6 @@ test('a dragged cruise stays under the pointer when the page is scrolled', async
   await page.goto('/cruises');
   await page.getByRole('tab', { name: 'Kalendarz' }).click();
   await page.getByRole('button', { name: 'Włącz tryb edycji kalendarza' }).click();
-  await page.evaluate(() => window.scrollTo(0, 120));
   await page
     .getByRole('button', { name: `Rejs ${confirmed().title}` })
     .first()
@@ -803,8 +802,10 @@ test('a dragged cruise stays under the pointer when the page is scrolled', async
     return Math.abs(box.y + box.height / 2 - 600);
   };
   await expect.poll(distance).toBeLessThan(10);
+  await page.evaluate(() => window.scrollTo(0, 120));
+  await expect.poll(distance).toBeLessThan(10);
   await page.mouse.wheel(0, 60);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(120);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(180);
   await expect.poll(distance).toBeLessThan(10);
 });
 
