@@ -448,6 +448,42 @@ test('a contract picked while form A is being saved is not lost when the save fi
   await expect(page.locator(`input[value="${contract.institutionName}"]`)).toBeVisible();
 });
 
+test('leaving form A while a picked contract loads leaves nothing behind for the next form', async ({
+  page,
+  network,
+}) => {
+  network.use(
+    getGetApplicationFormAContextMockHandler({
+      ...formOptions(),
+      historicalContracts: [
+        {
+          id: applicationId,
+          category: 'domestic',
+          institutionName: 'Instytut Morski',
+          institutionUnit: 'Zakład Oceanografii',
+          institutionLocalization: 'Gdynia',
+          description: 'Wspólne pomiary',
+          scans: [],
+        },
+      ],
+    }),
+    getGetHistoricalContractScansMockHandler(() => new Promise(() => {}))
+  );
+  const home = page.getByRole('link', { name: 'Portal rejsów badawczych R/V Oceanograf' });
+  await page.goto(formA);
+  await page.getByRole('combobox', { name: 'Dodaj historyczną umowę' }).click();
+  await page.getByRole('option', { name: /Instytut Morski/ }).click();
+  await home.click();
+  await page.getByRole('button', { name: 'Opuść bez zapisywania' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByText(/skan/i)).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Wyślij', exact: true })).toBeEnabled();
+  await home.click();
+  await expect(page).toHaveURL('/');
+});
+
 test('a new application can be created as an incomplete draft with a note', async ({ page, network, requests }) => {
   network.use(getCreateApplicationMockHandler());
   await page.goto('/applications/new');

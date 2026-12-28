@@ -1,4 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { CancelledError, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { getGetHistoricalContractScansSuspenseQueryOptions } from '@/api/generated/endpoints/applications.gen';
 import { getErrorMessage } from '@/api/errors';
 import { mapContractToValues } from '@/features/applications/schemas/formA.schema';
@@ -20,6 +21,12 @@ export function ContractsSection({ context }: { context: FormCViewModel }) {
   const form = useTypedAppFormContext({ defaultValues: formCDefaultValues });
   const queryClient = useQueryClient();
   const { isReadonly, formAInitValues } = context;
+
+  // Scans still loading for a form the user has left or stopped editing must not hold up the next one.
+  useEffect(
+    () => () => void queryClient.cancelQueries({ queryKey: ['applications', 'contracts'] }),
+    [queryClient, isReadonly]
+  );
 
   function getColumns(): ColumnDef<ContractValues>[] {
     return [
@@ -181,6 +188,7 @@ export function ContractsSection({ context }: { context: FormCViewModel }) {
                               networkMode: 'always',
                             });
                           } catch (error) {
+                            if (error instanceof CancelledError) return;
                             toast.error(getErrorMessage(error, 'Nie udało się wczytać skanów umowy'));
                             return;
                           } finally {
