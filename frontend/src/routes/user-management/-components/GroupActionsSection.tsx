@@ -141,15 +141,16 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
       return;
     }
 
+    setIsSaving(true);
     if (assignmentWarning === undefined) {
       const items = await findActiveAssignments(usersToUnAccept);
       if (items?.length !== 0) {
         setAssignmentWarning(items);
+        setIsSaving(false);
         return;
       }
     }
 
-    setIsSaving(true);
     const promises = usersToUnAccept.map((user) => unAcceptUserMutation.mutateAsync({ userId: user.id }));
     const results = await Promise.allSettled(promises);
     const failedCount = results.filter((result) => result.status === 'rejected').length;
