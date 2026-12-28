@@ -103,7 +103,10 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
     const failedCount = results.filter((result) => result.status === 'rejected').length;
 
     if (failedCount < usersToAccept.length) {
-      await refreshUserQueries(queryClient, includesOwnAccount);
+      await refreshUserQueries(
+        queryClient,
+        usersToAccept.some((user) => user.id === currentUser?.id)
+      );
     }
 
     if (failedCount === 0) {
