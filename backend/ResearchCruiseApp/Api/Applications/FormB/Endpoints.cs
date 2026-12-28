@@ -59,23 +59,7 @@ public static class FormBEndpoints
             .IncludeFormB()
             .IncludeFormBContent()
             .IncludeCruise();
-        var read = await dbContext.ReadOneRevision(
-            () =>
-                query.SingleOrDefaultAsync(
-                    application => application.Id == applicationId,
-                    cancellationToken
-                ),
-            async application =>
-                application is not null
-                && !application.RowVersion.Matches(
-                    (
-                        await dbContext
-                            .CruiseApplications.Where(current => current.Id == applicationId)
-                            .Select(current => current.RowVersion)
-                            .SingleOrDefaultAsync(cancellationToken)
-                    )?.ToRevision()
-                )
-        );
+        var read = await dbContext.ReadOneRevision(query, applicationId, cancellationToken);
         if (!read.IsSuccess)
             return read.Error!.ToProblemHttpResult();
 

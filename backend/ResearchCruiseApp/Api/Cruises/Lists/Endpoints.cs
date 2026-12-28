@@ -44,13 +44,13 @@ public static class ListsEndpoints
     )
     {
         var visibilityFilter = await userPermissionVerifier.GetCruiseVisibilityFilter();
-        var applicationScope = await userPermissionVerifier.GetApplicationVisibilityScope();
+        var isVisible = await userPermissionVerifier.GetApplicationVisibilityFilter();
         var visible = dbContext.Cruises.AsNoTracking().Where(visibilityFilter);
         var read = await dbContext.ReadOneRevision(
             () =>
                 visible
                     .AsSplitQuery()
-                    .Select(CruiseResponse.BuildProjection(applicationScope))
+                    .Select(CruiseResponse.BuildProjection(isVisible))
                     .ToListAsync(cancellationToken),
             async rows =>
                 !rows.Select(cruise => cruise.RowVersion.ToRevision())
@@ -89,7 +89,7 @@ public static class ListsEndpoints
     )
     {
         var visibilityFilter = await userPermissionVerifier.GetCruiseVisibilityFilter();
-        var applicationScope = await userPermissionVerifier.GetApplicationVisibilityScope();
+        var isVisible = await userPermissionVerifier.GetApplicationVisibilityFilter();
         var visible = dbContext
             .Cruises.AsNoTracking()
             .Where(visibilityFilter)
@@ -98,7 +98,7 @@ public static class ListsEndpoints
             () =>
                 visible
                     .AsSplitQuery()
-                    .Select(CruiseResponse.BuildProjection(applicationScope))
+                    .Select(CruiseResponse.BuildProjection(isVisible))
                     .SingleOrDefaultAsync(cancellationToken),
             async row =>
                 row is not null

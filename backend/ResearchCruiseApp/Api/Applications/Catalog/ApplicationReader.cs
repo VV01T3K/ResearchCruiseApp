@@ -40,51 +40,31 @@ internal class ApplicationReader(
         HasFormA = application.FormA != null,
         HasFormB = application.FormB != null,
         HasFormC = application.FormC != null,
-        FormAYear = application.FormA != null ? application.FormA.Year : null,
-        CruiseManagerId =
-            application.FormA != null ? application.FormA.CruiseManagerId : (Guid?)null,
-        DeputyManagerId =
-            application.FormA != null ? application.FormA.DeputyManagerId : (Guid?)null,
-        CruiseHours = application.FormA != null ? application.FormA.CruiseHours : null,
-        AcceptablePeriodBeg =
-            application.FormA != null ? application.FormA.AcceptablePeriodBeg : null,
-        AcceptablePeriodEnd =
-            application.FormA != null ? application.FormA.AcceptablePeriodEnd : null,
-        OptimalPeriodBeg = application.FormA != null ? application.FormA.OptimalPeriodBeg : null,
-        OptimalPeriodEnd = application.FormA != null ? application.FormA.OptimalPeriodEnd : null,
-        PrecisePeriodStart =
-            application.FormA != null ? application.FormA.PrecisePeriodStart : null,
-        PrecisePeriodEnd = application.FormA != null ? application.FormA.PrecisePeriodEnd : null,
-        UgUnitsPoints = application.FormA != null ? application.FormA.UgUnitsPoints : null,
-        ResearchTaskPoints =
-            application.FormA != null
-                ? application.FormA.FormAResearchTasks.Sum(task => (long)task.Points)
-                : 0L,
-        ContractsPoints =
-            application.FormA != null
-                ? application.FormA.FormAContracts.Sum(contract => (long)contract.Points)
-                : 0L,
-        PublicationsPoints =
-            application.FormA != null
-                ? application.FormA.FormAPublications.Sum(publication => (long)publication.Points)
-                : 0L,
-        SpubTasksPoints =
-            application.FormA != null
-                ? application.FormA.FormASpubTasks.Sum(task => (long)task.Points)
-                : 0L,
+        FormAYear = application.FormA!.Year,
+        CruiseManagerId = (Guid?)application.FormA!.CruiseManagerId,
+        DeputyManagerId = (Guid?)application.FormA!.DeputyManagerId,
+        CruiseHours = application.FormA!.CruiseHours,
+        AcceptablePeriodBeg = application.FormA!.AcceptablePeriodBeg,
+        AcceptablePeriodEnd = application.FormA!.AcceptablePeriodEnd,
+        OptimalPeriodBeg = application.FormA!.OptimalPeriodBeg,
+        OptimalPeriodEnd = application.FormA!.OptimalPeriodEnd,
+        PrecisePeriodStart = application.FormA!.PrecisePeriodStart,
+        PrecisePeriodEnd = application.FormA!.PrecisePeriodEnd,
+        UgUnitsPoints = application.FormA!.UgUnitsPoints,
+        OtherPoints =
+            application.FormA!.FormAResearchTasks.Sum(task => (long)task.Points)
+            + application.FormA!.FormAContracts.Sum(contract => (long)contract.Points)
+            + application.FormA!.FormAPublications.Sum(publication => (long)publication.Points)
+            + application.FormA!.FormASpubTasks.Sum(task => (long)task.Points),
         FinancingAmounts = application
             .FormA!.FormAResearchTasks.Select(task => task.ResearchTask.FinancingAmount)
             .ToList(),
-        CruiseStartDate = application.Cruise != null ? application.Cruise.StartDate : null,
-        CruiseEndDate = application.Cruise != null ? application.Cruise.EndDate : null,
-        EffectsCount =
-            application.FormC != null ? application.FormC.ResearchTaskEffects.Count() : 0,
-        DoneEffectsCount =
-            application.FormC != null
-                ? application.FormC.ResearchTaskEffects.Count(effect =>
-                    effect.Done.ToLower() == "true"
-                )
-                : 0,
+        CruiseStartDate = application.Cruise!.StartDate,
+        CruiseEndDate = application.Cruise!.EndDate,
+        EffectsCount = application.FormC!.ResearchTaskEffects.Count(),
+        DoneEffectsCount = application.FormC!.ResearchTaskEffects.Count(effect =>
+            effect.Done.ToLower() == "true"
+        ),
     };
 #pragma warning restore CA1304, CA1311, CA1862
 
@@ -174,13 +154,10 @@ internal class ApplicationReader(
         };
 
         AddManagers(application.CruiseManagerId, application.DeputyManagerId, dto, managers);
-        dto.Points = application.HasFormA
-            ? application.ResearchTaskPoints
-                + application.ContractsPoints
-                + int.Parse(application.UgUnitsPoints!, CultureInfo.InvariantCulture)
-                + application.PublicationsPoints
-                + application.SpubTasksPoints
-            : 0;
+        dto.Points = ApplicationScoringService.GetPointsSum(
+            application.UgUnitsPoints,
+            application.OtherPoints
+        );
         AddEffectsDoneRate(application, dto);
         AddCruiseDays(dto);
 
@@ -331,7 +308,7 @@ internal class ApplicationReader(
         CruiseApplicationSummary dto
     )
     {
-        if (!application.HasFormC || application.EffectsCount == 0)
+        if (application.EffectsCount == 0)
             return;
 
         dto.EffectsDoneRate =
@@ -390,10 +367,7 @@ internal sealed class ApplicationSummaryRow
     public DateTime? PrecisePeriodStart { get; init; }
     public DateTime? PrecisePeriodEnd { get; init; }
     public string? UgUnitsPoints { get; init; }
-    public long ResearchTaskPoints { get; init; }
-    public long ContractsPoints { get; init; }
-    public long PublicationsPoints { get; init; }
-    public long SpubTasksPoints { get; init; }
+    public long OtherPoints { get; init; }
     public List<string?> FinancingAmounts { get; init; } = [];
     public string? CruiseStartDate { get; init; }
     public string? CruiseEndDate { get; init; }

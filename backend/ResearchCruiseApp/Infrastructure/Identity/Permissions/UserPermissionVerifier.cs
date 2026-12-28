@@ -5,12 +5,6 @@ using ResearchCruiseApp.Infrastructure.Identity.Contracts;
 
 namespace ResearchCruiseApp.Infrastructure.Identity.Permissions;
 
-internal readonly record struct ApplicationVisibilityScope(
-    Guid? CurrentUserId,
-    bool CanViewAny,
-    bool CanViewOthers
-);
-
 internal class UserPermissionVerifier(
     IdentityService identityService,
     CurrentUserService currentUserService
@@ -20,20 +14,16 @@ internal class UserPermissionVerifier(
     private Func<CruiseApplication, bool>? _canViewApplication;
     private Expression<Func<Cruise, bool>>? _cruiseVisibility;
     private Func<Cruise, bool>? _canViewCruise;
-    private IList<string>? _currentUserRoles;
-
-    private async Task<IList<string>> GetCurrentUserRoles() =>
-        _currentUserRoles ??= await identityService.GetCurrentUserRoleNames();
 
     public async Task<bool> CanCurrentUserAssignRole(string roleName)
     {
-        var currentUserRoles = await GetCurrentUserRoles();
+        var currentUserRoles = await identityService.GetCurrentUserRoleNames();
         return RolePermissionPolicy.CanAssignRole(currentUserRoles, roleName);
     }
 
     public async Task<bool> CanCurrentUserAccess(Guid otherUserId)
     {
-        var currentUserRoles = await GetCurrentUserRoles();
+        var currentUserRoles = await identityService.GetCurrentUserRoleNames();
 
         var otherUserRoles = await identityService.GetUserRolesNames(otherUserId);
         return RolePermissionPolicy.CanAccessUser(currentUserRoles, otherUserRoles);
@@ -41,7 +31,7 @@ internal class UserPermissionVerifier(
 
     public async Task<List<UserDto>> FilterAccessibleUsers(IEnumerable<UserDto> users)
     {
-        var currentUserRoles = await GetCurrentUserRoles();
+        var currentUserRoles = await identityService.GetCurrentUserRoleNames();
         return users
             .Where(user => RolePermissionPolicy.CanAccessUser(currentUserRoles, user.Roles))
             .ToList();
@@ -53,34 +43,23 @@ internal class UserPermissionVerifier(
         return _canViewApplication(cruiseApplication);
     }
 
-    internal async Task<ApplicationVisibilityScope> GetApplicationVisibilityScope()
+    public async Task<Expression<Func<CruiseApplication, bool>>> GetApplicationVisibilityFilter()
     {
-        var currentUserRoles = await GetCurrentUserRoles();
+        if (_applicationVisibility is not null)
+            return _applicationVisibility;
+
+        var currentUserRoles = await identityService.GetCurrentUserRoleNames();
         var currentUserId = currentUserService.GetId();
 
         if (currentUserId is null || currentUserRoles.All(role => role == RoleName.Guest))
-            return new ApplicationVisibilityScope(null, false, false);
+            return _applicationVisibility = application => false;
 
         var canViewOthers =
             currentUserRoles.Contains(RoleName.Administrator)
             || currentUserRoles.Contains(RoleName.Shipowner)
             || currentUserRoles.Contains(RoleName.ShipCrew);
 
-        return new ApplicationVisibilityScope(currentUserId, true, canViewOthers);
-    }
-
-    public async Task<Expression<Func<CruiseApplication, bool>>> GetApplicationVisibilityFilter()
-    {
-        if (_applicationVisibility is not null)
-            return _applicationVisibility;
-
-        var scope = await GetApplicationVisibilityScope();
-        if (!scope.CanViewAny)
-            return _applicationVisibility = application => false;
-
-        var currentUserId = scope.CurrentUserId;
-        var canViewOthers = scope.CanViewOthers;
-
+        // One rule serves both database queries and checks on already-loaded applications.
         return _applicationVisibility = application =>
             (canViewOthers && application.Status != CruiseApplicationStatus.Draft)
             || (
@@ -103,7 +82,7 @@ internal class UserPermissionVerifier(
         if (_cruiseVisibility is not null)
             return _cruiseVisibility;
 
-        var currentUserRoles = await GetCurrentUserRoles();
+        var currentUserRoles = await identityService.GetCurrentUserRoleNames();
         var currentUserId = currentUserService.GetId();
 
         if (currentUserId is null)
@@ -131,7 +110,7 @@ internal class UserPermissionVerifier(
 
     public async Task<bool> CanCurrentUserAddForm(CruiseApplication cruiseApplication)
     {
-        var currentUserRoles = await GetCurrentUserRoles();
+        var currentUserRoles = await identityService.GetCurrentUserRoleNames();
 
         if (cruiseApplication.FormA is null)
             return false;
@@ -161,7 +140,7 @@ internal class UserPermissionVerifier(
     public async Task<bool> CanCurrentUserViewForm(CruiseApplication cruiseApplication)
     {
         var currentUserId = currentUserService.GetId();
-        var currentUserRoles = await GetCurrentUserRoles();
+        var currentUserRoles = await identityService.GetCurrentUserRoleNames();
         var cruiseManagerId = cruiseApplication.FormA?.CruiseManagerId;
         var deputyManagerId = cruiseApplication.FormA?.DeputyManagerId;
 
@@ -188,7 +167,7 @@ internal class UserPermissionVerifier(
 
     public async Task<bool> CanUserDeactivate(Guid otherUserId)
     {
-        var currentUserRoles = await GetCurrentUserRoles();
+        var currentUserRoles = await identityService.GetCurrentUserRoleNames();
         var currentUserId = currentUserService.GetId();
 
         if (currentUserRoles.Contains(RoleName.Administrator))
@@ -207,7 +186,7 @@ internal class UserPermissionVerifier(
 
     public async Task<bool> CanUserDeleteOtherUsers(Guid otherUserId)
     {
-        var currentUserRoles = await GetCurrentUserRoles();
+        var currentUserRoles = await identityService.GetCurrentUserRoleNames();
 
         var otherUserRoles = await identityService.GetUserRolesNames(otherUserId);
         return RolePermissionPolicy.CanDeleteUser(currentUserRoles, otherUserRoles);

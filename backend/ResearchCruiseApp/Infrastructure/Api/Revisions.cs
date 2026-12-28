@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 using ResearchCruiseApp.Domain;
+using ResearchCruiseApp.Domain.Entities;
 using ResearchCruiseApp.Infrastructure.Persistence;
 
 namespace ResearchCruiseApp.Infrastructure.Api;
@@ -18,6 +20,30 @@ public static class Revisions
 
     public static ProblemHttpResult StaleRevision() =>
         Error.Conflict(StaleMessage).ToProblemHttpResult();
+
+    internal static Task<Result<CruiseApplication?>> ReadOneRevision(
+        this ApplicationDbContext dbContext,
+        IQueryable<CruiseApplication> query,
+        Guid applicationId,
+        CancellationToken cancellationToken
+    ) =>
+        dbContext.ReadOneRevision(
+            () =>
+                query.SingleOrDefaultAsync(
+                    application => application.Id == applicationId,
+                    cancellationToken
+                ),
+            async application =>
+                application is not null
+                && !application.RowVersion.Matches(
+                    (
+                        await dbContext
+                            .CruiseApplications.Where(current => current.Id == applicationId)
+                            .Select(current => current.RowVersion)
+                            .SingleOrDefaultAsync(cancellationToken)
+                    )?.ToRevision()
+                )
+        );
 
     // Split queries run outside a transaction, so reread when a save lands between them.
     internal static async Task<Result<T>> ReadOneRevision<T>(

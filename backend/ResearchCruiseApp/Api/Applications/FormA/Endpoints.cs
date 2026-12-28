@@ -103,23 +103,7 @@ public static class FormAEndpoints
             .IncludeFormAContent()
             .IncludeFormAResearchAreaFiles()
             .IncludeFormAContractFiles();
-        var read = await dbContext.ReadOneRevision(
-            () =>
-                query.SingleOrDefaultAsync(
-                    application => application.Id == applicationId,
-                    cancellationToken
-                ),
-            async application =>
-                application is not null
-                && !application.RowVersion.Matches(
-                    (
-                        await dbContext
-                            .CruiseApplications.Where(current => current.Id == applicationId)
-                            .Select(current => current.RowVersion)
-                            .SingleOrDefaultAsync(cancellationToken)
-                    )?.ToRevision()
-                )
-        );
+        var read = await dbContext.ReadOneRevision(query, applicationId, cancellationToken);
         if (!read.IsSuccess)
             return read.Error!.ToProblemHttpResult();
 
@@ -237,13 +221,7 @@ public static class FormAEndpoints
             .Select(cruise => new { cruise.StartDate, cruise.EndDate })
             .ToListAsync(cancellationToken);
         var blockades = blockingCruises
-            .Select(cruise =>
-                PlanningEndpoints.TryParseUtc(cruise.StartDate, out var start)
-                && PlanningEndpoints.TryParseUtc(cruise.EndDate, out var end)
-                && start <= end
-                    ? ((DateTime Start, DateTime End)?)(start, end)
-                    : null
-            )
+            .Select(cruise => PlanningEndpoints.ParsePeriod(cruise.StartDate, cruise.EndDate))
             .OfType<(DateTime Start, DateTime End)>();
 
         return CruiseWindowAvailability.HasNoFreeWindow(

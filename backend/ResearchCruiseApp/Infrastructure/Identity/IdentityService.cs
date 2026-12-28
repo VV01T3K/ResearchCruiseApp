@@ -84,19 +84,7 @@ internal class IdentityService(
 
     public async Task<List<UserDto>> GetAllUsersDtos(CancellationToken cancellationToken)
     {
-        var users = await userManager
-            .Users.AsNoTracking()
-            .Select(user => new
-            {
-                user.Id,
-                user.UserName,
-                user.Email,
-                user.FirstName,
-                user.LastName,
-                user.EmailConfirmed,
-                user.Accepted,
-            })
-            .ToListAsync(cancellationToken);
+        var users = await userManager.Users.AsNoTracking().ToListAsync(cancellationToken);
         var userRoles = await (
             from userRole in dbContext.UserRoles.AsNoTracking()
             join role in dbContext.Roles.AsNoTracking() on userRole.RoleId equals role.Id
@@ -108,16 +96,11 @@ internal class IdentityService(
         );
 
         return users
-            .Select(user => new UserDto
+            .Select(user =>
             {
-                Id = Guid.Parse(user.Id),
-                UserName = user.UserName ?? string.Empty,
-                Email = user.Email ?? string.Empty,
-                FirstName = user.FirstName,
-                LastName = user.LastName,
-                EmailConfirmed = user.EmailConfirmed,
-                Accepted = user.Accepted,
-                Roles = rolesByUserId[user.Id].ToList(),
+                var userDto = UserMappings.ToUserDto(user);
+                userDto.Roles = rolesByUserId[user.Id].ToList();
+                return userDto;
             })
             .ToList();
     }
@@ -134,35 +117,18 @@ internal class IdentityService(
         if (userIds.Count == 0)
             return [];
 
-        var users = await userManager
+        return await userManager
             .Users.AsNoTracking()
             .Where(user => userIds.Contains(user.Id))
-            .Select(user => new
-            {
-                user.Id,
-                user.Email,
-                user.FirstName,
-                user.LastName,
-            })
-            .ToListAsync(cancellationToken);
-
-        return users.ToDictionary(
-            user => Guid.Parse(user.Id),
-            user => new CruiseManagerOptionDto
-            {
-                Id = Guid.Parse(user.Id),
-                Email = user.Email ?? string.Empty,
-                FirstName = user.FirstName,
-                LastName = user.LastName,
-            }
-        );
+            .Select(UserMappings.ToCruiseManagerOptionDto)
+            .ToDictionaryAsync(user => user.Id, cancellationToken);
     }
 
     public async Task<List<CruiseManagerOptionDto>> GetAllCruiseManagersDtos(
         CancellationToken cancellationToken
     )
     {
-        var users = await dbContext
+        return await dbContext
             .Users.AsNoTracking()
             .Where(user =>
                 user.Accepted
@@ -175,24 +141,8 @@ internal class IdentityService(
                     select userRole
                 ).Any()
             )
-            .Select(user => new
-            {
-                user.Id,
-                user.Email,
-                user.FirstName,
-                user.LastName,
-            })
+            .Select(UserMappings.ToCruiseManagerOptionDto)
             .ToListAsync(cancellationToken);
-
-        return users
-            .Select(user => new CruiseManagerOptionDto
-            {
-                Id = Guid.Parse(user.Id),
-                Email = user.Email ?? string.Empty,
-                FirstName = user.FirstName,
-                LastName = user.LastName,
-            })
-            .ToList();
     }
 
     public async Task<bool> IsActiveWithAnyRole(
@@ -283,9 +233,6 @@ internal class IdentityService(
         identityResult = await userManager.AddToRoleAsync(user, roleName);
         if (!identityResult.Succeeded)
             return identityResult.ToApplicationResult();
-
-        if (Guid.TryParse(user.Id, out var createdUserId))
-            _accessCache.Remove(createdUserId);
 
         var emailConfirmationCode = await CreateEmailConfirmationCode(user);
         await emailSender.SendEmailConfirmationEmail(
@@ -509,8 +456,7 @@ internal class IdentityService(
             if (!deleteResult.Succeeded)
                 return deleteResult.ToApplicationResult().Error!;
 
-            if (Guid.TryParse(existingUser.Id, out var deletedUserId))
-                _accessCache.Remove(deletedUserId);
+            ForgetAccessStates();
         }
 
         var result = await CreateUserWithRoles(email, firstName, lastName, password, [roleName]);

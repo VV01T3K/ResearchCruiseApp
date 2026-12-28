@@ -157,7 +157,7 @@ public static class PlanningEndpoints
 
         return cruises
             .Where(cruise =>
-                ParsePeriod(cruise) is var (start, end)
+                ParsePeriod(cruise.StartDate, cruise.EndDate) is var (start, end)
                 && start < new DateTime(year + 1, 1, 1)
                 && end > new DateTime(year, 1, 1)
             )
@@ -214,10 +214,8 @@ public static class PlanningEndpoints
             timeZone
         );
 
-    internal static (DateTime Start, DateTime End)? ParsePeriod(DomainCruise cruise) =>
-        TryParseUtc(cruise.StartDate, out var start)
-        && TryParseUtc(cruise.EndDate, out var end)
-        && start <= end
+    internal static (DateTime Start, DateTime End)? ParsePeriod(string startDate, string endDate) =>
+        TryParseUtc(startDate, out var start) && TryParseUtc(endDate, out var end) && start <= end
             ? (start, end)
             : null;
 

@@ -236,39 +236,16 @@ public static class PublicationsEndpoints
             .Distinct()
             .ToList();
 
-        var referencedByFormA = await dbContext
-            .FormAPublications.AsNoTracking()
-            .Where(formAPublication => publicationIds.Contains(formAPublication.Publication.Id))
-            .Select(formAPublication => formAPublication.Publication.Id)
-            .Distinct()
-            .ToHashSetAsync(cancellationToken);
-
-        var referencedByOtherUsers = await dbContext
-            .UserPublications.AsNoTracking()
-            .Where(userPublication =>
-                publicationIds.Contains(userPublication.Publication.Id)
-                && userPublication.UserId != currentUserId.Value
+        var unusedPublications = await dbContext
+            .Publications.Where(publication =>
+                publicationIds.Contains(publication.Id)
+                && !publication.FormAPublications.Any()
+                && publication.UserPublications.All(other => other.UserId == currentUserId.Value)
             )
-            .Select(userPublication => userPublication.Publication.Id)
-            .Distinct()
-            .ToHashSetAsync(cancellationToken);
+            .ToListAsync(cancellationToken);
 
         dbContext.UserPublications.RemoveRange(userPublications);
-
-        foreach (
-            var publication in userPublications
-                .Select(userPublication => userPublication.Publication)
-                .DistinctBy(publication => publication.Id)
-        )
-        {
-            if (
-                !referencedByFormA.Contains(publication.Id)
-                && !referencedByOtherUsers.Contains(publication.Id)
-            )
-            {
-                dbContext.Publications.Remove(publication);
-            }
-        }
+        dbContext.Publications.RemoveRange(unusedPublications);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();
