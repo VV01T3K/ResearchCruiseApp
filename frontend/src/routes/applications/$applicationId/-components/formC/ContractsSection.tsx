@@ -24,7 +24,7 @@ export function ContractsSection({ context }: { context: FormCViewModel }) {
 
   // Scans still loading for a form the user has left or stopped editing must not hold up the next one.
   useEffect(
-    () => () => void queryClient.cancelQueries({ queryKey: ['applications', 'contracts'] }),
+    () => () => void queryClient.cancelQueries({ queryKey: ['applications', 'contracts'] }, { silent: true }),
     [queryClient, isReadonly]
   );
 
