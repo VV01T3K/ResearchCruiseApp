@@ -84,25 +84,33 @@ internal class IdentityService(
 
     public async Task<List<UserDto>> GetAllUsersDtos(CancellationToken cancellationToken)
     {
-        var users = await userManager.Users.AsNoTracking().ToListAsync(cancellationToken);
+        var users = await userManager
+            .Users.AsNoTracking()
+            .Select(user => new UserDto
+            {
+                Id = Guid.Parse(user.Id),
+                UserName = user.UserName ?? string.Empty,
+                Email = user.Email ?? string.Empty,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                EmailConfirmed = user.EmailConfirmed,
+                Accepted = user.Accepted,
+            })
+            .ToListAsync(cancellationToken);
         var userRoles = await (
             from userRole in dbContext.UserRoles.AsNoTracking()
             join role in dbContext.Roles.AsNoTracking() on userRole.RoleId equals role.Id
             select new { userRole.UserId, role.Name }
         ).ToListAsync(cancellationToken);
         var rolesByUserId = userRoles.ToLookup(
-            userRole => userRole.UserId,
+            userRole => Guid.Parse(userRole.UserId),
             userRole => userRole.Name!
         );
 
-        return users
-            .Select(user =>
-            {
-                var userDto = UserMappings.ToUserDto(user);
-                userDto.Roles = rolesByUserId[user.Id].ToList();
-                return userDto;
-            })
-            .ToList();
+        foreach (var user in users)
+            user.Roles = rolesByUserId[user.Id].ToList();
+
+        return users;
     }
 
     public async Task<Dictionary<Guid, CruiseManagerOptionDto>> GetCruiseManagerOptionsByIds(
