@@ -34,41 +34,25 @@ export const queryClient = new QueryClient({
       mutation.meta?.onAccepted?.();
       const invalidates = mutation.meta?.invalidates;
       if (invalidates === false) return;
-      const isRequired = (query: Query) => query.observers.some((observer) => observer.options.suspense);
-      const shouldAwait = mutation.meta?.awaitRefetch !== false;
-
-      if (Array.isArray(invalidates)) {
-        const includesCurrentUser = invalidates.some((key) => hashKey(key) === currentUserQueryHash);
-        const isAllowed = (query: Query) => includesCurrentUser || query.queryHash !== currentUserQueryHash;
-        if (!shouldAwait) {
-          for (const queryKey of invalidates) {
-            void queryClient.invalidateQueries({ queryKey, predicate: isAllowed });
-          }
-          return;
-        }
-        for (const queryKey of invalidates) {
-          void queryClient.invalidateQueries({
-            queryKey,
-            predicate: (query) => isAllowed(query) && !isRequired(query),
-          });
-        }
-        return Promise.all(
-          invalidates.map((queryKey) =>
+      const queryKeys: readonly (QueryKey | undefined)[] = Array.isArray(invalidates) ? invalidates : [undefined];
+      // The signed-in user is refetched only by mutations that name it.
+      const includesCurrentUser = queryKeys.some((key) => key && hashKey(key) === currentUserQueryHash);
+      const invalidate = (matches: (query: Query) => boolean) =>
+        Promise.all(
+          queryKeys.map((queryKey) =>
             queryClient.invalidateQueries({
               queryKey,
-              predicate: (query) => isAllowed(query) && isRequired(query),
+              predicate: (query) => (includesCurrentUser || query.queryHash !== currentUserQueryHash) && matches(query),
             })
           )
         );
-      }
-
-      const isAllowed = (query: Query) => query.queryHash !== currentUserQueryHash;
-      if (!shouldAwait) {
-        void queryClient.invalidateQueries({ predicate: isAllowed });
+      if (mutation.meta?.awaitRefetch === false) {
+        void invalidate(() => true);
         return;
       }
-      void queryClient.invalidateQueries({ predicate: (query) => isAllowed(query) && !isRequired(query) });
-      return queryClient.invalidateQueries({ predicate: (query) => isAllowed(query) && isRequired(query) });
+      const isRequired = (query: Query) => query.observers.some((observer) => observer.options.suspense);
+      void invalidate((query) => !isRequired(query));
+      return invalidate(isRequired);
     },
     onError: (error, _variables, _context, mutation) => {
       if (!mutation.meta?.skipsErrorReport) captureMutationFailure(error, mutation.options.mutationKey);

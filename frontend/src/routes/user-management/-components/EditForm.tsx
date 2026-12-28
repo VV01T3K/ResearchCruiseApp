@@ -24,12 +24,8 @@ import { trackFormSubmit } from '@/integrations/sentry/client';
 import { navigateToFirstError } from '@/integrations/tanstack/form/errors';
 import { getRoleLabel, Role } from '@/integrations/auth/types';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
-import { getGetApplicationsQueryKey } from '@/api/generated/endpoints/applications.gen';
-import { getGetCruisesQueryKey } from '@/api/generated/endpoints/cruises.gen';
 import {
-  getGetAvailableCruiseManagersQueryKey,
   getGetCurrentUserQueryKey,
-  getGetUsersQueryKey,
   useAcceptUser,
   useCreateUser,
   useDeactivateUser,
@@ -39,6 +35,7 @@ import {
 } from '@/api/generated/endpoints/users.gen';
 import { useRequestPasswordReset } from '@/api/generated/endpoints/auth.gen';
 import { getProblemDetail } from '@/api/errors';
+import { refreshUserQueries, userQueryKeys } from './refreshUserQueries';
 import { AssignmentsWarning, findActiveAssignments, type UserAssignments } from './AssignmentsWarning';
 
 const editingRoles: string[] = [Role.Administrator, Role.ShipOwner, Role.CruiseManager];
@@ -100,30 +97,11 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
 
   const [passwordResetSent, setPasswordResetSent] = React.useState(false);
 
-  const sharedUserInvalidationKeys = [
-    getGetUsersQueryKey(),
-    getGetAvailableCruiseManagersQueryKey(),
-    getGetApplicationsQueryKey(),
-    getGetCruisesQueryKey(),
-  ] as const;
-
-  const userMutationInvalidationKeys = isOwnAccount
-    ? [...sharedUserInvalidationKeys, getGetCurrentUserQueryKey()]
-    : [...sharedUserInvalidationKeys];
-
-  function invalidateUserQueries() {
-    void queryClient.invalidateQueries({ queryKey: getGetAvailableCruiseManagersQueryKey() });
-    void queryClient.invalidateQueries({ queryKey: getGetApplicationsQueryKey() });
-    void queryClient.invalidateQueries({ queryKey: getGetCruisesQueryKey() });
-    if (isOwnAccount) {
-      void queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey(), exact: true });
-    }
-    return queryClient.invalidateQueries({ queryKey: getGetUsersQueryKey(), exact: true });
-  }
+  const ownUserQueryKeys = isOwnAccount ? [...userQueryKeys, getGetCurrentUserQueryKey()] : userQueryKeys;
 
   const addNewUserMutation = useCreateUser({
     mutation: {
-      meta: { invalidates: sharedUserInvalidationKeys },
+      meta: { invalidates: userQueryKeys },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas dodawania użytkownika')),
     },
   });
@@ -141,19 +119,19 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
   });
   const deleteUserMutation = useDeleteUser({
     mutation: {
-      meta: { invalidates: sharedUserInvalidationKeys },
+      meta: { invalidates: userQueryKeys },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas usuwania użytkownika')),
     },
   });
   const acceptUserMutation = useAcceptUser({
     mutation: {
-      meta: { invalidates: userMutationInvalidationKeys },
+      meta: { invalidates: ownUserQueryKeys },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas akceptacji użytkownika')),
     },
   });
   const unAcceptUserMutation = useDeactivateUser({
     mutation: {
-      meta: { invalidates: userMutationInvalidationKeys },
+      meta: { invalidates: ownUserQueryKeys },
       onError: (error) =>
         setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas cofania akceptacji użytkownika')),
     },
@@ -211,12 +189,12 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
             await replaceUserRoleMutation.mutateAsync({ userId: user.id, data: { roleName: value.role } });
             mutated = true;
           }
-          await invalidateUserQueries();
+          await refreshUserQueries(queryClient, isOwnAccount);
           toast.dismiss(loading);
           close();
           toast.success('Zaktualizowano użytkownika');
         } catch (err) {
-          if (mutated) void invalidateUserQueries();
+          if (mutated) void refreshUserQueries(queryClient, isOwnAccount);
           toast.dismiss(loading);
           console.error(err);
           toast.error('Nie udało się edytować użytkownika. Sprawdź, czy wszystkie pola są wypełnione poprawnie.');

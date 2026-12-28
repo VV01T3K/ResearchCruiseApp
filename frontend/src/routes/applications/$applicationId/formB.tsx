@@ -85,16 +85,17 @@ function FormBPage() {
   });
   const saving = useSaveTracking();
   const applicationQueryKey = getGetApplicationQueryKey(applicationId);
+  const savedFormQueryKeys = [
+    applicationQueryKey,
+    applicationsInfiniteQueryKeyPrefix,
+    getGetApplicationsForCruisePlanningQueryKey(),
+  ];
   const updateMutation = useUpdateApplicationFormB({
     mutation: {
       meta: {
         handlesError: true,
         onAccepted: saving.onAccepted,
-        invalidates: [
-          applicationQueryKey,
-          applicationsInfiniteQueryKeyPrefix,
-          getGetApplicationsForCruisePlanningQueryKey(),
-        ],
+        invalidates: savedFormQueryKeys,
       },
     },
   });
@@ -102,11 +103,7 @@ function FormBPage() {
     mutation: {
       meta: {
         handlesError: true,
-        invalidates: [
-          applicationQueryKey,
-          applicationsInfiniteQueryKeyPrefix,
-          getGetApplicationsForCruisePlanningQueryKey(),
-        ],
+        invalidates: savedFormQueryKeys,
       },
     },
   });

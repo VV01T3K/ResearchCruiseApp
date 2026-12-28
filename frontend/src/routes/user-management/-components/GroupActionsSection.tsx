@@ -9,17 +9,9 @@ import { Role } from '@/integrations/auth/types';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
 import { plural } from '@/lib/plural';
 import type { UserResponse } from '@/api/generated/schemas';
-import { getGetApplicationsQueryKey } from '@/api/generated/endpoints/applications.gen';
-import { getGetCruisesQueryKey } from '@/api/generated/endpoints/cruises.gen';
-import {
-  getGetAvailableCruiseManagersQueryKey,
-  getGetCurrentUserQueryKey,
-  getGetUsersQueryKey,
-  useAcceptUser,
-  useDeactivateUser,
-  useDeleteUser,
-} from '@/api/generated/endpoints/users.gen';
+import { useAcceptUser, useDeactivateUser, useDeleteUser } from '@/api/generated/endpoints/users.gen';
 import { getProblemDetail } from '@/api/errors';
+import { refreshUserQueries } from './refreshUserQueries';
 import { AssignmentsWarning, findActiveAssignments, type UserAssignments } from './AssignmentsWarning';
 
 type Props = {
@@ -38,16 +30,6 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
   const [submitError, setSubmitError] = React.useState<string | undefined>(undefined);
   const [assignmentWarning, setAssignmentWarning] = React.useState<UserAssignments[] | null>();
   const [isSaving, setIsSaving] = React.useState(false);
-
-  function invalidateAfterBatch(affectedUserIds: string[]) {
-    void queryClient.invalidateQueries({ queryKey: getGetAvailableCruiseManagersQueryKey() });
-    void queryClient.invalidateQueries({ queryKey: getGetApplicationsQueryKey() });
-    void queryClient.invalidateQueries({ queryKey: getGetCruisesQueryKey() });
-    if (currentUser && affectedUserIds.includes(currentUser.id)) {
-      void queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey(), exact: true });
-    }
-    return queryClient.invalidateQueries({ queryKey: getGetUsersQueryKey(), exact: true });
-  }
 
   const deleteUserMutation = useDeleteUser({
     mutation: {
@@ -93,7 +75,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
     const failedCount = results.filter((result) => result.status === 'rejected').length;
 
     if (failedCount < selectedUsers.length) {
-      await invalidateAfterBatch(selectedUsers.map((user) => user.id));
+      await refreshUserQueries(queryClient, includesOwnAccount);
     }
 
     if (failedCount === 0) {
@@ -121,7 +103,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
     const failedCount = results.filter((result) => result.status === 'rejected').length;
 
     if (failedCount < usersToAccept.length) {
-      await invalidateAfterBatch(usersToAccept.map((user) => user.id));
+      await refreshUserQueries(queryClient, includesOwnAccount);
     }
 
     if (failedCount === 0) {
@@ -156,7 +138,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
     const failedCount = results.filter((result) => result.status === 'rejected').length;
 
     if (failedCount < usersToUnAccept.length) {
-      await invalidateAfterBatch(usersToUnAccept.map((user) => user.id));
+      await refreshUserQueries(queryClient, includesOwnAccount);
     }
 
     if (failedCount === 0) {
