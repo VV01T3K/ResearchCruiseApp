@@ -1,5 +1,6 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
 import { useIsFetching } from '@tanstack/react-query';
+import { contractScansFilter } from '@/features/applications/hooks/useHistoricalContracts';
 import { useRef } from 'react';
 import { useReactToPrint } from 'react-to-print';
 
@@ -28,7 +29,7 @@ type Props = {
 };
 export function FormView({ context }: Props) {
   const form = useTypedAppFormContext({ defaultValues: formADefaultValues });
-  const isLoadingScans = useIsFetching({ queryKey: ['applications', 'contracts'] }) > 0;
+  const isLoadingScans = useIsFetching(contractScansFilter) > 0;
   const componentRef = useRef(null);
 
   const handlePrint = useReactToPrint({ contentRef: componentRef });

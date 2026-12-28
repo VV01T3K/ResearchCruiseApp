@@ -267,15 +267,6 @@ internal static partial class ApplicationMappings
             NoOfStudents = unit.NoOfStudents,
         };
 
-    public static ResearchAreaOption ToResearchAreaOption(ResearchArea area) =>
-        new(area.Id, area.Name);
-
-    public static UgUnitOption ToUgUnitOption(UgUnit unit) =>
-        new() { Id = unit.Id, Name = unit.Name };
-
-    public static ShipEquipmentOption ToShipEquipmentOption(ShipEquipment equipment) =>
-        new() { Id = equipment.Id, Name = equipment.Name };
-
     public static UserEffectDto ToUserEffectDto(UserEffect effect) =>
         new()
         {

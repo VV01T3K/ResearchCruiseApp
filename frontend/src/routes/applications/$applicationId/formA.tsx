@@ -32,6 +32,7 @@ import { useGetCruiseBlockades } from '@/api/generated/endpoints/cruises.gen';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
 import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
+import { isAddingContract } from '@/features/applications/hooks/useHistoricalContracts';
 import { UnsavedChangesGuard } from '@/integrations/tanstack/router/UnsavedChangesGuard';
 import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking';
 import { useLeaveAfterSave } from '@/integrations/tanstack/router/useLeaveAfterSave';
@@ -62,7 +63,7 @@ function FormAPage() {
     ],
   });
   const queryClient = useQueryClient();
-  const isAddingContent = () => queryClient.isFetching({ queryKey: ['applications', 'contracts'] }) > 0;
+  const isAddingContent = () => isAddingContract(queryClient);
   const saving = useSaveTracking();
   const saveMutation = useUpdateApplicationFormA({
     mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },

@@ -1,13 +1,8 @@
-import { CancelledError, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
-import { getGetHistoricalContractScansSuspenseQueryOptions } from '@/api/generated/endpoints/applications.gen';
-import { getErrorMessage } from '@/api/errors';
-import { mapContractToValues } from '@/features/applications/schemas/formA.schema';
+import { useLoadHistoricalContract } from '@/features/applications/hooks/useHistoricalContracts';
 import { ColumnDef } from '@/integrations/tanstack/table/features';
 
 import { Accordion } from '@/components/shared/Accordion';
 import { InputErrorsList } from '@/components/shared/inputs/parts/InputErrorsList';
-import { toast } from '@/components/shared/layout/toast';
 import { Table } from '@/components/shared/table/Table';
 import { ActionsHeader, DeleteRowCell } from '@/integrations/tanstack/table/DeleteRowCell';
 import { getErrors } from '@/integrations/tanstack/form/errors';
@@ -19,14 +14,9 @@ import { ContractValues, getContractCategoryName } from '@/features/applications
 
 export function ContractsSection({ context }: { context: FormAViewModel }) {
   const form = useTypedAppFormContext({ defaultValues: formADefaultValues });
-  const queryClient = useQueryClient();
   const { isReadonly, initValues } = context;
 
-  // Scans still loading for a form the user has left or stopped editing must not hold up the next one.
-  useEffect(
-    () => () => void queryClient.cancelQueries({ queryKey: ['applications', 'contracts'] }, { silent: true }),
-    [queryClient, isReadonly]
-  );
+  const loadHistoricalContract = useLoadHistoricalContract(isReadonly);
 
   function getColumns(): ColumnDef<ContractValues>[] {
     return [
@@ -179,23 +169,9 @@ export function ContractsSection({ context }: { context: FormAViewModel }) {
                     options={initValues.historicalContracts.map((contract) => ({
                       label: `${contract.institutionName}, ${contract.institutionUnit}, ${contract.institutionLocalization} - ${contract.description}`,
                       onSelect: async () => {
-                        let scans = contract.scans ?? [];
-                        if (scans.length === 0 && contract.id) {
-                          const loadingToast = toast.loading('Wczytywanie skanów umowy...');
-                          try {
-                            scans = await queryClient.query({
-                              ...getGetHistoricalContractScansSuspenseQueryOptions(contract.id),
-                              networkMode: 'always',
-                            });
-                          } catch (error) {
-                            if (error instanceof CancelledError) return;
-                            toast.error(getErrorMessage(error, 'Nie udało się wczytać skanów umowy'));
-                            return;
-                          } finally {
-                            toast.dismiss(loadingToast);
-                          }
-                        }
-                        field.pushValue(mapContractToValues({ ...contract, scans }));
+                        const values = await loadHistoricalContract(contract);
+                        if (!values) return;
+                        field.pushValue(values);
                         field.handleBlur();
                       },
                     }))}
