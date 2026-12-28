@@ -111,8 +111,6 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
   const [activeDragOverlay, setActiveDragOverlay] = React.useState<
     { title: string; color?: string; spanDays: number; anchorOffset: number } | undefined
   >(undefined);
-  const [activeDragPointerOffsetY, setActiveDragPointerOffsetY] = React.useState(0);
-  const [overlayScrollOffsetY, setOverlayScrollOffsetY] = React.useState(0);
   const calendarRef = React.useRef<HTMLDivElement>(null);
   const [tileWidth, setTileWidth] = React.useState(0);
   const [dragBlockHeight, setDragBlockHeight] = React.useState(32);
@@ -160,14 +158,6 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     observer.observe(calendarRef.current);
     return () => observer.disconnect();
   }, [updateTileWidth]);
-
-  React.useEffect(() => {
-    if (!activeDragOverlay) return;
-    const updateScroll = () => setOverlayScrollOffsetY(window.scrollY);
-    updateScroll();
-    window.addEventListener('scroll', updateScroll, { passive: true });
-    return () => window.removeEventListener('scroll', updateScroll);
-  }, [activeDragOverlay]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -272,7 +262,6 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
 
     const startDayUtc = dateToUtcDay(draggedEvent.start);
     const anchorOffset = Math.floor((sourceDayUtc - startDayUtc) / DAY_MS);
-    const nextPointerOffsetY = dragBlockHeight * 2.3;
 
     setActiveDragEventId(eventId);
     setPendingDrop(undefined);
@@ -282,8 +271,6 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
       spanDays: getVisibleSpanDays(draggedEvent),
       anchorOffset,
     });
-    setActiveDragPointerOffsetY(nextPointerOffsetY);
-    setOverlayScrollOffsetY(window.scrollY);
     setDropPreviewDays(buildDropPreview(eventId, sourceDayUtc, sourceDayUtc));
   }
 
@@ -311,7 +298,6 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
   function handleDragCancel() {
     setActiveDragEventId(undefined);
     setActiveDragOverlay(undefined);
-    setActiveDragPointerOffsetY(0);
     setDropPreviewDays([]);
     setPendingDrop(undefined);
   }
@@ -320,7 +306,6 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     if (!onEventDrop || !event.over?.id) {
       setActiveDragEventId(undefined);
       setActiveDragOverlay(undefined);
-      setActiveDragPointerOffsetY(0);
       setDropPreviewDays([]);
       setPendingDrop(undefined);
       return;
@@ -330,7 +315,6 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     if (typeof eventId !== 'string' || typeof sourceDayUtc !== 'number') {
       setActiveDragEventId(undefined);
       setActiveDragOverlay(undefined);
-      setActiveDragPointerOffsetY(0);
       setDropPreviewDays([]);
       setPendingDrop(undefined);
       return;
@@ -341,7 +325,6 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     if (targetDayUtc === undefined) {
       setActiveDragEventId(undefined);
       setActiveDragOverlay(undefined);
-      setActiveDragPointerOffsetY(0);
       setDropPreviewDays([]);
       setPendingDrop(undefined);
       return;
@@ -350,7 +333,6 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     if (targetDayUtc === sourceDayUtc) {
       setActiveDragEventId(undefined);
       setActiveDragOverlay(undefined);
-      setActiveDragPointerOffsetY(0);
       setDropPreviewDays([]);
       setPendingDrop(undefined);
       return;
@@ -360,14 +342,12 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     if (!draggedEvent) {
       setActiveDragEventId(undefined);
       setActiveDragOverlay(undefined);
-      setActiveDragPointerOffsetY(0);
       setDropPreviewDays([]);
       setPendingDrop(undefined);
       return;
     }
 
     setActiveDragOverlay(undefined);
-    setActiveDragPointerOffsetY(0);
 
     const dayDelta = Math.round((targetDayUtc - sourceDayUtc) / DAY_MS);
 
@@ -465,8 +445,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     overlaySegments.length > 0 ? getOverlayAnchorPosition(overlaySegments, visibleAnchorOffset) : { row: 0, column: 0 };
 
   const overlayDrawLeft = -(overlayAnchor.column * tileWidth);
-  const overlayDrawTop =
-    DRAG_CURSOR_Y_NUDGE - activeDragPointerOffsetY - overlayAnchor.row * dragWeekRowStep + overlayScrollOffsetY;
+  const overlayDrawTop = DRAG_CURSOR_Y_NUDGE - overlayAnchor.row * dragWeekRowStep;
 
   const defaultButtons = [
     <Button
@@ -551,6 +530,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
           <DragOverlay adjustScale={false} dropAnimation={null}>
             {activeDragOverlay && overlaySegments.length > 0 ? (
               <div
+                data-calendar-drag-preview
                 className="pointer-events-none"
                 style={{
                   marginLeft: overlayDrawLeft,
