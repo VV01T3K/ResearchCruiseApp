@@ -1,5 +1,5 @@
 import { type AnyFormApi, evaluate } from '@tanstack/react-form';
-import { useBlocker } from '@tanstack/react-router';
+import { useBlocker, useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/shared/Button';
@@ -15,6 +15,7 @@ type Props = {
 };
 
 export function UnsavedChangesGuard({ form, disabled = false, recoveryKey, saving }: Props) {
+  const router = useRouter();
   const [recovered, setRecovered] = useState(() =>
     recoveryKey && !disabled ? getFormRecovery(recoveryKey) : undefined
   );
@@ -33,14 +34,17 @@ export function UnsavedChangesGuard({ form, disabled = false, recoveryKey, savin
     setRecovered(undefined);
   }
 
-  // An accepted save only waits for its refetch, so leaving loses nothing unless the user edited since.
   const isSaved = () => !!saving?.isSaved(form.state.values);
   const hasUnsavedChanges = () => !disabled && form.state.isDirty && !isSaved();
 
+  // While the next page loads, the address is already its own but this form is still shown: Back is not leaving it.
+  const isLeaving = (next: { pathname: string; search: unknown }) => {
+    const shown = router.state.resolvedLocation;
+    return shown?.pathname !== next.pathname || JSON.stringify(shown.search) !== JSON.stringify(next.search);
+  };
+
   const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) =>
-      hasUnsavedChanges() &&
-      (current.pathname !== next.pathname || JSON.stringify(current.search) !== JSON.stringify(next.search)),
+    shouldBlockFn: ({ next }) => hasUnsavedChanges() && isLeaving(next),
     enableBeforeUnload: hasUnsavedChanges,
     disabled,
     withResolver: true,

@@ -124,7 +124,7 @@ function FormCPage() {
       navigateToFirstError({ toast: true });
     },
   });
-  const leaveAfterSave = useLeaveAfterSave(form);
+  const leaveAfterSave = useLeaveAfterSave(form, saving);
 
   useEffect(() => {
     if (mode !== 'edit') form.reset();

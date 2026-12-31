@@ -138,6 +138,36 @@ test('a successful save leaves the form without asking', async ({ page, network 
   await expectLeftWithoutPrompt(page);
 });
 
+for (const edited of [false, true]) {
+  test(`Back while the start page loads after a save returns to the form ${edited ? 'with newer edits' : 'as saved'}`, async ({
+    page,
+    network,
+  }) => {
+    const revision = 'AAAAAAAAB9I=';
+    network.use(
+      getUpdateApplicationFormAMockHandler(() => {
+        network.use(getGetApplicationFormAMockHandler({ ...formAFields(), revision, periodNotes: UNSAVED }));
+        return { revision };
+      })
+    );
+    await page.goto(formA);
+    await notes(page).fill(UNSAVED);
+    const { promise: startPageReady, resolve: showStartPage } = Promise.withResolvers<void>();
+    await page.route('**/assets/*.js', (route) => startPageReady.then(() => route.fallback()));
+    await page.getByRole('button', { name: 'Wyślij', exact: true }).click();
+    await expect(page).toHaveURL('/');
+    const shown = edited ? `${UNSAVED} i dopisek` : UNSAVED;
+    if (edited) await notes(page).fill(shown);
+    await page.goBack();
+    await expect(page).toHaveURL(formA);
+    await expect(notes(page)).toHaveValue(shown);
+    showStartPage();
+    await goHome(page);
+    if (edited) await expect(dialog(page)).toBeVisible();
+    else await expectLeftWithoutPrompt(page);
+  });
+}
+
 test('a file dropped as the first edit is protected', async ({ page }) => {
   await page.goto(`/applications/${applicationId}/formC?mode=edit`);
   await dropFile(page.getByRole('button', { name: 'Załączniki' }), {
