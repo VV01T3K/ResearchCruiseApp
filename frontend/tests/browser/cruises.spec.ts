@@ -121,6 +121,7 @@ test('the cruise form time fields sit beside the dates, work by keyboard and sav
   await page.keyboard.press('Tab');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
+  await expect(list).toBeHidden();
   await expect(startMinutes).toHaveAttribute('aria-valuenow', '30');
 
   await startMinutes.focus();
