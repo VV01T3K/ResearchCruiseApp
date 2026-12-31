@@ -728,3 +728,17 @@ for (const [label, path, heading] of [
     expect(errors).toEqual([]);
   });
 }
+
+test('form A folds the publication examples on screen but prints them', async ({ page }) => {
+  await page.goto(`/applications/${applicationId}/formA?mode=edit`);
+  const examples = page.locator('details').getByRole('listitem');
+  await expect(page.locator('summary')).toBeVisible();
+  await expect(examples.first()).toBeHidden();
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(examples.first()).toBeVisible();
+
+  await page.emulateMedia({ media: 'screen' });
+  await page.locator('summary').click();
+  await expect(examples.first()).toBeVisible();
+});

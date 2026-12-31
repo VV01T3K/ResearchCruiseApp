@@ -4,6 +4,7 @@ import { ColumnDef } from '@/integrations/tanstack/table/features';
 import { Accordion } from '@/components/shared/Accordion';
 import { InputErrorsList } from '@/components/shared/inputs/parts/InputErrorsList';
 import { Table } from '@/components/shared/table/Table';
+import { PublicationInstructions } from '@/features/applications/components/PublicationInstructions';
 import { ActionsHeader, DeleteRowCell } from '@/integrations/tanstack/table/DeleteRowCell';
 import { getErrors } from '@/integrations/tanstack/form/errors';
 import { groupBy } from '@/lib/utils';
@@ -148,35 +149,7 @@ export function PublicationsSection({ context }: { context: FormAViewModel }) {
 
   return (
     <Accordion title="9. Publikacje" expandedByDefault>
-      <header className="mx-auto mb-8 max-w-2xl space-y-4 text-center">
-        <h3 className="text-lg font-medium">
-          Publikacje kategorii <span className="font-semibold">temat</span>
-        </h3>
-        <p className="text-sm">
-          Publikacje z ubiegłych 5 lat związane <span className="font-semibold">bezpośrednio</span> tematycznie z
-          zadaniami do realizacji na planowanym rejsie{' '}
-          <span className="font-semibold">
-            opublikowane przez zespoł zaangażowany w realizację rejsu – z afiliacją UG.
-          </span>
-        </p>
-        <h3 className="text-lg font-medium">
-          Publikacje kategorii <span className="font-semibold">dopisek</span>
-        </h3>
-        <p className="text-sm">
-          Publikacje autorstwa zespołu zaangażowanego w realizację rejsu, ALE zawierające dopisek w treści publikacji (w
-          wersji angielskiej lub w innym języku):{' '}
-          <span className="font-semibold">
-            „…the research/study was conducted onboard r/v Oceanograf (the research vessel owned by the University of
-            Gdańsk)…”
-          </span>
-          ,
-          <span className="font-semibold">
-            „… samples for the present study were collected during a research cruise onboard r/v Oceanograf…”{' '}
-          </span>
-          lub podobny, ale wskazujący jednoznacznie, że badania w ramach niniejszej publikacji były prowadzone z pokładu
-          jednostki RV Oceanograf.
-        </p>
-      </header>
+      <PublicationInstructions />
       <div>
         <form.AppField name="publications" mode="array">
           {(field) => (
