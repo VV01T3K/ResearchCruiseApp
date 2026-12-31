@@ -163,11 +163,18 @@ test.describe('application table', () => {
     const alert = page.getByRole('alert');
     await expect(alert).toBeVisible();
 
-    network.use(getGetApplicationManagersMockHandler([manager]));
+    const response = Promise.withResolvers<void>();
+    network.use(
+      getGetApplicationManagersMockHandler(async () => {
+        await response.promise;
+        return [manager];
+      })
+    );
     await alert.getByRole('button', { name: 'Spróbuj ponownie' }).click();
-    await expect(alert).toBeHidden();
-
     await page.getByRole('button', { name: 'Filtruj: Kierownik' }).click();
+    await expect(page.getByRole('dialog').getByRole('status')).toBeVisible();
+    response.resolve();
+    await expect(alert).toBeHidden();
     await expect(
       page.getByRole('checkbox', { name: `${manager.firstName} ${manager.lastName} (${manager.email})` })
     ).toBeVisible();
