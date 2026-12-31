@@ -43,7 +43,7 @@ export function Modal({ title, children, isOpen, onClose, className, dismissible
             className
           )}
         >
-          <header className="mb-4 flex items-center justify-between">
+          <header className="mb-4 flex min-h-9 items-center justify-between">
             <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>
             {dismissible && <Dialog.Close render={<CloseButton aria-label="Zamknij" />} />}
           </header>

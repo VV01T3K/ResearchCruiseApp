@@ -6,9 +6,8 @@ import {
   useUpdateApplicationSupervisorReviewDecision,
 } from '@/api/generated/endpoints/applications.gen';
 import { getErrorMessage } from '@/api/errors';
-import { Button } from '@/components/shared/Button';
 import { Layout } from '@/components/shared/Layout';
-import { Modal } from '@/components/shared/Modal';
+import { ConfirmationModal } from '@/features/confirmation/ConfirmationModal';
 import { ResultPanel } from '@/features/auth/components/ResultPanel';
 import { SupervisorView } from '@/features/applications/components/formA/SupervisorView';
 import { mapFormAToValues } from '@/features/applications/schemas/formA.schema';
@@ -78,11 +77,20 @@ function SupervisorViewPage() {
         handleAcceptForm={() => openConfirmation(true)}
         handleDenyForm={() => openConfirmation(false)}
       />
-      <Modal
+      <ConfirmationModal
         title={`Czy na pewno chcesz ${accept ? 'zaakceptować' : 'odrzucić'} zgłoszenie nr ${number}?`}
+        confirmLabel={`${accept ? 'Zaakceptuj' : 'Odrzuć'} zgłoszenie nr ${number}`}
+        confirmVariant={accept ? 'primary' : 'danger'}
         isOpen={isConfirming}
+        isPending={isSending}
+        onConfirm={() => {
+          setIsSending(true);
+          answerMutation.mutate(
+            { applicationId: cruiseApplicationId, data: { accept, code: supervisorCode } },
+            { onError: () => setIsSending(false) }
+          );
+        }}
         onClose={() => setIsConfirming(false)}
-        dismissible={!isSending}
       >
         Decyzji nie będzie można później zmienić.
         {answerMutation.isError && (
@@ -90,31 +98,7 @@ function SupervisorViewPage() {
             {getErrorMessage(answerMutation.error, 'Nie udało się zapisać decyzji')}
           </p>
         )}
-        <div className="mt-8 flex flex-row gap-4">
-          <Button
-            variant={accept ? 'primary' : 'danger'}
-            className="basis-2/3"
-            onClick={() => {
-              setIsSending(true);
-              answerMutation.mutate(
-                { applicationId: cruiseApplicationId, data: { accept, code: supervisorCode } },
-                { onError: () => setIsSending(false) }
-              );
-            }}
-            disabled={isSending}
-          >
-            {accept ? 'Zaakceptuj' : 'Odrzuć'} zgłoszenie nr {number}
-          </Button>
-          <Button
-            variant="primaryOutline"
-            className="basis-1/3"
-            onClick={() => setIsConfirming(false)}
-            disabled={isSending}
-          >
-            Anuluj
-          </Button>
-        </div>
-      </Modal>
+      </ConfirmationModal>
     </form.AppForm>
   );
 }

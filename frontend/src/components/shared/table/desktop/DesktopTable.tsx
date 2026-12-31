@@ -21,7 +21,7 @@ export function DesktopTable<T extends object>({
   className,
 }: TableProps<T>) {
   const defaultButtons: React.ReactNode[] = [<TableClearFiltersButton key="clearFiltersBtn" table={table} />];
-  const allButtons = buttons ? buttons(defaultButtons) : defaultButtons;
+  const allButtons = buttons ? buttons(defaultButtons, table) : defaultButtons;
   const rows = table.getRowModel().rows;
   const headerRowCount = table.getHeaderGroups().length;
 

@@ -1,8 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { ApiError, getErrorMessage } from '@/api/errors';
 import { toast } from '@/components/shared/layout/toast';
 import { getGetApplicationQueryKey, useUpdateApplicationDecision } from '@/api/generated/endpoints/applications.gen';
+import { ConfirmationModal } from '@/features/confirmation/ConfirmationModal';
 import { useApplication } from '@/features/applications/hooks/useApplicationDetails';
 
 import { ActionsSection } from './ActionsSection';
@@ -17,6 +19,7 @@ import { SPUBTasksSection } from './SPUBTasksSection';
 export function DetailsView() {
   const application = useApplication();
   const queryClient = useQueryClient();
+  const [isRejecting, setIsRejecting] = useState(false);
   const decisionMutation = useUpdateApplicationDecision({
     mutation: {
       onError: async (error: unknown) => {
@@ -46,6 +49,7 @@ export function DetailsView() {
         onSuccess: () => {
           toast.success('Formularz został odrzucony');
         },
+        onSettled: () => setIsRejecting(false),
       }
     );
   }
@@ -59,7 +63,21 @@ export function DetailsView() {
       <MembersSection />
       <PublicationsSection />
       <SPUBTasksSection />
-      <ActionsSection onAccept={acceptApplication} onReject={rejectApplication} disabled={decisionMutation.isPending} />
+      <ActionsSection
+        onAccept={acceptApplication}
+        onReject={() => setIsRejecting(true)}
+        disabled={decisionMutation.isPending}
+      />
+      <ConfirmationModal
+        title={`Czy na pewno chcesz odrzucić zgłoszenie nr ${application.number}?`}
+        confirmLabel={`Odrzuć zgłoszenie nr ${application.number}`}
+        isOpen={isRejecting}
+        isPending={decisionMutation.isPending}
+        onConfirm={rejectApplication}
+        onClose={() => setIsRejecting(false)}
+      >
+        Po odrzuceniu wymagane będzie ponowne złożenie wniosku.
+      </ConfirmationModal>
     </>
   );
 }

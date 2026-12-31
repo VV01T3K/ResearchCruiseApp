@@ -6,7 +6,7 @@ import {
   SortingState,
   useTable,
 } from '@tanstack/react-table';
-import { appTableFeatures, ColumnDef, Row } from '@/integrations/tanstack/table/features';
+import { appTableFeatures, ColumnDef, Row, type Table as TableInstance } from '@/integrations/tanstack/table/features';
 
 import { DesktopTable } from '@/components/shared/table/desktop/DesktopTable';
 import { InfiniteScrollProps } from '@/components/shared/table/common/TableInfiniteScrollTrigger';
@@ -14,7 +14,7 @@ import { InfiniteScrollProps } from '@/components/shared/table/common/TableInfin
 type Props<T extends object> = {
   data: T[];
   columns: ColumnDef<T>[];
-  buttons?: (predefinedButtons: React.ReactNode[]) => React.ReactNode[];
+  buttons?: (predefinedButtons: React.ReactNode[], table: TableInstance<T>) => React.ReactNode[];
   emptyTableMessage?: string;
   showRequiredAsterisk?: boolean;
   rowSelectionState?: RowSelectionState;

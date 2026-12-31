@@ -26,6 +26,7 @@ import { UnsavedChangesGuard } from '@/integrations/tanstack/router/UnsavedChang
 import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking';
 import { getGetApplicationsForCruisePlanningSuspenseQueryOptions } from '@/api/generated/endpoints/applications.gen';
 import { getGetAvailableCruiseManagersSuspenseQueryOptions } from '@/api/generated/endpoints/users.gen';
+import { ConfirmationModal } from '@/features/confirmation/ConfirmationModal';
 import { FormView } from '@/features/cruises/components/FormView';
 import { CruiseFormSchema, type CruiseFormValues, mapCruiseToValues } from '@/features/cruises/schemas/form.schema';
 import {
@@ -98,7 +99,13 @@ function CruiseDetailsPage() {
   };
   const confirmCruiseMutation = useConfirmCruise(refetchOnConflict);
   const deleteCruiseMutation = useDeleteCruise({
-    mutation: { meta: { handlesError: true, invalidates: false }, onSuccess: forgetCruise },
+    mutation: {
+      meta: { handlesError: true, invalidates: false },
+      onSuccess: async () => {
+        await forgetCruise();
+        toast.success('Rejs został usunięty.');
+      },
+    },
   });
   const endCruiseMutation = useCompleteCruise(refetchOnConflict);
   const revertCruiseStatusMutation = useRemoveCruiseConfirmation(refetchOnConflict);
@@ -308,147 +315,79 @@ function CruiseDetailsPage() {
         </div>
       </Modal>
 
-      <Modal
+      <ConfirmationModal
         title={`Czy na pewno chcesz zatwierdzić rejs nr. ${cruiseQuery.data?.number}?`}
+        confirmLabel={`Potwierdź rejs nr. ${cruiseQuery.data?.number}`}
+        confirmVariant="primary"
         isOpen={isConfirmAcceptanceModalOpen}
+        isPending={confirmCruiseMutation.isPending}
+        onConfirm={() =>
+          confirmCruiseMutation.mutate(
+            { cruiseId, params: { revision: cruiseQuery.data.revision } },
+            { onSettled: () => setIsConfirmAcceptanceModalOpen(false) }
+          )
+        }
         onClose={() => setIsConfirmAcceptanceModalOpen(false)}
-      >
-        <div className="mt-8 flex flex-row gap-4">
-          <Button
-            variant="primary"
-            className="basis-2/3"
-            onClick={() =>
-              confirmCruiseMutation.mutate(
-                { cruiseId, params: { revision: cruiseQuery.data.revision } },
-                { onSettled: () => setIsConfirmAcceptanceModalOpen(false) }
-              )
-            }
-            loading={confirmCruiseMutation.isPending}
-          >
-            Potwierdź rejs nr. {cruiseQuery.data?.number}
-          </Button>
-          <Button
-            variant="primaryOutline"
-            className="basis-1/3"
-            onClick={() => {
-              setIsConfirmAcceptanceModalOpen(false);
-            }}
-            disabled={confirmCruiseMutation.isPending}
-          >
-            Anuluj
-          </Button>
-        </div>
-      </Modal>
+      />
 
-      <Modal
+      <ConfirmationModal
         title={`Czy na pewno chcesz usunąć rejs nr. ${cruiseQuery.data?.number}?`}
+        confirmLabel={`Usuń rejs nr. ${cruiseQuery.data?.number}`}
         isOpen={isConfirmDeletionModalOpen}
+        isPending={deleteCruiseMutation.isPending}
+        onConfirm={() =>
+          deleteCruiseMutation.mutate(
+            { cruiseId, params: { revision: cruiseQuery.data.revision } },
+            {
+              onError: (error) => {
+                if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {
+                  toast.error('Rejs został w międzyczasie usunięty lub zmieniony.');
+                  setIsConfirmDeletionModalOpen(false);
+                  void forgetCruise();
+                } else {
+                  toast.error(getErrorMessage(error, 'Nie udało się usunąć rejsu'));
+                }
+              },
+            }
+          )
+        }
         onClose={() => setIsConfirmDeletionModalOpen(false)}
       >
-        Rejs zostanie usunięty, a przypisane do niego zgłoszenia wrócą do statusu „Zaakceptowane” i będzie można je
-        ponownie zaplanować.
-        <div className="mt-4 flex flex-row gap-4">
-          <Button
-            variant="danger"
-            className="basis-2/3"
-            onClick={() =>
-              deleteCruiseMutation.mutate(
-                { cruiseId, params: { revision: cruiseQuery.data.revision } },
-                {
-                  onError: (error) => {
-                    if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {
-                      toast.error('Rejs został w międzyczasie usunięty lub zmieniony.');
-                      setIsConfirmDeletionModalOpen(false);
-                      void forgetCruise();
-                    } else {
-                      toast.error(getErrorMessage(error, 'Nie udało się usunąć rejsu'));
-                    }
-                  },
-                }
-              )
-            }
-            loading={deleteCruiseMutation.isPending}
-          >
-            Potwierdź usunięcie rejsu nr. {cruiseQuery.data?.number}
-          </Button>
-          <Button
-            variant="primaryOutline"
-            className="basis-1/3"
-            onClick={() => {
-              setIsConfirmDeletionModalOpen(false);
-            }}
-            disabled={deleteCruiseMutation.isPending}
-          >
-            Anuluj
-          </Button>
-        </div>
-      </Modal>
+        Usunięcie rejsu jest nieodwracalne. Rejs zostanie usunięty, a przypisane do niego zgłoszenia wrócą do statusu
+        „Zaakceptowane” i będzie można je ponownie zaplanować.
+      </ConfirmationModal>
 
-      <Modal
+      <ConfirmationModal
         title={`Czy na pewno chcesz oznaczyć rejs nr. ${cruiseQuery.data?.number} jako zakończony?`}
+        confirmLabel={`Oznacz rejs nr. ${cruiseQuery.data?.number} jako zakończony`}
+        confirmVariant="primary"
         isOpen={isConfirmEndModalOpen}
+        isPending={endCruiseMutation.isPending}
+        onConfirm={() =>
+          endCruiseMutation.mutate(
+            { cruiseId, params: { revision: cruiseQuery.data.revision } },
+            { onSettled: () => setIsConfirmEndModalOpen(false) }
+          )
+        }
         onClose={() => setIsConfirmEndModalOpen(false)}
-      >
-        <div className="mt-8 flex flex-row gap-4">
-          <Button
-            variant="primary"
-            className="basis-2/3"
-            onClick={() =>
-              endCruiseMutation.mutate(
-                { cruiseId, params: { revision: cruiseQuery.data.revision } },
-                { onSettled: () => setIsConfirmEndModalOpen(false) }
-              )
-            }
-            loading={endCruiseMutation.isPending}
-          >
-            Oznacz rejs nr. {cruiseQuery.data?.number} jako zakończony
-          </Button>
-          <Button
-            variant="primaryOutline"
-            className="basis-1/3"
-            onClick={() => {
-              setIsConfirmEndModalOpen(false);
-            }}
-            disabled={endCruiseMutation.isPending}
-          >
-            Anuluj
-          </Button>
-        </div>
-      </Modal>
+      />
 
-      <Modal
+      <ConfirmationModal
         title={`Czy na pewno chcesz cofnąć status rejsu nr. ${cruiseQuery.data?.number}?`}
+        confirmLabel={`Cofnij status rejsu nr. ${cruiseQuery.data?.number}`}
         isOpen={isConfirmRevertModalOpen}
+        isPending={revertCruiseStatusMutation.isPending}
+        onConfirm={() =>
+          revertCruiseStatusMutation.mutate(
+            { cruiseId, params: { revision: cruiseQuery.data.revision } },
+            { onSettled: () => setIsConfirmRevertModalOpen(false) }
+          )
+        }
         onClose={() => setIsConfirmRevertModalOpen(false)}
       >
         {cruiseQuery.data?.status === 'confirmed' && <>Status rejsu zostanie zmieniony z "Potwierdzony" na "Nowy".</>}
         {cruiseQuery.data?.status === 'ended' && <>Status rejsu zostanie zmieniony z "Zakończony" na "Potwierdzony".</>}
-        <div className="mt-4 flex flex-row gap-4">
-          <Button
-            variant="dangerOutline"
-            className="basis-2/3"
-            onClick={() =>
-              revertCruiseStatusMutation.mutate(
-                { cruiseId, params: { revision: cruiseQuery.data.revision } },
-                { onSettled: () => setIsConfirmRevertModalOpen(false) }
-              )
-            }
-            disabled={revertCruiseStatusMutation.isPending}
-          >
-            Cofnij status rejsu nr. {cruiseQuery.data?.number}
-          </Button>
-          <Button
-            variant="primaryOutline"
-            className="basis-1/3"
-            onClick={() => {
-              setIsConfirmRevertModalOpen(false);
-            }}
-            disabled={revertCruiseStatusMutation.isPending}
-          >
-            Anuluj
-          </Button>
-        </div>
-      </Modal>
+      </ConfirmationModal>
     </>
   );
 }

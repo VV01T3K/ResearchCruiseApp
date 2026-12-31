@@ -14,7 +14,7 @@ declare module '@tanstack/react-table' {
 
 export type TableProps<T extends object> = {
   table: Table<T>;
-  buttons?: (predefinedButtons: React.ReactNode[]) => React.ReactNode[];
+  buttons?: (predefinedButtons: React.ReactNode[], table: Table<T>) => React.ReactNode[];
   emptyTableMessage?: string;
   errors?: string[];
   showRequiredAsterisk?: boolean;
