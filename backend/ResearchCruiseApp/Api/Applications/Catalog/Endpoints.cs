@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using ResearchCruiseApp.Api.Applications.Shared;
+using ResearchCruiseApp.Api.Cruises;
 using ResearchCruiseApp.Application.ExternalServices.Persistence.Repositories;
 using ResearchCruiseApp.Domain;
 using ResearchCruiseApp.Infrastructure.Identity.Permissions;
@@ -14,11 +15,19 @@ public static class CatalogEndpoints
     public static void Map(RouteGroupBuilder group)
     {
         Delegate getAll = GetAll;
+        Delegate getFilterCounts = GetFilterCounts;
 #pragma warning disable RDG002
         group
             .MapGet("", getAll)
             .WithName("GetApplications")
             .WithSummary("Get visible applications.")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .RequireAuthorization(AuthorizationPolicies.AnyKnownUser);
+
+        group
+            .MapGet("/filter-counts", getFilterCounts)
+            .WithName("GetApplicationFilterCounts")
+            .WithSummary("Count visible applications for each filter option.")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .RequireAuthorization(AuthorizationPolicies.AnyKnownUser);
 #pragma warning restore RDG002
@@ -63,23 +72,7 @@ public static class CatalogEndpoints
         );
         var clampedPageSize = Math.Clamp(pageSize ?? 20, 1, 100);
 
-        var parsedStatuses = status
-            ?.Select(s =>
-                Enum.TryParse<CruiseApplicationStatus>(s, ignoreCase: true, out var parsed)
-                    ? parsed
-                    : (CruiseApplicationStatus?)null
-            )
-            .Where(s => s.HasValue)
-            .Select(s => s!.Value)
-            .ToList();
-
-        var filter = new CruiseApplicationsFilter(
-            number?.ToList(),
-            date?.ToList(),
-            parsedStatuses,
-            year?.ToList(),
-            cruiseManager?.ToList()
-        );
+        var filter = CreateFilter(number, date, status, year, cruiseManager);
 
         var query = dbContext
             .CruiseApplications.AsNoTracking()
@@ -131,6 +124,29 @@ public static class CatalogEndpoints
         return TypedResults.Ok(new ApplicationsPageResponse(visibleApplications, nextCursor));
     }
 
+    private static CruiseApplicationsFilter CreateFilter(
+        int[]? number,
+        DateOnly[]? date,
+        string[]? status,
+        int[]? year,
+        Guid[]? cruiseManager
+    ) =>
+        new(
+            number?.ToList(),
+            date?.ToList(),
+            status
+                ?.Select(s =>
+                    Enum.TryParse<CruiseApplicationStatus>(s, ignoreCase: true, out var parsed)
+                        ? parsed
+                        : (CruiseApplicationStatus?)null
+                )
+                .Where(s => s.HasValue)
+                .Select(s => s!.Value)
+                .ToList(),
+            year?.ToList(),
+            cruiseManager?.ToList()
+        );
+
     private static string GetSortValue(ApplicationSummaryRow application, string sortBy) =>
         sortBy switch
         {
@@ -138,6 +154,51 @@ public static class CatalogEndpoints
             "year" => application.FormAYear!,
             _ => application.Number.ToString(CultureInfo.InvariantCulture),
         };
+
+    private static async Task<Ok<ApplicationFilterCountsResponse>> GetFilterCounts(
+        int[]? number,
+        DateOnly[]? date,
+        string[]? status,
+        int[]? year,
+        Guid[]? cruiseManager,
+        ApplicationDbContext dbContext,
+        UserPermissionVerifier userPermissionVerifier,
+        CancellationToken cancellationToken
+    )
+    {
+        var filter = CreateFilter(number, date, status, year, cruiseManager);
+        var visible = dbContext
+            .CruiseApplications.AsNoTracking()
+            .Where(await userPermissionVerifier.GetApplicationVisibilityFilter());
+
+        var years = await visible
+            .ApplyFilter(filter with { Years = null })
+            .Where(a => a.FormA != null)
+            .GroupBy(a => a.FormA!.Year)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToListAsync(cancellationToken);
+        var statuses = await visible
+            .ApplyFilter(filter with { Statuses = null })
+            .GroupBy(a => a.Status)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
+        var cruiseManagers = await visible
+            .ApplyFilter(filter with { CruiseManagerIds = null })
+            .Where(a => a.FormA != null)
+            .GroupBy(a => a.FormA!.CruiseManagerId)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
+
+        return TypedResults.Ok(
+            new ApplicationFilterCountsResponse(
+                years
+                    .Where(group => PlanningEndpoints.TryParseYear(group.Key, out _))
+                    .ToDictionary(group => group.Key!, group => group.Count),
+                statuses,
+                cruiseManagers
+            )
+        );
+    }
 
     private static async Task<Ok<List<ApplicationPersonResponse>>> GetManagers(
         ApplicationDbContext dbContext,

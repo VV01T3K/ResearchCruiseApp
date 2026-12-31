@@ -13,6 +13,13 @@ public sealed record ApplicationPersonResponse(
 
 public sealed record ApplicationsPageResponse(List<ApplicationResponse> Items, string? NextCursor);
 
+public sealed record ApplicationFilterCountsResponse(
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] Dictionary<string, int> Year,
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)]
+        Dictionary<CruiseApplicationStatus, int> Status,
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] Dictionary<Guid, int> CruiseManager
+);
+
 public sealed record ApplicationResponse(
     Guid Id,
     string Number,

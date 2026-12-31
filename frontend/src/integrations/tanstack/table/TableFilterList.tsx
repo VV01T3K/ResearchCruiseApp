@@ -30,11 +30,9 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
   const shortListRef = React.useRef<HTMLDivElement>(null);
 
   // Snapshot options on open so picking one can't make others vanish mid-selection. A column-supplied
-  // static list wins over deriving one from loaded rows.
+  // list wins over deriving one from loaded rows.
   const [options] = React.useState<FilterOption[]>(() => {
-    const values = new Map<string, number>(
-      filterOptions?.map((value) => [value, 0]) ?? column.getFacetedUniqueValues()
-    );
+    const values = new Map<string, number>(filterOptions ?? column.getFacetedUniqueValues());
     for (const value of (column.getFilterValue() as string[] | undefined) ?? []) {
       if (!values.has(value)) values.set(value, 0);
     }
