@@ -150,6 +150,7 @@ test.describe('application table', () => {
     await page.getByLabel('Numer zgłoszenia').fill('999');
     await expect(page.getByRole('cell', { name: '2026/17', exact: true })).toHaveCount(0);
     expect(requests.queries(listRequests).at(-1)).toMatchObject({ number: '999' });
+    await expect(page.getByRole('cell', { name: 'Brak wyników dla wybranych filtrów' })).toBeVisible();
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Filtruj: Kierownik' }).click();
