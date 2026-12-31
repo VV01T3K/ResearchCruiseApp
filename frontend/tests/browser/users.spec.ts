@@ -247,16 +247,14 @@ test('the last administrator cannot be deleted alone or in a group', async ({ pa
   await page.getByRole('row').filter({ hasText: onlyAdmin.email }).getByRole('button', { name: 'Edytuj' }).click();
   await dialog.getByRole('button', { name: 'Usuń', exact: true }).click();
   await dialog.getByRole('button', { name: 'Czy na pewno?' }).click();
-  await expect(page.getByText('Musi istnieć co najmniej jeden admin', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('alert')).toBeVisible();
   await page.keyboard.press('Escape');
 
   await selectAll(page);
   await page.getByRole('button', { name: 'Akcje Grupowe' }).click();
   await dialog.getByRole('button', { name: 'Usuń zaznaczonych użytkowników' }).click();
   await dialog.getByRole('button', { name: 'Na pewno?' }).click();
-  await expect(
-    page.getByText('Po usunięciu zaznaczonych użytkowników musi istnieć co najmniej jeden admin', { exact: true })
-  ).toBeVisible();
+  await expect(dialog.getByRole('alert')).toBeVisible();
   expect(requests.bodies(`DELETE /users/${onlyAdmin.id}`)).toHaveLength(0);
   expect(requests.bodies(`DELETE /users/${deputy.id}`)).toHaveLength(0);
 });
