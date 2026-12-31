@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using ResearchCruiseApp.Api.Cruises;
 using ResearchCruiseApp.Api.Users;
 using ResearchCruiseApp.Domain;
 using ResearchCruiseApp.Domain.Entities;
@@ -286,7 +287,7 @@ public sealed class RoleManagementTests(SqlFixture fixture) : IAsyncLifetime
         };
 
     [Fact]
-    public async Task Grant_WhenActorIsDemotedAfterAuthorization_DeniesWithoutChangingMembership()
+    public async Task OfficeWrite_WhenActorIsDemotedAfterAuthorization_IsRefused()
     {
         var ct = TestContext.Current.CancellationToken;
         var beforeTransaction = new BeforeTransaction();
@@ -294,7 +295,6 @@ public sealed class RoleManagementTests(SqlFixture fixture) : IAsyncLifetime
             fixture.ConnectionString,
             interceptor: beforeTransaction
         );
-        var target = await TestUsers.Create(app, "target@example.invalid", RoleName.CruiseManager);
         var actor = await TestUsers.Create(
             app,
             "actor@example.invalid",
@@ -313,15 +313,15 @@ public sealed class RoleManagementTests(SqlFixture fixture) : IAsyncLifetime
                     .ExecuteDeleteAsync(ct)
             );
 
-        using var response = await client.PutAsync(
-            $"/users/{target.Id}/roles/{RoleName.Guest}",
-            null,
+        using var response = await client.PostAsJsonAsync(
+            "/cruises",
+            new CreateRequest("2030-06-01", "2030-06-02", Guid.Empty, Guid.Empty, [], null, false),
             ct
         );
 
         Assert.Null(beforeTransaction.Action);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        await AssertRoles(app, target.Id, [RoleName.CruiseManager]);
+        await app.InDatabase(async db => Assert.Empty(await db.Cruises.ToListAsync(ct)));
     }
 
     private static async Task AssertRoles(TestApplication app, string userId, string[] expected)

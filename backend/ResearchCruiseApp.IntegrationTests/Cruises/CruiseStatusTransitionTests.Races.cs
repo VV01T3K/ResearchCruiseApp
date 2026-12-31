@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using ResearchCruiseApp.Domain;
 using ResearchCruiseApp.Domain.Entities;
@@ -152,6 +153,35 @@ public sealed partial class CruiseStatusTransitionTests
         Assert.Equal(HttpStatusCode.NoContent, rejected.StatusCode);
         await AssertApplication(app, id, CruiseApplicationStatus.Denied, null);
     }
+
+    [Fact]
+    public async Task ReusedConnection_AfterAnAcceptedOrRefusedSave_ReadsAsReadCommitted()
+    {
+        var singleConnection = new SqlConnectionStringBuilder(fixture.ConnectionString)
+        {
+            MaxPoolSize = 1,
+        }.ConnectionString;
+        await using var app = new TestApplication(singleConnection);
+        var office = await Office(app);
+
+        var cruiseId = await PostCruise(app, office, "Saved");
+        await AssertReadCommitted(app);
+
+        Assert.Equal(HttpStatusCode.BadRequest, await Revert(office, cruiseId));
+        await AssertReadCommitted(app);
+    }
+
+    private static Task AssertReadCommitted(TestApplication app) =>
+        app.InDatabase(async db =>
+            Assert.Equal(
+                2,
+                await db
+                    .Database.SqlQuery<short>(
+                        $"SELECT transaction_isolation_level AS Value FROM sys.dm_exec_sessions WHERE session_id = @@SPID"
+                    )
+                    .SingleAsync(TestContext.Current.CancellationToken)
+            )
+        );
 
     private static bool SavesStatus(
         DbContext db,
