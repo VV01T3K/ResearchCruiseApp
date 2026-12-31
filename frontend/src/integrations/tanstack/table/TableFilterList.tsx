@@ -30,19 +30,21 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
   const shortListRef = React.useRef<HTMLDivElement>(null);
 
   // Snapshot options on open so picking one can't make others vanish mid-selection. A column-supplied
-  // list wins over deriving one from loaded rows.
-  const [options] = React.useState<FilterOption[]>(() => {
-    const values = new Map<string, number>(filterOptions ?? column.getFacetedUniqueValues());
-    for (const value of (column.getFilterValue() as string[] | undefined) ?? []) {
+  // list wins over deriving one from loaded rows, and stays live because it can arrive or change while open.
+  const [snapshot] = React.useState(() => new Map<string, number>(column.getFacetedUniqueValues()));
+  const [initiallySelected] = React.useState(() => (column.getFilterValue() as string[] | undefined) ?? []);
+  const options = React.useMemo<FilterOption[]>(() => {
+    const values = new Map(filterOptions ?? snapshot);
+    for (const value of initiallySelected) {
       if (!values.has(value)) values.set(value, 0);
     }
     const entries = [...values];
     const direction = column.columnDef.sortDescFirst ? -1 : 1;
     if (!filterOptions) entries.sort(([a], [b]) => direction * compareFilterOptions(a, b));
     return entries.map(([value, count]) => ({ value, count, label: getFilterOptionLabel?.(value) ?? String(value) }));
-  });
+  }, [filterOptions, snapshot, initiallySelected, column, getFilterOptionLabel]);
   const isShortList = !inputType && options.length <= SHORT_LIST_MAX;
-  const [groups] = React.useState(() => {
+  const groups = React.useMemo(() => {
     if (!getFilterOptionGroup) return undefined;
     const byGroup = new Map<string, FilterOption[]>();
     for (const option of options) {
@@ -53,7 +55,7 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
       const whole = { value, label: value, count: 0, groupValues: items.map((item) => item.value) };
       return { value, whole, items: [whole, ...items] };
     });
-  });
+  }, [options, getFilterOptionGroup]);
   const wholeGroups = groups?.map(({ whole }) => whole) ?? [];
 
   const query = search.trim().toLocaleLowerCase();

@@ -154,11 +154,7 @@ function ColumnMenu<TData extends object, TValue>({
           )}
           {canFilter && (
             <div className={cn(canSort && 'border-t border-border-muted')}>
-              <TableFilterList
-                key={JSON.stringify([...(column.columnDef.meta?.filterOptions ?? [])])}
-                header={header}
-                inputRef={filterInputRef}
-              />
+              <TableFilterList header={header} inputRef={filterInputRef} />
             </div>
           )}
         </div>

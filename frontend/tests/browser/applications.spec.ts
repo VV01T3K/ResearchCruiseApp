@@ -169,6 +169,38 @@ test.describe('application table', () => {
     expect(clearedParams.has('cruiseManager')).toBe(false);
   });
 
+  test('counts that arrive while a filter menu is open keep its search', async ({ page, network }) => {
+    const managers = Array.from({ length: 9 }, (_, i) => ({
+      ...application().mainManager,
+      id: `66666666-6666-4666-8666-66666666666${i}`,
+      email: `manager${i}@example.com`,
+    }));
+    const response = Promise.withResolvers<void>();
+    network.use(
+      getGetApplicationManagersMockHandler(managers),
+      getGetApplicationsMockHandler(listPage([application()])),
+      getGetApplicationFilterCountsMockHandler(async ({ request }) => {
+        const filtered = new URL(request.url).searchParams.has('year');
+        if (filtered) await response.promise;
+        const shown = filtered ? managers.slice(1) : managers;
+        return { ...filterCounts(), cruiseManager: Object.fromEntries(shown.map(({ id }) => [id, filtered ? 3 : 5])) };
+      })
+    );
+    await page.goto('/applications');
+    await changes['filtered by year'](page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Filtruj: Kierownik' }).click();
+    const search = page.getByRole('combobox', { name: 'Szukaj na liście' });
+    await search.pressSequentially('manager8');
+    const option = page.getByRole('option', { name: /manager8@/ });
+    await expect(option).toHaveText(/5$/);
+
+    response.resolve();
+    await expect(option).toHaveText(/3$/);
+    await expect(search).toHaveValue('manager8');
+    await expect(search).toBeFocused();
+  });
+
   test('filter option load failure shows an alert without blocking the table and retries', async ({
     page,
     network,
