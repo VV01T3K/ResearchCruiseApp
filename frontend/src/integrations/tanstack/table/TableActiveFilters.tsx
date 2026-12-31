@@ -2,7 +2,7 @@ import { Subscribe } from '@tanstack/react-table';
 import { XIcon } from '@phosphor-icons/react';
 
 import { Table } from '@/integrations/tanstack/table/features';
-import { getColumnTitle } from '@/integrations/tanstack/table/filterOptions';
+import { getColumnTitle, getFilterOptionLabel } from '@/integrations/tanstack/table/filterOptions';
 
 export function TableActiveFilters<T extends object>({ table }: { table: Table<T> }) {
   return (
@@ -14,8 +14,7 @@ export function TableActiveFilters<T extends object>({ table }: { table: Table<T
               const column = table.getColumn(id);
               if (!column) return null;
               const title = getColumnTitle(column);
-              const getLabel = column.columnDef.meta?.getFilterOptionLabel ?? String;
-              const labels = (value as string[]).map((item) => getLabel(item));
+              const labels = (value as string[]).map((item) => getFilterOptionLabel(column, item));
               return (
                 <li
                   key={id}

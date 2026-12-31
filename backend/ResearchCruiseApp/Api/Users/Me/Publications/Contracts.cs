@@ -33,8 +33,6 @@ public sealed record ImportPublicationsResponse(
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] int AlreadyExisting
 );
 
-public sealed record DeletePublicationRequest(Guid PublicationId);
-
 public sealed record PublicationResponse(
     Guid Id,
     string Category,

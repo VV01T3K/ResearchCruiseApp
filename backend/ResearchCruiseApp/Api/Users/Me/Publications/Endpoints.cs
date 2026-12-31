@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ResearchCruiseApp.Domain.Entities;
 using ResearchCruiseApp.Infrastructure.Api;
@@ -15,7 +16,6 @@ public static class PublicationsEndpoints
         MapGet(group);
         MapImport(group);
         MapDelete(group);
-        MapDeleteAll(group);
     }
 
     private static void MapGet(RouteGroupBuilder group)
@@ -46,21 +46,10 @@ public static class PublicationsEndpoints
     private static void MapDelete(RouteGroupBuilder group)
     {
         group
-            .MapDelete("/publications/{publicationId:guid}", Delete)
-            .WithName("DeleteCurrentUserPublication")
-            .WithSummary("Delete one publication from the current user.")
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .WithSerializableTransaction()
-            .RequireAuthorization(AuthorizationPolicies.CurrentUserPublications);
-    }
-
-    private static void MapDeleteAll(RouteGroupBuilder group)
-    {
-        group
-            .MapDelete("/publications", DeleteAll)
-            .WithName("DeleteAllCurrentUserPublications")
-            .WithSummary("Delete all publications from the current user.")
+            .MapDelete("/publications", Delete)
+            .WithName("DeleteCurrentUserPublications")
+            .WithSummary("Delete the given publications from the current user.")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithSerializableTransaction()
@@ -178,38 +167,7 @@ public static class PublicationsEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound>> Delete(
-        [AsParameters] DeletePublicationRequest request,
-        CurrentUserService currentUserService,
-        ApplicationDbContext dbContext,
-        CancellationToken cancellationToken
-    )
-    {
-        var currentUserId = currentUserService.GetId();
-        if (currentUserId is null)
-        {
-            return TypedResults.NotFound();
-        }
-
-        var userPublication = await dbContext
-            .UserPublications.Include(publication => publication.Publication)
-            .FirstOrDefaultAsync(
-                publication =>
-                    publication.UserId == currentUserId.Value
-                    && publication.Publication.Id == request.PublicationId,
-                cancellationToken
-            );
-
-        if (userPublication is null)
-        {
-            return TypedResults.NotFound();
-        }
-
-        await DeleteUserPublication(userPublication, dbContext, cancellationToken);
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return TypedResults.NoContent();
-    }
-
-    private static async Task<Results<NoContent, NotFound>> DeleteAll(
+        [FromBody] Guid[] publicationIds,
         CurrentUserService currentUserService,
         ApplicationDbContext dbContext,
         CancellationToken cancellationToken
@@ -223,22 +181,18 @@ public static class PublicationsEndpoints
 
         var userPublications = await dbContext
             .UserPublications.Include(userPublication => userPublication.Publication)
-            .Where(publication => publication.UserId == currentUserId.Value)
+            .Where(userPublication =>
+                userPublication.UserId == currentUserId.Value
+                && publicationIds.Contains(userPublication.Publication.Id)
+            )
             .ToListAsync(cancellationToken);
-
-        if (userPublications.Count == 0)
-        {
-            return TypedResults.NoContent();
-        }
-
-        var publicationIds = userPublications
+        var ownedPublicationIds = userPublications
             .Select(userPublication => userPublication.Publication.Id)
-            .Distinct()
             .ToList();
 
         var unusedPublications = await dbContext
             .Publications.Where(publication =>
-                publicationIds.Contains(publication.Id)
+                ownedPublicationIds.Contains(publication.Id)
                 && !publication.FormAPublications.Any()
                 && publication.UserPublications.All(other => other.UserId == currentUserId.Value)
             )
@@ -249,29 +203,5 @@ public static class PublicationsEndpoints
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();
-    }
-
-    private static async Task DeleteUserPublication(
-        UserPublication userPublication,
-        ApplicationDbContext dbContext,
-        CancellationToken cancellationToken
-    )
-    {
-        var publication = userPublication.Publication;
-        dbContext.UserPublications.Remove(userPublication);
-
-        var formAReferences = await dbContext
-            .Publications.Where(candidate => candidate.Id == publication.Id)
-            .SelectMany(candidate => candidate.FormAPublications)
-            .CountAsync(cancellationToken);
-        var userReferences = await dbContext
-            .Publications.Where(candidate => candidate.Id == publication.Id)
-            .SelectMany(candidate => candidate.UserPublications)
-            .CountAsync(cancellationToken);
-
-        if (formAReferences == 0 && userReferences == 1)
-        {
-            dbContext.Publications.Remove(publication);
-        }
     }
 }

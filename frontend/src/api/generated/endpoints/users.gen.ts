@@ -413,7 +413,7 @@ export function useGetCurrentUserPublicationsSuspense<TData = Awaited<ReturnType
 
 
 
-export const getDeleteAllCurrentUserPublicationsUrl = () => {
+export const getDeleteCurrentUserPublicationsUrl = () => {
 
 
 
@@ -422,16 +422,16 @@ export const getDeleteAllCurrentUserPublicationsUrl = () => {
 }
 
 /**
- * @summary Delete all publications from the current user.
+ * @summary Delete the given publications from the current user.
  */
-export const deleteAllCurrentUserPublications = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const deleteCurrentUserPublications = async (deleteCurrentUserPublicationsBody: string[], options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<void>(getDeleteAllCurrentUserPublicationsUrl(),
+  return customFetch<void>(getDeleteCurrentUserPublicationsUrl(),
   {
     ...options,
-    method: 'DELETE'
-
-
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(deleteCurrentUserPublicationsBody)
   }
 );}
 
@@ -439,13 +439,13 @@ export const deleteAllCurrentUserPublications = async ( options?: Parameters<typ
 
 
 
-export const getDeleteAllCurrentUserPublicationsMutationKey = () => ['deleteAllCurrentUserPublications'] as const;
+export const getDeleteCurrentUserPublicationsMutationKey = () => ['deleteCurrentUserPublications'] as const;
 
-export const getDeleteAllCurrentUserPublicationsMutationOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAllCurrentUserPublications>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteAllCurrentUserPublications>>, TError,void, TContext> => {
+export const getDeleteCurrentUserPublicationsMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCurrentUserPublications>>, TError,DeleteCurrentUserPublicationsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCurrentUserPublications>>, TError,DeleteCurrentUserPublicationsMutationVariables, TContext> => {
 
-const mutationKey = getDeleteAllCurrentUserPublicationsMutationKey();
+const mutationKey = getDeleteCurrentUserPublicationsMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -455,10 +455,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAllCurrentUserPublications>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCurrentUserPublications>>, DeleteCurrentUserPublicationsMutationVariables> = (props) => {
+          const {data} = props ?? {};
 
-
-          return  deleteAllCurrentUserPublications(requestOptions)
+          return  deleteCurrentUserPublications(data,requestOptions)
         }
 
 
@@ -468,21 +468,21 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type DeleteAllCurrentUserPublicationsMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAllCurrentUserPublications>>>
+    export type DeleteCurrentUserPublicationsMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCurrentUserPublications>>>
+    export type DeleteCurrentUserPublicationsMutationBody = string[]
+    export type DeleteCurrentUserPublicationsMutationError = ErrorType<ProblemDetails>
+    export type DeleteCurrentUserPublicationsMutationVariables = {data: string[]}
 
-    export type DeleteAllCurrentUserPublicationsMutationError = ErrorType<ProblemDetails>
-
-
-    /** @summary Delete all publications from the current user. */
-export const useDeleteAllCurrentUserPublications = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAllCurrentUserPublications>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+    /** @summary Delete the given publications from the current user. */
+export const useDeleteCurrentUserPublications = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCurrentUserPublications>>, TError,DeleteCurrentUserPublicationsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof deleteAllCurrentUserPublications>>,
+        Awaited<ReturnType<typeof deleteCurrentUserPublications>>,
         TError,
-        void,
+        DeleteCurrentUserPublicationsMutationVariables,
         TContext
       > => {
-      return useMutation(getDeleteAllCurrentUserPublicationsMutationOptions(options), queryClient);
+      return useMutation(getDeleteCurrentUserPublicationsMutationOptions(options), queryClient);
     }
     export const getImportCurrentUserPublicationsUrl = () => {
 
@@ -554,77 +554,6 @@ export const useImportCurrentUserPublications = <TError = ErrorType<ProblemDetai
         TContext
       > => {
       return useMutation(getImportCurrentUserPublicationsMutationOptions(options), queryClient);
-    }
-    export const getDeleteCurrentUserPublicationUrl = (publicationId: string,) => {
-
-
-
-
-  return `/users/me/publications/${publicationId}`
-}
-
-/**
- * @summary Delete one publication from the current user.
- */
-export const deleteCurrentUserPublication = async (publicationId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
-
-  return customFetch<void>(getDeleteCurrentUserPublicationUrl(publicationId),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-
-
-
-export const getDeleteCurrentUserPublicationMutationKey = () => ['deleteCurrentUserPublication'] as const;
-
-export const getDeleteCurrentUserPublicationMutationOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCurrentUserPublication>>, TError,DeleteCurrentUserPublicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteCurrentUserPublication>>, TError,DeleteCurrentUserPublicationMutationVariables, TContext> => {
-
-const mutationKey = getDeleteCurrentUserPublicationMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCurrentUserPublication>>, DeleteCurrentUserPublicationMutationVariables> = (props) => {
-          const {publicationId} = props ?? {};
-
-          return  deleteCurrentUserPublication(publicationId,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type DeleteCurrentUserPublicationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCurrentUserPublication>>>
-
-    export type DeleteCurrentUserPublicationMutationError = ErrorType<ProblemDetails>
-    export type DeleteCurrentUserPublicationMutationVariables = {publicationId: string}
-
-    /** @summary Delete one publication from the current user. */
-export const useDeleteCurrentUserPublication = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCurrentUserPublication>>, TError,DeleteCurrentUserPublicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof deleteCurrentUserPublication>>,
-        TError,
-        DeleteCurrentUserPublicationMutationVariables,
-        TContext
-      > => {
-      return useMutation(getDeleteCurrentUserPublicationMutationOptions(options), queryClient);
     }
     export const getGetUsersUrl = () => {
 

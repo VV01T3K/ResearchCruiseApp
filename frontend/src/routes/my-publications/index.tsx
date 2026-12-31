@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { allowOnly } from '@/lib/guards';
 import { Role } from '@/integrations/auth/types';
@@ -17,13 +16,12 @@ import { SelectAllPublicationsHeader, SelectPublicationCell } from './-component
 import { UploadButton } from './-components/UploadButton';
 import {
   getGetCurrentUserPublicationsSuspenseQueryOptions,
-  useDeleteAllCurrentUserPublications,
-  useDeleteCurrentUserPublication,
+  useDeleteCurrentUserPublications,
   useGetCurrentUserPublicationsSuspense,
   useImportCurrentUserPublications,
 } from '@/api/generated/endpoints/users.gen';
 import type { PublicationResponse } from '@/api/generated/schemas';
-import { groupedQueryStaleTime, refreshQueries } from '@/integrations/tanstack/query/root-provider';
+import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
 import { plural } from '@/lib/plural';
 
 export const Route = createFileRoute('/my-publications/')({
@@ -36,16 +34,15 @@ export const Route = createFileRoute('/my-publications/')({
 
 function MyPublicationsPage() {
   const [selectedPublications, setSelectedPublications] = React.useState<RowSelectionState>({});
-  const [isDeleteAllModalOpen, setIsDeleteAllModalOpen] = React.useState(false);
   const [publicationsToDelete, setPublicationsToDelete] = React.useState<PublicationResponse[]>([]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = React.useState(false);
-  const [isDeleting, setIsDeleting] = React.useState(false);
   const ownPublicationsQuery = useGetCurrentUserPublicationsSuspense({ query: { staleTime: groupedQueryStaleTime } });
-  const queryClient = useQueryClient();
-  const deletePublicationMutation = useDeleteCurrentUserPublication({
-    mutation: { meta: { handlesError: true, invalidates: false }, scope: { id: 'delete-publications' } },
+  const deletePublicationsMutation = useDeleteCurrentUserPublications({
+    mutation: {
+      onSuccess: () => setIsDeleteModalOpen(false),
+      onError: (error) => toast.error(getErrorMessage(error, 'Nie udało się usunąć publikacji')),
+    },
   });
-  const deleteAllOwnPublicationsMutation = useDeleteAllCurrentUserPublications();
   const uploadPublicationsMutation = useImportCurrentUserPublications({
     mutation: {
       onSuccess: ({ imported, alreadyExisting }) => {
@@ -69,30 +66,6 @@ function MyPublicationsPage() {
   function askToDelete(publications: PublicationResponse[]) {
     setPublicationsToDelete(publications);
     setIsDeleteModalOpen(true);
-  }
-
-  async function deletePublications() {
-    setIsDeleting(true);
-    const results = await Promise.allSettled(
-      publicationsToDelete.map(({ id }) => deletePublicationMutation.mutateAsync({ publicationId: id }))
-    );
-    const deletedIds = new Set(
-      publicationsToDelete.filter((_, i) => results[i].status === 'fulfilled').map(({ id }) => id)
-    );
-    setSelectedPublications((selected) =>
-      Object.fromEntries(Object.entries(selected).filter(([id]) => !deletedIds.has(id)))
-    );
-    await refreshQueries(queryClient);
-    setIsDeleting(false);
-    setIsDeleteModalOpen(false);
-    const failures = results.filter((result) => result.status === 'rejected');
-    if (failures.length > 0) {
-      toast.error(
-        deleteCount === 1
-          ? getErrorMessage(failures[0].reason, 'Nie udało się usunąć publikacji')
-          : `Nie udało się usunąć ${failures.length} z ${deleteCount} zaznaczonych publikacji`
-      );
-    }
   }
 
   const columns: ColumnDef<PublicationResponse>[] = [
@@ -175,22 +148,13 @@ function MyPublicationsPage() {
               <ArrowSquareOutIcon className="h-4 w-4" />
             </ButtonAnchor>,
             <Button
-              key="removeAllPublications"
-              variant="dangerOutline"
-              onClick={() => setIsDeleteAllModalOpen(true)}
-              disabled={!ownPublicationsQuery.data?.length}
-            >
-              <TrashIcon className="h-4 w-4" />
-              Usuń wszystkie publikacje
-            </Button>,
-            <Button
               key="removeSelectedPublications"
               variant="dangerOutline"
               onClick={() => askToDelete(table.getFilteredSelectedRowModel().rows.map((row) => row.original))}
               disabled={!table.getFilteredSelectedRowModel().rows.length}
             >
               <TrashIcon className="h-4 w-4" />
-              Usuń zaznaczone publikacje
+              Usuń zaznaczone ({table.getFilteredSelectedRowModel().rows.length})
             </Button>,
             ...defaultButtons,
           ]}
@@ -200,8 +164,8 @@ function MyPublicationsPage() {
         title={`Czy na pewno chcesz usunąć ${deleteLabel}?`}
         confirmLabel={`Usuń ${deleteLabel}`}
         isOpen={isDeleteModalOpen}
-        isPending={isDeleting}
-        onConfirm={() => void deletePublications()}
+        isPending={deletePublicationsMutation.isPending}
+        onConfirm={() => deletePublicationsMutation.mutate({ data: publicationsToDelete.map(({ id }) => id) })}
         onClose={() => setIsDeleteModalOpen(false)}
       >
         {deleteCount === 1 && (
@@ -209,23 +173,6 @@ function MyPublicationsPage() {
             {publicationsToDelete[0].title ?? publicationsToDelete[0].doi}
           </p>
         )}
-        Usunięcie publikacji jest nieodwracalne.
-      </ConfirmationModal>
-      <ConfirmationModal
-        title="Czy na pewno chcesz usunąć wszystkie publikacje?"
-        confirmLabel="Usuń wszystkie publikacje"
-        isOpen={isDeleteAllModalOpen}
-        isPending={deleteAllOwnPublicationsMutation.isPending}
-        onConfirm={() =>
-          deleteAllOwnPublicationsMutation.mutate(undefined, {
-            onSuccess: () => {
-              setSelectedPublications({});
-              setIsDeleteAllModalOpen(false);
-            },
-          })
-        }
-        onClose={() => setIsDeleteAllModalOpen(false)}
-      >
         Usunięcie publikacji jest nieodwracalne.
       </ConfirmationModal>
     </>
