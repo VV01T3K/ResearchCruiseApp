@@ -1,54 +1,63 @@
-﻿using System.Text;
+﻿using System.Buffers.Text;
 
 namespace ResearchCruiseApp.Infrastructure.Files;
 
 public class FileInspector
 {
     private const string Base64Prefix = "base64,";
+    private const int PdfHeaderLength = 4;
 
     public bool IsFilePdf(string contentAsBase64Url)
     {
-        const int fileHeaderLength = 4;
-        const string pdfFileHeaderString = "%PDF";
-
-        try
-        {
-            var scanBytes = GetFileBytes(contentAsBase64Url);
-            var fileHeader = Encoding.ASCII.GetString(scanBytes.Take(fileHeaderLength).ToArray());
-
-            return fileHeader == pdfFileHeaderString;
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
+        var payload = GetBase64Payload(contentAsBase64Url);
+        return Base64.IsValid(payload, out var decodedLength)
+            && HasPdfHeader(payload, decodedLength);
     }
 
     public bool IsFileSizeValid(string contentAsBase64Url, int maxFileSize)
     {
-        try
-        {
-            var scanBytes = GetFileBytes(contentAsBase64Url);
-            return scanBytes.Length <= maxFileSize;
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
+        var payload = GetBase64Payload(contentAsBase64Url);
+        return Base64.IsValid(payload, out var decodedLength) && decodedLength <= maxFileSize;
     }
 
-    private static byte[] GetFileBytes(string contentAsBase64Url)
+    public bool IsValidPdf(string contentAsBase64Url, int maxFileSize)
     {
-        var base64prefixStartIndex = contentAsBase64Url.IndexOf(
-            Base64Prefix,
-            StringComparison.Ordinal
-        );
-        if (base64prefixStartIndex >= 0)
+        var payload = GetBase64Payload(contentAsBase64Url);
+        return Base64.IsValid(payload, out var decodedLength)
+            && decodedLength <= maxFileSize
+            && HasPdfHeader(payload, decodedLength);
+    }
+
+    private static ReadOnlySpan<char> GetBase64Payload(string contentAsBase64Url)
+    {
+        var span = contentAsBase64Url.AsSpan();
+        var prefixIndex = span.IndexOf(Base64Prefix, StringComparison.Ordinal);
+        return prefixIndex >= 0 ? span[(prefixIndex + Base64Prefix.Length)..] : span;
+    }
+
+    private static bool HasPdfHeader(ReadOnlySpan<char> payload, int decodedLength)
+    {
+        if (decodedLength < PdfHeaderLength)
+            return false;
+
+        Span<char> headerChars = stackalloc char[8];
+        var count = 0;
+        foreach (var c in payload)
         {
-            contentAsBase64Url = string.Concat(
-                contentAsBase64Url.Skip(base64prefixStartIndex + Base64Prefix.Length)
-            );
+            if (char.IsWhiteSpace(c))
+                continue;
+
+            headerChars[count++] = c;
+            if (count == headerChars.Length)
+                break;
         }
-        return Convert.FromBase64String(contentAsBase64Url);
+
+        if (count < headerChars.Length)
+            return false;
+
+        Span<byte> headerBytes = stackalloc byte[6];
+        return Convert.TryFromBase64Chars(headerChars, headerBytes, out var bytesWritten)
+            && bytesWritten >= PdfHeaderLength
+            && headerBytes[..PdfHeaderLength].SequenceEqual("%PDF"u8);
     }
 }

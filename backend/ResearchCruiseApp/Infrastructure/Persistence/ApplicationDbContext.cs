@@ -69,5 +69,27 @@ internal class ApplicationDbContext(DbContextOptions<ApplicationDbContext> optio
         EntityConfiguration.Apply(builder);
         StringLengthConfiguration.Apply(builder);
         builder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+
+        builder.Entity<FormA>(entity =>
+        {
+            entity.HasIndex(f => f.CruiseManagerId);
+            entity.HasIndex(f => f.DeputyManagerId);
+        });
+
+        builder.Entity<CruiseApplication>(entity =>
+        {
+            entity.HasIndex(a => new { a.Date, a.Id });
+            entity.HasIndex(a => a.Status);
+        });
+
+        builder.Entity<Cruise>(entity =>
+        {
+            entity.HasIndex(c => new { c.ShipUnavailable, c.Status });
+            entity.HasIndex(c => c.MainCruiseManagerId);
+            entity.HasIndex(c => c.MainDeputyManagerId);
+        });
+
+        builder.Entity<UserEffect>().HasIndex(ue => ue.UserId);
+        builder.Entity<UserPublication>().HasIndex(up => up.UserId);
     }
 }

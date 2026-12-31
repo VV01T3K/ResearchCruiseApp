@@ -17,7 +17,7 @@ namespace ResearchCruiseApp.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -541,6 +541,12 @@ namespace ResearchCruiseApp.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("MainCruiseManagerId");
+
+                    b.HasIndex("MainDeputyManagerId");
+
+                    b.HasIndex("ShipUnavailable", "Status");
+
                     b.ToTable("Cruises");
                 });
 
@@ -602,6 +608,10 @@ namespace ResearchCruiseApp.Infrastructure.Persistence.Migrations
                     b.HasIndex("FormCId")
                         .IsUnique()
                         .HasFilter("[FormCId] IS NOT NULL");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("Date", "Id");
 
                     b.HasIndex("Number", "Id")
                         .HasDatabaseName("IX_CruiseApplications_Number_Id");
@@ -738,6 +748,10 @@ namespace ResearchCruiseApp.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(1024)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CruiseManagerId");
+
+                    b.HasIndex("DeputyManagerId");
 
                     b.ToTable("FormsA");
                 });
@@ -1691,6 +1705,8 @@ namespace ResearchCruiseApp.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("EffectId");
 
+                    b.HasIndex("UserId");
+
                     b.ToTable("UserEffects");
                 });
 
@@ -1709,6 +1725,8 @@ namespace ResearchCruiseApp.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("PublicationId");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("UserPublications");
                 });
