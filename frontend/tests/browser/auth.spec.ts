@@ -272,9 +272,12 @@ test('a rejected registration explains why and can be resubmitted', async ({ pag
   await expect(notifications.getByRole('dialog')).toHaveCount(0);
 
   await register.click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('status')).toContainText('person@example.com');
+  await expect(page).toHaveURL(/\/register$/);
   const account = { email: 'person@example.com', firstName: 'Ada', lastName: 'Lovelace', password: 'Password1' };
   expect(requests.bodies('POST /auth/register')).toEqual([account, account]);
+  await page.getByRole('main').getByRole('link').click();
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test('a failed password reset request can be retried and confirms where the link went', async ({

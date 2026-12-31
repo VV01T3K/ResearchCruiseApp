@@ -1,7 +1,7 @@
 import { getProblemDetail } from '@/api/errors';
 import type { RegisterAccountRequest } from '@/api/generated/schemas';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { allowOnly } from '@/lib/guards';
 import { formValidationLogic } from '@/integrations/tanstack/form/validation';
 import React from 'react';
@@ -13,6 +13,7 @@ import { trackFormSubmit } from '@/integrations/sentry/client';
 import { navigateToFirstError } from '@/integrations/tanstack/form/errors';
 import { useRegisterAccount } from '@/api/generated/endpoints/auth.gen';
 import { Layout } from '@/components/shared/Layout';
+import { ResultPanel } from '@/features/auth/components/ResultPanel';
 
 export const Route = createFileRoute('/(auth)/register')({
   component: RegisterPage,
@@ -44,7 +45,7 @@ const validationSchema = z
   });
 
 function RegisterPage() {
-  const navigate = useNavigate();
+  const [registeredEmail, setRegisteredEmail] = React.useState<string>();
   const [submitError, setSubmitError] = React.useState<string>();
   const { mutateAsync } = useRegisterAccount({ mutation: { meta: { handlesError: true } } });
   const form = useAppForm({
@@ -66,11 +67,10 @@ function RegisterPage() {
       try {
         const { email, firstName, lastName, password } = value;
         await mutateAsync({ data: { email, firstName, lastName, password } satisfies RegisterAccountRequest });
+        setRegisteredEmail(email);
       } catch (error) {
         setSubmitError(getProblemDetail(error, 'Rejestracja nie powiodła się. Spróbuj ponownie.'));
-        return;
       }
-      await navigate({ to: '/login' });
     },
     onSubmitInvalid: ({ formApi }) => {
       trackFormSubmit('register', 'invalid', formApi.state);
@@ -84,8 +84,25 @@ function RegisterPage() {
     void form.handleSubmit();
   }
 
+  if (registeredEmail) {
+    return (
+      <Layout title="Rejestracja" variant="narrow" disableBackButton>
+        <ResultPanel variant="success" title="Sprawdź skrzynkę e-mail" loginLink>
+          Kliknij link, który wysłaliśmy na adres{' '}
+          <span className="font-semibold text-foreground">{registeredEmail}</span>. Potem Biuro Armatora musi jeszcze
+          zaakceptować Twoje konto. Dopiero wtedy się zalogujesz.
+        </ResultPanel>
+      </Layout>
+    );
+  }
+
   return (
-    <Layout title="Rejestracja" variant="narrow" disableBackButton>
+    <Layout
+      title="Rejestracja"
+      description="Po rejestracji potwierdź e-mail i poczekaj na akceptację Biura Armatora."
+      variant="narrow"
+      disableBackButton
+    >
       <form noValidate className="space-y-4 px-4" onSubmit={handleSubmit}>
         <form.AppField name="email">{(field) => <field.TextField type="email" label="E-mail" />}</form.AppField>
 
