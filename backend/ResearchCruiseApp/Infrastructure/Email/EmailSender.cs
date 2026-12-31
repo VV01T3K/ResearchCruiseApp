@@ -16,6 +16,12 @@ internal class EmailSender(
     EmailOutbox outbox
 )
 {
+    private static readonly CultureInfo PolishCulture = new("pl-pl");
+    private static readonly ResourceManager RolesResourceManager = new(
+        "ResearchCruiseApp.App_GlobalResources.Roles",
+        typeof(Roles).Assembly
+    );
+
     public async Task SendEmailConfirmationEmail(
         UserDto userDto,
         string roleName,
@@ -28,16 +34,10 @@ internal class EmailSender(
         var messageTemplate = await templateFileReader.ReadEmailConfirmationMessageTemplate();
         var emailSubject = await templateFileReader.ReadEmailConfirmationEmailSubject();
 
-        var cultureInfo = new CultureInfo("pl-pl");
-        var resourceManager = new ResourceManager(
-            "ResearchCruiseApp.App_GlobalResources.Roles",
-            typeof(Roles).Assembly
-        );
-
         var emailMessage = messageTemplate
             .Replace("{{firstName}}", userDto.FirstName)
             .Replace("{{lastName}}", userDto.LastName)
-            .Replace("{{roleText}}", $" {resourceManager.GetString(roleName, cultureInfo)} ")
+            .Replace("{{roleText}}", $" {RolesResourceManager.GetString(roleName, PolishCulture)} ")
             .Replace("{{link}}", link);
 
         await SendEmail(userDto.Email, emailSubject, emailMessage);
@@ -48,16 +48,10 @@ internal class EmailSender(
         var messageTemplate = await templateFileReader.ReadAccountCreatedMessageTemplate();
         var emailSubject = await templateFileReader.ReadAccountCreatedEmailSubject();
 
-        var cultureInfo = new CultureInfo("pl-pl");
-        var resourceManager = new ResourceManager(
-            "ResearchCruiseApp.App_GlobalResources.Roles",
-            typeof(Roles).Assembly
-        );
-
         var emailMessage = messageTemplate
             .Replace("{{firstName}}", userDto.FirstName)
             .Replace("{{lastName}}", userDto.LastName)
-            .Replace("{{roleText}}", $" {resourceManager.GetString(roleName, cultureInfo)} ")
+            .Replace("{{roleText}}", $" {RolesResourceManager.GetString(roleName, PolishCulture)} ")
             .Replace("{{password}}", password);
 
         await SendEmail(userDto.Email, emailSubject, emailMessage);
@@ -114,7 +108,11 @@ internal class EmailSender(
         await SendEmail(supervisorEmail, emailSubject, emailMessage);
     }
 
-    public async Task SendCruiseConfirmMessage(Cruise cruise, UserDto cruiseManager, string email)
+    public async Task StageCruiseConfirmMessage(
+        Cruise cruise,
+        CruiseManagerOptionDto cruiseManager,
+        string email
+    )
     {
         var messageTemplate = await templateFileReader.ReadCruiseConfirmedMessageTemplate();
         var emailSubject = await templateFileReader.ReadCruiseConfirmedSubject();
@@ -125,7 +123,7 @@ internal class EmailSender(
             .Replace("{{firstName}}", cruiseManager.FirstName)
             .Replace("{{lastName}}", cruiseManager.LastName);
 
-        await SendEmail(email, emailSubject, emailMessage);
+        outbox.Stage(email, emailSubject, emailMessage);
     }
 
     private Task SendEmail(string email, string subject, string body) =>

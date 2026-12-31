@@ -14,6 +14,13 @@ internal sealed class EmailOutbox(
 
     public async Task Enqueue(string recipient, string subject, string body)
     {
+        Stage(recipient, subject, body);
+        // The caller's transaction includes this save and its business-state changes.
+        await dbContext.SaveChangesAsync();
+    }
+
+    public void Stage(string recipient, string subject, string body)
+    {
         var now = clock.GetUtcNow().UtcDateTime;
         dbContext.EmailOutboxMessages.Add(
             new EmailOutboxMessage
@@ -27,7 +34,5 @@ internal sealed class EmailOutbox(
                 NextAttemptAt = now,
             }
         );
-        // The caller's transaction includes this save and its business-state changes.
-        await dbContext.SaveChangesAsync();
     }
 }
