@@ -1,5 +1,4 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
-import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
 import { allowOnly } from '@/lib/guards';
@@ -26,7 +25,6 @@ import {
 import { useGetCruiseBlockades } from '@/api/generated/endpoints/cruises.gen';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
-import { isAddingContract } from '@/features/applications/hooks/useHistoricalContracts';
 import { UnsavedChangesGuard } from '@/integrations/tanstack/router/UnsavedChangesGuard';
 import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking';
 import { useLeaveAfterSave } from '@/integrations/tanstack/router/useLeaveAfterSave';
@@ -52,8 +50,6 @@ function NewCruiseApplicationPage() {
   const { draft } = Route.useSearch();
   const currentUser = useCurrentUser()!;
   const initialStateQuery = useGetApplicationFormAContextSuspense();
-  const queryClient = useQueryClient();
-  const isAddingContent = () => isAddingContract(queryClient);
   const saving = useSaveTracking();
   const saveMutation = useCreateApplication({
     mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
@@ -88,7 +84,7 @@ function NewCruiseApplicationPage() {
       navigateToFirstError({ toast: true });
     },
   });
-  const leaveAfterSave = useLeaveAfterSave(form, isAddingContent);
+  const leaveAfterSave = useLeaveAfterSave(form);
 
   const context = {
     form,
@@ -139,7 +135,7 @@ function NewCruiseApplicationPage() {
           <FormView context={context} />
         </form.AppForm>
       </Layout>
-      <UnsavedChangesGuard form={form} recoveryKey={`new/${draft}`} saving={saving} isAddingContent={isAddingContent} />
+      <UnsavedChangesGuard form={form} recoveryKey={`new/${draft}`} saving={saving} />
 
       <Modal
         title="Zapisz wersję roboczą Formularza A"

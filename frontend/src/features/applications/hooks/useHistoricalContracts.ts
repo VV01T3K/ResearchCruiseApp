@@ -1,4 +1,4 @@
-import { CancelledError, type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { CancelledError, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { getGetHistoricalContractScansSuspenseQueryOptions } from '@/api/generated/endpoints/applications.gen';
 import { getErrorMessage } from '@/api/errors';
@@ -7,8 +7,6 @@ import { toast } from '@/components/shared/layout/toast';
 import { mapContractToValues } from '@/features/applications/schemas/formA.schema';
 
 export const contractScansFilter = { queryKey: ['applications', 'contracts'] };
-
-export const isAddingContract = (queryClient: QueryClient) => queryClient.isFetching(contractScansFilter) > 0;
 
 export function useLoadHistoricalContract(isReadonly: boolean) {
   const queryClient = useQueryClient();

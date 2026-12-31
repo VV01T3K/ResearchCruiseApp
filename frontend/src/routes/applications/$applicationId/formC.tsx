@@ -1,5 +1,5 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
-import { useQueryClient, useSuspenseQueries } from '@tanstack/react-query';
+import { useSuspenseQueries } from '@tanstack/react-query';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
@@ -31,7 +31,6 @@ import { ApiError, getErrorMessage } from '@/api/errors';
 import { ResearchTaskEffectValues } from '@/features/applications/schemas/types/ResearchTaskEffectValues';
 import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
-import { isAddingContract } from '@/features/applications/hooks/useHistoricalContracts';
 import { UnsavedChangesGuard } from '@/integrations/tanstack/router/UnsavedChangesGuard';
 import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking';
 import { useLeaveAfterSave } from '@/integrations/tanstack/router/useLeaveAfterSave';
@@ -62,8 +61,6 @@ function FormCPage() {
       getGetApplicationCruiseSuspenseQueryOptions(applicationId, { query: { staleTime: groupedQueryStaleTime } }),
     ],
   });
-  const queryClient = useQueryClient();
-  const isAddingContent = () => isAddingContract(queryClient);
   const saving = useSaveTracking();
   const updateMutation = useUpdateApplicationFormC({
     mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
@@ -114,7 +111,7 @@ function FormCPage() {
       navigateToFirstError({ toast: true });
     },
   });
-  const leaveAfterSave = useLeaveAfterSave(form, isAddingContent);
+  const leaveAfterSave = useLeaveAfterSave(form);
 
   useEffect(() => {
     if (mode !== 'edit') form.reset();
@@ -179,7 +176,6 @@ function FormCPage() {
         disabled={mode !== 'edit'}
         recoveryKey={`${applicationId}/formC`}
         saving={saving}
-        isAddingContent={isAddingContent}
       />
     </>
   );

@@ -9,7 +9,6 @@ import {
   getGetHistoricalContractScansMockHandler,
   getRefillApplicationFormBMockHandler,
   getUpdateApplicationFormAMockHandler,
-  getUpdateApplicationFormAResponseMock,
   getUpdateApplicationFormBMockHandler,
   getUpdateApplicationFormCMockHandler,
   getUpdateApplicationSupervisorEmailMockHandler,
@@ -369,7 +368,7 @@ test('form A research areas keep only PDF attachments and link them after saving
   await expect(areas.getByRole('button', { name: /^Usuń plik/ })).toHaveCount(0);
 });
 
-test('form A cannot be saved or left unnoticed before the scans of a picked contract have loaded', async ({
+test('form A cannot be saved before the scans of a picked contract have loaded', async ({
   page,
   network,
   requests,
@@ -396,56 +395,12 @@ test('form A cannot be saved or left unnoticed before the scans of a picked cont
   await page.getByRole('combobox', { name: 'Dodaj historyczną umowę' }).click();
   await page.getByRole('option', { name: /Instytut Morski/ }).click();
   await expect(send).toBeDisabled();
-  await page.getByRole('link', { name: 'Portal rejsów badawczych R/V Oceanograf' }).click();
-  await page
-    .getByRole('dialog', { name: 'Niezapisane zmiany' })
-    .getByRole('button', { name: 'Zostań na stronie' })
-    .click();
   sendScans();
   await send.click();
   await expect(page).toHaveURL('/');
   expect(requests.bodies(savedForm('form-a'))).toEqual([
     expect.objectContaining({ form: expect.objectContaining({ contracts: [{ ...contract, scans: [scan] }] }) }),
   ]);
-});
-
-test('a contract picked while form A is being saved is not lost when the save finishes', async ({ page, network }) => {
-  const contract = {
-    category: 'domestic' as const,
-    institutionName: 'Instytut Morski',
-    institutionUnit: 'Zakład Oceanografii',
-    institutionLocalization: 'Gdynia',
-    description: 'Wspólne pomiary',
-  };
-  const saved = Promise.withResolvers<void>();
-  const scansSent = Promise.withResolvers<void>();
-  network.use(
-    getGetApplicationFormAContextMockHandler({
-      ...formOptions(),
-      historicalContracts: [{ ...contract, id: applicationId, scans: [] }],
-    }),
-    getGetHistoricalContractScansMockHandler(() => scansSent.promise.then(() => [])),
-    getUpdateApplicationFormAMockHandler(() => saved.promise.then(() => getUpdateApplicationFormAResponseMock()))
-  );
-  await page.goto(formA);
-  const saving = page.waitForRequest((request) => request.method() === 'PUT');
-  await page.getByRole('button', { name: 'Wyślij', exact: true }).click();
-  await saving;
-  const scans = page.waitForRequest((request) => request.url().endsWith('/scans'));
-  await page.getByRole('combobox', { name: 'Dodaj historyczną umowę' }).press('Enter');
-  // The saving toast can cover the option, so pick it with the keyboard.
-  await expect(page.getByLabel('Szukaj na liście')).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('option', { name: /Instytut Morski/ })).toHaveAttribute('data-highlighted');
-  await page.keyboard.press('Enter');
-  await scans;
-  saved.resolve();
-  await page
-    .getByRole('dialog', { name: 'Niezapisane zmiany' })
-    .getByRole('button', { name: 'Zostań na stronie' })
-    .click();
-  scansSent.resolve();
-  await expect(page.locator(`input[value="${contract.institutionName}"]`)).toBeVisible();
 });
 
 test('leaving form A while a picked contract loads leaves nothing behind for the next form', async ({
@@ -474,7 +429,6 @@ test('leaving form A while a picked contract loads leaves nothing behind for the
   await page.getByRole('combobox', { name: 'Dodaj historyczną umowę' }).click();
   await page.getByRole('option', { name: /Instytut Morski/ }).click();
   await home.click();
-  await page.getByRole('button', { name: 'Opuść bez zapisywania' }).click();
   await expect(page).toHaveURL('/');
   await expect(page.getByText(/skan/i)).toHaveCount(0);
 

@@ -1,6 +1,6 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
 import { useSelector } from '@tanstack/react-form';
-import { useQueryClient, useSuspenseQueries } from '@tanstack/react-query';
+import { useSuspenseQueries } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 import { allowOnly } from '@/lib/guards';
@@ -32,7 +32,6 @@ import { useGetCruiseBlockades } from '@/api/generated/endpoints/cruises.gen';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
 import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
-import { isAddingContract } from '@/features/applications/hooks/useHistoricalContracts';
 import { UnsavedChangesGuard } from '@/integrations/tanstack/router/UnsavedChangesGuard';
 import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking';
 import { useLeaveAfterSave } from '@/integrations/tanstack/router/useLeaveAfterSave';
@@ -62,8 +61,6 @@ function FormAPage() {
       getGetApplicationSuspenseQueryOptions(applicationId),
     ],
   });
-  const queryClient = useQueryClient();
-  const isAddingContent = () => isAddingContract(queryClient);
   const saving = useSaveTracking();
   const saveMutation = useUpdateApplicationFormA({
     mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
@@ -98,7 +95,7 @@ function FormAPage() {
       navigateToFirstError({ toast: true });
     },
   });
-  const leaveAfterSave = useLeaveAfterSave(form, isAddingContent);
+  const leaveAfterSave = useLeaveAfterSave(form);
   const formYear = useSelector(form.store, (state) => state.values.year);
   if (formYear !== selectedYear) setSelectedYear(formYear);
 
@@ -163,13 +160,7 @@ function FormAPage() {
           <FormView context={context} />
         </form.AppForm>
       </Layout>
-      <UnsavedChangesGuard
-        form={form}
-        disabled={!editMode}
-        recoveryKey={`${applicationId}/formA`}
-        saving={saving}
-        isAddingContent={isAddingContent}
-      />
+      <UnsavedChangesGuard form={form} disabled={!editMode} recoveryKey={`${applicationId}/formA`} saving={saving} />
 
       <Modal
         title="Zapisz wersję roboczą Formularza A"
