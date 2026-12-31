@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { ColumnFiltersState, OnChangeFn, SortingState } from '@tanstack/react-table';
 import { ColumnDef } from '@/integrations/tanstack/table/features';
 import { MagnifyingGlassPlusIcon, TrashIcon } from '@phosphor-icons/react';
 
@@ -34,10 +35,25 @@ type Props = {
   cruises: CruiseResponse[];
   deleteCruise: (cruise: CruiseResponse) => void;
   buttons: React.ReactNode[];
+  columnFilters: ColumnFiltersState;
+  setColumnFilters: OnChangeFn<ColumnFiltersState>;
+  sorting: SortingState;
+  setSorting: OnChangeFn<SortingState>;
 };
-export function TableView({ cruises, deleteCruise, buttons }: Props) {
+export function TableView({
+  cruises,
+  deleteCruise,
+  buttons,
+  columnFilters,
+  setColumnFilters,
+  sorting,
+  setSorting,
+}: Props) {
   const currentUser = useCurrentUser();
   const isWide = useSyncExternalStore(subscribeWideTable, getWideTableSnapshot);
+  const managerNames = new Map(
+    cruises.map(({ mainManager }) => [mainManager.id, getPersonName(mainManager) || 'Nie przypisano'])
+  );
   const columns: ColumnDef<CruiseResponse>[] = [
     {
       header: 'Numer',
@@ -60,6 +76,7 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
     },
     {
       header: 'Data rozpoczęcia',
+      id: 'startDate',
       accessorFn: (row) => row.startDate,
       getUniqueValues: (row) => toCalendarMonths(row.startDate),
       filterFn: 'inUniqueValues',
@@ -81,6 +98,7 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
     },
     {
       header: 'Data zakończenia',
+      id: 'endDate',
       accessorFn: (row) => row.endDate,
       getUniqueValues: (row) => toCalendarMonths(row.endDate),
       filterFn: 'inUniqueValues',
@@ -102,6 +120,7 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
     },
     {
       header: 'Status',
+      id: 'status',
       accessorFn: (row) => row.status,
       cell: ({ row }) => <StatusBadge status={row.original.status} />,
       meta: { getFilterOptionLabel: (value) => getCruiseStatusLabel(value as CruiseResponse['status']) },
@@ -109,7 +128,10 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
     },
     {
       header: 'Kierownik główny',
-      accessorFn: (row) => getPersonName(row.mainManager) || 'Nie przypisano',
+      id: 'mainManager',
+      accessorFn: (row) => managerNames.get(row.mainManager.id),
+      getUniqueValues: (row) => [row.mainManager.id],
+      filterFn: 'inUniqueValues',
       cell: (context) => (
         <ManagerCell
           context={context}
@@ -120,6 +142,9 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
           }
         />
       ),
+      meta: {
+        getFilterOptionLabel: (id) => managerNames.get(id) ?? 'Nieznany kierownik',
+      },
       size: 128,
     },
     ...(isInRole(currentUser, [Role.Administrator, Role.ShipOwner, Role.CruiseManager, Role.ShipCrew])
@@ -145,12 +170,10 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
       data={cruises}
       virtualized
       buttons={(predefinedButtons) => buttons.concat(predefinedButtons)}
-      initialSortingState={[
-        {
-          id: 'number',
-          desc: true,
-        },
-      ]}
+      columnFiltersState={columnFilters}
+      setColumnFiltersState={setColumnFilters}
+      sortingState={sorting}
+      setSortingState={setSorting}
     />
   );
 }

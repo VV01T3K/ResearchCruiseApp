@@ -3,14 +3,16 @@ import { Tabs as BaseTabs } from '@base-ui/react/tabs';
 type Props = {
   children: React.ReactNode[];
   tabNames: string[];
+  selectedTab: number;
+  onSelectTab: (index: number) => void;
 };
-export function Tabs({ children, tabNames }: Props) {
+export function Tabs({ children, tabNames, selectedTab, onSelectTab }: Props) {
   if (tabNames.length !== children.length) {
     throw new Error('The number of tab names must match the number of tab children');
   }
 
   return (
-    <BaseTabs.Root defaultValue={0}>
+    <BaseTabs.Root value={selectedTab} onValueChange={onSelectTab}>
       <BaseTabs.List className="mr-2 ml-2 flex gap-8 text-center">
         {tabNames.map((tabName, index) => (
           <BaseTabs.Tab

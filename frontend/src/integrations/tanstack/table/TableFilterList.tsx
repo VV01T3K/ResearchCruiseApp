@@ -26,7 +26,9 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
     getFilterOptionLabel,
     getFilterOptionGroup,
   } = column.columnDef.meta ?? {};
-  const [search, setSearch] = React.useState('');
+  const [search, setSearch] = React.useState(() =>
+    inputType ? ((column.getFilterValue() as string[] | undefined)?.[0] ?? '') : ''
+  );
   const shortListRef = React.useRef<HTMLDivElement>(null);
 
   // Snapshot options on open so picking one can't make others vanish mid-selection. A column-supplied
@@ -40,9 +42,10 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
     }
     const entries = [...values];
     const direction = column.columnDef.sortDescFirst ? -1 : 1;
-    if (!filterOptions) entries.sort(([a], [b]) => direction * compareFilterOptions(a, b));
+    const getSortKey = getFilterOptionGroup ? String : (getFilterOptionLabel ?? ((value: string) => value));
+    if (!filterOptions) entries.sort(([a], [b]) => direction * compareFilterOptions(getSortKey(a), getSortKey(b)));
     return entries.map(([value, count]) => ({ value, count, label: getFilterOptionLabel?.(value) ?? String(value) }));
-  }, [filterOptions, snapshot, everSelected, column, getFilterOptionLabel]);
+  }, [filterOptions, snapshot, everSelected, column, getFilterOptionLabel, getFilterOptionGroup]);
   const isShortList = !inputType && options.length <= SHORT_LIST_MAX;
   const groups = React.useMemo(() => {
     if (!getFilterOptionGroup) return undefined;
@@ -69,6 +72,7 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
   }
 
   function clearFilter() {
+    if (inputType) setSearch('');
     column.setFilterValue(undefined);
     (inputRef.current ?? shortListRef.current?.querySelector<HTMLElement>('[role="checkbox"]'))?.focus();
   }
@@ -106,8 +110,11 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
                   type={inputType}
                   placeholder={inputType === 'text' ? 'Wpisz całość lub fragment' : undefined}
                   className={`${fieldClassName} mt-1.5 p-2`}
-                  value={filterValue[0] ?? ''}
-                  onChange={(event) => column.setFilterValue(event.target.value ? [event.target.value] : undefined)}
+                  value={search}
+                  onChange={({ target: { value } }) => {
+                    setSearch(value);
+                    column.setFilterValue(value ? [value] : undefined);
+                  }}
                 />
               </label>
               {footer}
