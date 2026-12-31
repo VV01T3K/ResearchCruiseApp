@@ -9,6 +9,7 @@ type GuardContextType = {
     queryClient: QueryClient;
   };
   location: ParsedLocation<object>;
+  cause: 'preload' | 'enter' | 'stay';
 };
 
 type GlobalGuardType = {
@@ -23,10 +24,16 @@ export function safeRedirect(href: string | undefined): string | undefined {
   return url.origin === window.location.origin ? url.pathname + url.search + url.hash : undefined;
 }
 
+// A new filter or tab in the address stays on the page, so it must not wait for the server.
+function getUser(queryClient: QueryClient, cause: GuardContextType['cause']) {
+  const options = currentUserQueryOptions();
+  return queryClient.query(cause === 'stay' ? { ...options, staleTime: 'static' } : options);
+}
+
 export const allowOnly: GlobalGuardType = {
   withRoles: (...roles: Role[]): ((context: GuardContextType) => Promise<void>) => {
-    return async ({ context, location }) => {
-      const currentUser = await context.queryClient.query(currentUserQueryOptions());
+    return async ({ context, location, cause }) => {
+      const currentUser = await getUser(context.queryClient, cause);
 
       if (!currentUser) {
         throw redirect({
@@ -43,8 +50,8 @@ export const allowOnly: GlobalGuardType = {
     };
   },
   authenticated: (): ((context: GuardContextType) => Promise<void>) => {
-    return async ({ context, location }) => {
-      const currentUser = await context.queryClient.query(currentUserQueryOptions());
+    return async ({ context, location, cause }) => {
+      const currentUser = await getUser(context.queryClient, cause);
 
       if (!currentUser) {
         throw redirect({
