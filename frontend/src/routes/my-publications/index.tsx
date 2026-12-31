@@ -217,7 +217,12 @@ function MyPublicationsPage() {
         isOpen={isDeleteAllModalOpen}
         isPending={deleteAllOwnPublicationsMutation.isPending}
         onConfirm={() =>
-          deleteAllOwnPublicationsMutation.mutate(undefined, { onSuccess: () => setIsDeleteAllModalOpen(false) })
+          deleteAllOwnPublicationsMutation.mutate(undefined, {
+            onSuccess: () => {
+              setSelectedPublications({});
+              setIsDeleteAllModalOpen(false);
+            },
+          })
         }
         onClose={() => setIsDeleteAllModalOpen(false)}
       >
