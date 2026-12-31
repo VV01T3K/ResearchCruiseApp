@@ -16,10 +16,13 @@ public static class EvaluationEndpoints
             .WithSummary("Get application evaluation details.")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(AuthorizationPolicies.AnyKnownUser);
     }
 
-    private static async Task<Results<Ok<CruiseApplicationEvaluation>, NotFound>> Get(
+    private static async Task<
+        Results<Ok<CruiseApplicationEvaluation>, NotFound, ProblemHttpResult>
+    > Get(
         Guid applicationId,
         ApplicationDbContext dbContext,
         ApplicationReader applications,
@@ -27,7 +30,7 @@ public static class EvaluationEndpoints
         CancellationToken cancellationToken
     )
     {
-        var application = await dbContext
+        var query = dbContext
             .CruiseApplications.AsNoTracking()
             .AsSplitQuery()
             .IncludeFormA()
@@ -43,11 +46,12 @@ public static class EvaluationEndpoints
             .Include(a => a.FormA!.FormAPublications)
                 .ThenInclude(p => p.Publication)
             .Include(a => a.FormA!.FormASpubTasks)
-                .ThenInclude(s => s.SpubTask)
-            .SingleOrDefaultAsync(
-                application => application.Id == applicationId,
-                cancellationToken
-            );
+                .ThenInclude(s => s.SpubTask);
+        var read = await dbContext.ReadOneRevision(query, applicationId, cancellationToken);
+        if (!read.IsSuccess)
+            return read.Error!.ToProblemHttpResult();
+
+        var application = read.Data;
         if (
             application is null
             || !await userPermissionVerifier.CanCurrentUserViewCruiseApplication(application)

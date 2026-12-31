@@ -1,7 +1,9 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using ResearchCruiseApp.Api.Applications;
 using ResearchCruiseApp.Api.Applications.Shared;
 using ResearchCruiseApp.Domain;
@@ -565,5 +567,51 @@ public sealed class ApplicationScoringTests(SqlFixture fixture) : IAsyncLifetime
         var summary = await client.GetFromJsonAsync<JsonElement>($"/applications/{id}", ct);
         Assert.Equal(0, summary.GetProperty("points").GetInt32());
         Assert.Empty(app.Transport.Messages);
+    }
+
+    [Fact]
+    public async Task GetEvaluation_WhenDraftSavedBetweenSplitQueries_ReturnsEditedVersion()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var read = new BeforeResearchTasksRead();
+        await using var app = new TestApplication(fixture.ConnectionString, interceptor: read);
+        var owner = await TestUsers.Create(app, "scoring@example.invalid", RoleName.CruiseManager);
+        using var client = await TestApplications.Login(app, owner.Email!);
+        var form = FormAccessTests.Draft(Guid.Parse(owner.Id));
+        form.ResearchTasks.Add(new ResearchTaskFields { Type = "0", Title = "Original" });
+        var id = await CreateDraft(app, client, form);
+        form.ResearchTasks[0] = new ResearchTaskFields { Type = "0", Title = "Edited" };
+        read.Action = () => ReplaceDraft(client, id, form);
+
+        var evaluation = await client.GetFromJsonAsync<CruiseApplicationEvaluation>(
+            $"/applications/{id}/evaluation",
+            ct
+        );
+
+        Assert.Null(read.Action);
+        Assert.Equal("Edited", Assert.Single(evaluation!.FormAResearchTasks).ResearchTask.Title);
+    }
+
+    private sealed class BeforeResearchTasksRead : DbCommandInterceptor
+    {
+        internal Func<Task>? Action { get; set; }
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (
+                Action is { } action
+                && command.CommandText.Contains("[FormAResearchTasks]", StringComparison.Ordinal)
+            )
+            {
+                Action = null;
+                await action();
+            }
+            return result;
+        }
     }
 }
