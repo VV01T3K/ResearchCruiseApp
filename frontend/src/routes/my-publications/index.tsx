@@ -76,6 +76,12 @@ function MyPublicationsPage() {
     const results = await Promise.allSettled(
       publicationsToDelete.map(({ id }) => deletePublicationMutation.mutateAsync({ publicationId: id }))
     );
+    const deletedIds = new Set(
+      publicationsToDelete.filter((_, i) => results[i].status === 'fulfilled').map(({ id }) => id)
+    );
+    setSelectedPublications((selected) =>
+      Object.fromEntries(Object.entries(selected).filter(([id]) => !deletedIds.has(id)))
+    );
     await refreshQueries(queryClient);
     setIsDeleting(false);
     setIsDeleteModalOpen(false);
