@@ -20,8 +20,6 @@ jobs:
     uses: ./.github/workflows/format-and-lint.yaml
 
   build:
-    needs: checks
-    if: ${{ !failure() && !cancelled() }}
     name: Build ${{ matrix.component }}
     runs-on: ubuntu-latest
     permissions:
@@ -62,7 +60,7 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}/${{ matrix.component }}
-          tags: type=raw,value=staging
+          tags: type=raw,value=staging-candidate
 
       - name: Build and push
         uses: docker/build-push-action@v7
@@ -83,16 +81,31 @@ jobs:
   deploy:
     name: Deploy staging
     runs-on: ubuntu-latest
-    needs: build
+    needs: [checks, build]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/staging' && vars.STAGING_DEPLOY_ENABLED == 'true'
     environment:
       name: staging
       url: https://cruise.wsiwiec.com
     permissions:
       contents: read
+      packages: write
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag images as staging
+        run: |
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          docker buildx imagetools create -t "$image/frontend:staging" "$image/frontend:staging-candidate"
+          docker buildx imagetools create -t "$image/backend:staging" "$image/backend:staging-candidate"
+
       - name: Sync configuration and deploy
         env:
           STAGING_SYNC_URL: ${{ vars.STAGING_SYNC_URL }}
