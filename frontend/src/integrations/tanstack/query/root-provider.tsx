@@ -22,6 +22,14 @@ const currentUserQueryHash = hashKey(['users', 'me']);
 export function refreshQueries(client: QueryClient, changesOwnAccount = false) {
   const isRequired = (query: Query) => query.observers.some((observer) => observer.options.suspense);
   const isIncluded = (query: Query) => changesOwnAccount || query.queryHash !== currentUserQueryHash;
+  // A first load or preload already running may return data from before the save, and would count as fresh.
+  for (const query of client.getQueryCache().findAll({ fetchStatus: 'fetching', predicate: isIncluded })) {
+    if (query.state.data !== undefined && query.isActive()) continue;
+    query.promise?.then(
+      () => client.invalidateQueries({ queryKey: query.queryKey, exact: true }),
+      () => {}
+    );
+  }
   void client.invalidateQueries({ predicate: (query) => isIncluded(query) && !isRequired(query) });
   return client.invalidateQueries({ predicate: (query) => isIncluded(query) && isRequired(query) });
 }
