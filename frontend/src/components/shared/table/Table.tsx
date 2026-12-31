@@ -65,7 +65,7 @@ export function Table<T extends object>({
     columns,
     data,
     defaultColumn: {
-      filterFn: 'arrIncludes',
+      filterFn: 'arrHas',
       sortFn: 'alphanumeric',
     },
     ...(setRowSelectionState !== undefined && { onRowSelectionChange: setRowSelectionState }),

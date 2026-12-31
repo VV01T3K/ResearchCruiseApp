@@ -8,6 +8,7 @@ import {
   createFilteredRowModel,
   constructFilterFn,
   createSortedRowModel,
+  filterFn_arrHas,
   filterFn_arrIncludes,
   metaHelper,
   rowSelectionFeature,
@@ -29,6 +30,7 @@ export const appTableFeatures = tableFeatures({
   filteredRowModel: createFilteredRowModel(),
   sortedRowModel: createSortedRowModel(),
   filterFns: {
+    arrHas: filterFn_arrHas,
     arrIncludes: filterFn_arrIncludes,
     inUniqueValues: constructFilterFn({
       ...filterFn_arrIncludes,

@@ -104,6 +104,42 @@ export const Filtered: Story = {
   },
 };
 
+export const FilteredByExactValue: Story = {
+  args: {
+    data: [
+      { id: 1, name: 'Short', age: 3, email: 'a@x.pl' },
+      { id: 2, name: 'Long', age: 32, email: 'ba@x.pl' },
+    ],
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    for (const [column, option] of [
+      ['Email', 'a@x.pl'],
+      ['Age', '3'],
+    ]) {
+      await userEvent.click(canvas.getByRole('button', { name: `Sortuj i filtruj: ${column}` }));
+      await userEvent.click(await page.findByRole('checkbox', { name: option }));
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(page.queryByRole('dialog')).not.toBeInTheDocument());
+      await expect(canvas.getByRole('cell', { name: 'Short' })).toBeVisible();
+      await expect(canvas.queryByRole('cell', { name: 'Long' })).not.toBeInTheDocument();
+      await userEvent.click(canvas.getByRole('button', { name: 'Wyczyść filtry' }));
+      await expect(canvas.getByRole('cell', { name: 'Long' })).toBeVisible();
+    }
+  },
+};
+
+export const FilteredToNothing: Story = {
+  args: {
+    emptyTableMessage: 'No data',
+    showRequiredAsterisk: true,
+    columnFiltersState: [{ id: 'Name', value: ['Nobody'] }],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('cell', { name: 'Brak wyników dla wybranych filtrów' })).toBeVisible();
+  },
+};
+
 export const FilterOpen: Story = {
   args: { columnFiltersState: [{ id: 'Name', value: ['Jane Doe'] }] },
   play: async ({ canvas, canvasElement, userEvent }) => {

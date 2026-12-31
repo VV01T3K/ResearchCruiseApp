@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 export function DesktopTable<T extends object>({
   table,
   buttons,
-  emptyTableMessage,
+  emptyTableMessage = 'Lista jest pusta',
   showRequiredAsterisk,
   errors,
   infiniteScroll,
@@ -23,6 +23,9 @@ export function DesktopTable<T extends object>({
   const defaultButtons: React.ReactNode[] = [<TableClearFiltersButton key="clearFiltersBtn" table={table} />];
   const allButtons = buttons ? buttons(defaultButtons, table) : defaultButtons;
   const rows = table.getRowModel().rows;
+  const hiddenByFilters = table.options.manualFiltering
+    ? table.atoms.columnFilters.get().length > 0
+    : table.getPreFilteredRowModel().rows.length > 0;
   const headerRowCount = table.getHeaderGroups().length;
 
   return (
@@ -78,7 +81,7 @@ export function DesktopTable<T extends object>({
               })
             }
           >
-            {!!emptyTableMessage && table.getRowModel().rows.length === 0 && (
+            {rows.length === 0 && !infiniteScroll?.isFetching && (
               <tr>
                 <td colSpan={table.getAllColumns().length} className="px-0 pb-0 text-center">
                   <div
@@ -87,10 +90,16 @@ export function DesktopTable<T extends object>({
                       hasErrors(errors) ? 'border-danger text-danger' : 'border-border'
                     )}
                   >
-                    <span title={showRequiredAsterisk ? 'Pole jest obowiązkowe do wypełnienia' : undefined}>
-                      {emptyTableMessage}
-                    </span>
-                    {showRequiredAsterisk && <RequiredAsterisk />}
+                    {hiddenByFilters ? (
+                      'Brak wyników dla wybranych filtrów'
+                    ) : (
+                      <>
+                        <span title={showRequiredAsterisk ? 'Pole jest obowiązkowe do wypełnienia' : undefined}>
+                          {emptyTableMessage}
+                        </span>
+                        {showRequiredAsterisk && <RequiredAsterisk />}
+                      </>
+                    )}
                   </div>
                 </td>
               </tr>

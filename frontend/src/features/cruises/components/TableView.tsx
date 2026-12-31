@@ -43,6 +43,7 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
       header: 'Numer',
       id: 'number',
       accessorFn: (row) => row.number,
+      filterFn: 'arrIncludes',
       sortFn: (a, b) => compareCruiseNumber(a.original.number, b.original.number),
       cell: (cell) => <span className="font-bold">{cell.getValue() as string}</span>,
       meta: { filterInputType: 'text' },
