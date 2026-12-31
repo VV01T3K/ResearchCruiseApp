@@ -1,16 +1,15 @@
 import {
   addBreadcrumb,
-  addIntegration,
   captureMessage,
-  getClient,
   getIsolationScope,
+  getReplay,
   init,
+  replayIntegration,
   setAttributes,
   setTag,
   setTags,
   setUser,
   tanstackRouterBrowserTracingIntegration,
-  type replayIntegration,
 } from '@sentry/react';
 import type { RegisteredRouter } from '@tanstack/react-router';
 
@@ -27,10 +26,6 @@ function hasSensitiveUrl(url: string): boolean {
 }
 
 let replayOffReason: string | undefined;
-
-function getReplay(): ReturnType<typeof replayIntegration> | undefined {
-  return getClient()?.getIntegrationByName<ReturnType<typeof replayIntegration>>('Replay');
-}
 
 function replayTags(): Record<string, string | undefined> {
   const replay = getReplay();
@@ -68,6 +63,16 @@ export function initializeSentry(router: RegisteredRouter): void {
       tanstackRouterBrowserTracingIntegration(router, {
         shouldCreateSpanForRequest: (url) => url !== `${config.apiUrl}/health`,
       }),
+      ...(recordReplay
+        ? [
+            replayIntegration({
+              maskAllText: false,
+              maskAllInputs: false,
+              blockAllMedia: false,
+              beforeAddRecordingEvent: scrubSensitiveUrls,
+            }),
+          ]
+        : []),
       { name: 'ScrubSensitiveUrls', processEvent: scrubSensitiveUrls, processSpan: scrubSensitiveUrls },
     ],
     tracesSampleRate: parseSampleRate(config.sentryTracesSampleRate, 0.4),
@@ -76,38 +81,10 @@ export function initializeSentry(router: RegisteredRouter): void {
     replaysOnErrorSampleRate: 1,
     beforeSend: (event, hint) => (isReportableFailure(hint.originalException) ? event : null),
   });
-  if (recordReplay) {
-    let pendingReplay = true;
-    const attachReplay = () => {
-      if (!pendingReplay || getReplay() || hasSensitiveUrl(window.location.href)) return;
-      pendingReplay = false;
-      void import('virtual:sentry-replay')
-        .then(({ replayIntegration: createReplayIntegration }) => {
-          if (hasSensitiveUrl(window.location.href)) {
-            pendingReplay = true;
-            replayOffReason = 'sensitive_page';
-            return;
-          }
-          addIntegration(
-            createReplayIntegration({
-              maskAllText: false,
-              maskAllInputs: false,
-              blockAllMedia: false,
-              beforeAddRecordingEvent: scrubSensitiveUrls,
-            })
-          );
-        })
-        .catch(() => {
-          pendingReplay = true;
-          replayOffReason = 'load_failed';
-        });
-    };
-    pauseReplayOnSensitiveUrls(router, attachReplay);
-    attachReplay();
-  }
+  if (recordReplay) pauseReplayOnSensitiveUrls(router);
 }
 
-function pauseReplayOnSensitiveUrls(router: RegisteredRouter, attachReplay: () => void): void {
+function pauseReplayOnSensitiveUrls(router: RegisteredRouter): void {
   let pausedMode: 'session' | 'buffer' | undefined;
   let stopping = Promise.resolve();
   const resume = async () => {
@@ -121,10 +98,7 @@ function pauseReplayOnSensitiveUrls(router: RegisteredRouter, attachReplay: () =
   };
   const sync = (url: string) => {
     const replay = getReplay();
-    if (!replay) {
-      if (!hasSensitiveUrl(url)) setTimeout(attachReplay);
-      return;
-    }
+    if (!replay) return;
     if (hasSensitiveUrl(url)) {
       if (pausedMode) return;
       pausedMode = replay.getRecordingMode();

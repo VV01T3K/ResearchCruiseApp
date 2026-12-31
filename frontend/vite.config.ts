@@ -1,6 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, resolve } from 'node:path';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react';
@@ -20,14 +18,6 @@ const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.met
 if (typeof packageJson.repository !== 'string' || !packageJson.repository) {
   throw new Error('frontend/package.json has no repository URL to link from the app');
 }
-
-const require = createRequire(import.meta.url);
-const sentryBrowserRequire = createRequire(createRequire(require.resolve('@sentry/react')).resolve('@sentry/browser'));
-const sentryReplayPkgPath = sentryBrowserRequire.resolve('@sentry/replay/package.json');
-const sentryReplayEntry = resolve(
-  dirname(sentryReplayPkgPath),
-  (JSON.parse(readFileSync(sentryReplayPkgPath, 'utf8')) as { module: string }).module
-);
 
 const sentryPlugin =
   sentryAuthToken && sentryOrg && sentryProject
@@ -78,17 +68,9 @@ export default defineConfig({
   },
   resolve: {
     tsconfigPaths: true,
-    alias: {
-      'virtual:sentry-replay': sentryReplayEntry,
-    },
   },
   plugins: lazyPlugins(() => [
-    tanstackRouter({
-      autoCodeSplitting: true,
-      codeSplittingOptions: {
-        defaultBehavior: [['loader', 'component', 'pendingComponent', 'errorComponent', 'notFoundComponent']],
-      },
-    }),
+    tanstackRouter({ autoCodeSplitting: true }),
     viteReact(),
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
