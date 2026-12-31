@@ -270,7 +270,7 @@ public sealed class ContractScanHttpTests(SqlFixture fixture) : IAsyncLifetime
         });
 
         var context = await client.GetFromJsonAsync<FormAOptions>(
-            "/applications/form-a/options",
+            "/applications/form-a/context?withScans=false",
             ct
         );
 

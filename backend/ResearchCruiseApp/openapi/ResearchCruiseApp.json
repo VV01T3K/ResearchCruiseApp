@@ -2650,7 +2650,7 @@
         }
       }
     },
-    "/applications/form-a/options": {
+    "/applications/form-a/context": {
       "get": {
         "tags": [
           "Applications"
@@ -2664,6 +2664,14 @@
             "schema": {
               "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
               "type": "string"
+            }
+          },
+          {
+            "name": "withScans",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
             }
           }
         ],

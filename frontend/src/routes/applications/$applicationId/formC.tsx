@@ -18,11 +18,11 @@ import {
 } from '@/features/applications/schemas/formC.schema';
 import {
   getGetApplicationCruiseSuspenseQueryOptions,
-  getGetApplicationFormAContextSuspenseQueryOptions,
   getGetApplicationFormBContextSuspenseQueryOptions,
   useUpdateApplicationFormC,
 } from '@/api/generated/endpoints/applications.gen';
 import {
+  formAContextQueryOptions,
   formAQueryOptions,
   formBQueryOptions,
   formCQueryOptions,
@@ -45,14 +45,7 @@ export const Route = createFileRoute('/applications/$applicationId/formC')({
     void context.queryClient.query(formAQueryOptions(params.applicationId)).catch(() => {});
     void context.queryClient.query(formBQueryOptions(params.applicationId)).catch(() => {});
     void context.queryClient.query(formCQueryOptions(params.applicationId)).catch(() => {});
-    void context.queryClient
-      .query(
-        getGetApplicationFormAContextSuspenseQueryOptions(
-          { applicationId: params.applicationId },
-          { query: { staleTime: 30_000 } }
-        )
-      )
-      .catch(() => {});
+    void context.queryClient.query(formAContextQueryOptions(params.applicationId)).catch(() => {});
     void context.queryClient
       .query(getGetApplicationFormBContextSuspenseQueryOptions({ query: { staleTime: 30_000 } }))
       .catch(() => {});
@@ -71,7 +64,7 @@ function FormCPage() {
       formAQueryOptions(applicationId),
       formBQueryOptions(applicationId),
       formCQueryOptions(applicationId),
-      getGetApplicationFormAContextSuspenseQueryOptions({ applicationId }, { query: { staleTime: 30_000 } }),
+      formAContextQueryOptions(applicationId),
       getGetApplicationFormBContextSuspenseQueryOptions({ query: { staleTime: 30_000 } }),
       getGetApplicationCruiseSuspenseQueryOptions(applicationId, { query: { staleTime: 30_000 } }),
     ],

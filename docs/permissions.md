@@ -24,7 +24,7 @@ to their own cruise manager and deputy, whatever their role. Guests see no appli
 | List, view, evaluation, managers filter |   ✅    |    ✅     |    **own**     |    ✅     |  ❌   | `GET /applications`, `/managers`, `/{id}`, `/{id}/evaluation`    |
 | Applications to plan cruises from       |   ✅    |    ✅     |    **own**     |    ✅     |  ❌   | `GET /applications/for-cruise-planning`                          |
 | View Form A, B, C and the cruise        |   ✅    |    ✅     |    **own**     |    ✅     |  ❌   | `GET /applications/{id}/form-a`, `/form-b`, `/form-c`, `/cruise` |
-| Form A options                          |   ✅    |    ✅     |       ✅       |    ✅     |  ❌   | `GET /applications/form-a/options`                               |
+| Form A options                          |   ✅    |    ✅     |       ✅       |    ✅     |  ❌   | `GET /applications/form-a/context`                               |
 | Form B options                          |   ✅    |    ✅     |       ✅       |    ✅     |  ✅   | `GET /applications/form-b/context`                               |
 | Create Form A                           |   ✅    |    ✅     |       ✅       |    ❌     |  ❌   | `POST /applications`                                             |
 | Edit Form A (drafts only)               | **own** |  **own**  |    **own**     |    ❌     |  ❌   | `PUT /applications/{id}/form-a`                                  |

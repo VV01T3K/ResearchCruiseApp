@@ -235,7 +235,7 @@ public sealed class PublicationScoringTests(SqlFixture fixture) : IAsyncLifetime
         );
         Assert.Equal("0", Assert.Single(publications!).MinisterialPoints);
         var context = await client.GetFromJsonAsync<JsonElement>(
-            "/applications/form-a/options",
+            "/applications/form-a/context",
             ct
         );
         var historical = Assert

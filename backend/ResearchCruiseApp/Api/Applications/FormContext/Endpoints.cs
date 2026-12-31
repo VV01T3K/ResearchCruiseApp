@@ -11,17 +11,11 @@ public static class FormContextEndpoints
     public static void Map(RouteGroupBuilder group)
     {
         group
-            .MapGet("/form-a/options", GetFormAContext)
+            .MapGet("/form-a/context", GetFormAContext)
             .WithName("GetApplicationFormAContext")
             .WithSummary("Get authenticated Form A context.")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
-            .RequireAuthorization(AuthorizationPolicies.ApplicationReaders);
-
-        // Tabs still running 3.2.5 cannot load scans separately and would save contracts without them.
-        group
-            .MapGet("/form-a/context", GetFormAContextWithScans)
-            .ExcludeFromDescription()
             .RequireAuthorization(AuthorizationPolicies.ApplicationReaders);
 
         group
@@ -44,22 +38,13 @@ public static class FormContextEndpoints
     private static async Task<Ok<FormAOptions>> GetFormAContext(
         Guid? applicationId,
         FormInitValuesReader forms,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        // Tabs still running 3.2.5 cannot load scans separately and would save contracts without them.
+        bool withScans = true
     )
     {
         return TypedResults.Ok(
-            await forms.CreateFormA(applicationId, withScans: false, cancellationToken)
-        );
-    }
-
-    private static async Task<Ok<FormAOptions>> GetFormAContextWithScans(
-        Guid? applicationId,
-        FormInitValuesReader forms,
-        CancellationToken cancellationToken
-    )
-    {
-        return TypedResults.Ok(
-            await forms.CreateFormA(applicationId, withScans: true, cancellationToken)
+            await forms.CreateFormA(applicationId, withScans, cancellationToken)
         );
     }
 

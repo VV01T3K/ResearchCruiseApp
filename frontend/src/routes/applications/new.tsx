@@ -1,4 +1,5 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
 import { allowOnly } from '@/lib/guards';
@@ -18,11 +19,8 @@ import {
   formADefaultValues,
   getFormASubmissionSchema,
 } from '@/features/applications/schemas/formA.schema';
-import {
-  getGetApplicationFormAContextSuspenseQueryOptions,
-  useCreateApplication,
-  useGetApplicationFormAContextSuspense,
-} from '@/api/generated/endpoints/applications.gen';
+import { useCreateApplication } from '@/api/generated/endpoints/applications.gen';
+import { formAContextQueryOptions } from '@/features/applications/hooks/useApplicationFormQueries';
 import { useGetCruiseBlockades } from '@/api/generated/endpoints/cruises.gen';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
@@ -46,16 +44,14 @@ export const Route = createFileRoute('/applications/new')({
     }
   },
   loader: ({ context }) => {
-    void context.queryClient
-      .query(getGetApplicationFormAContextSuspenseQueryOptions(undefined, { query: { staleTime: 30_000 } }))
-      .catch(() => {});
+    void context.queryClient.query(formAContextQueryOptions()).catch(() => {});
   },
 });
 
 function NewCruiseApplicationPage() {
   const { draft } = Route.useSearch();
   const currentUser = useCurrentUser()!;
-  const initialStateQuery = useGetApplicationFormAContextSuspense(undefined, { query: { staleTime: 30_000 } });
+  const initialStateQuery = useSuspenseQuery(formAContextQueryOptions());
   const saving = useSaveTracking();
   const saveMutation = useCreateApplication({
     mutation: {

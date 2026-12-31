@@ -4,6 +4,7 @@ import {
   getApplicationFormB,
   getApplicationFormC,
   getGetApplicationFormBQueryKey,
+  getGetApplicationFormAContextSuspenseQueryOptions,
   getGetApplicationFormASuspenseQueryOptions,
   getGetApplicationFormCQueryKey,
 } from '@/api/generated/endpoints/applications.gen';
@@ -15,6 +16,13 @@ import { mapFormBToValues } from '@/features/applications/schemas/formB.schema';
 import { mapFormCToValues } from '@/features/applications/schemas/formC.schema';
 
 const formQueryStaleTime = 30_000;
+
+export function formAContextQueryOptions(applicationId?: string) {
+  return getGetApplicationFormAContextSuspenseQueryOptions(
+    { applicationId, withScans: false },
+    { query: { staleTime: formQueryStaleTime } }
+  );
+}
 
 export function formAQueryOptions(applicationId: string) {
   return getGetApplicationFormASuspenseQueryOptions(applicationId, {
