@@ -18,6 +18,7 @@ dist-ssr
 **/dist-ssr
 test-results
 **/test-results
+**/full-app-results
 
 backend/**/bin
 backend/**/obj

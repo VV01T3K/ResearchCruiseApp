@@ -31,8 +31,8 @@ A release takes two steps:
 
 1. In **Actions → Release → Run workflow**, keep the branch `staging`, pick the bump (`major`, `minor`
    or `patch`) and the commit (`staging`, or the SHA of a `staging` commit). The run waits for that
-   commit's CI and lists the version, its commits and the bump suggested by their Conventional
-   Commits in the run summary.
+   commit's CI, lists the version, its commits and the bump suggested by their Conventional
+   Commits in the run summary, and then runs the [full app test](#full-app-test) on the commit.
 2. Approve the `production` deployment. The workflow checks the commit again, tags it `vX.Y.Z`,
    fast-forwards `main` to it and publishes the GitHub Release. The tag push runs **Build production
    images**.
@@ -46,6 +46,27 @@ released, and neither can one from before this release process (without `build-p
 
 If publishing the GitHub Release fails after the push, use **Re-run failed jobs** on the same run and
 approve it again. It finds the tag and `main` already in place and only creates the Release.
+
+### Full app test
+
+The **Full app test** workflow builds the real frontend and backend of the commit, starts them with an
+empty SQL Server and drives them in a browser through whole scenarios. Its e-mails are written to files,
+and it never contacts staging or production. The run summary lists each scenario as passed or failed. A
+failed run has the `full-app-test` artifact: `report/index.html` with the video and trace of each failed
+scenario, and the app's log.
+
+If the test fails, nothing has been tagged or published. Fix the problem and release the new commit, or
+start the release again with **Release without the full app test** ticked. The run summary then says that
+the test was skipped, and every other check still applies. Tick it also for a commit from before the test
+existed.
+
+When a scenario fails because the app is wrong, don't change what it expects. Report the problem and mark
+the scenario with `test.fail(title, { annotation: { type: 'issue', description: '<issue URL>' } }, …)`. The
+summary then lists it as a known problem and it does not stop a release. Once the app is fixed, the marked
+scenario fails until the mark is removed.
+
+The test can also be started by hand on any branch in **Actions → Full app test → Run workflow**, or
+locally with `vp run -F frontend test:full`.
 
 ## Deploying to production
 

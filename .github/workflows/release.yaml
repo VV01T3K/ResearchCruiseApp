@@ -15,6 +15,10 @@ on:
         type: string
         default: staging
         required: true
+      skip_full_app_test:
+        description: Release without the full app test
+        type: boolean
+        default: false
 
 concurrency:
   group: release
@@ -45,6 +49,7 @@ jobs:
         env:
           REF: ${{ inputs.ref }}
           BUMP: ${{ inputs.bump }}
+          SKIP_FULL_APP_TEST: ${{ inputs.skip_full_app_test }}
         run: |
           fail() { echo "::error::$1"; exit 1; }
           [[ $GITHUB_REF == refs/heads/staging ]] || fail "Run this workflow from staging."
@@ -68,6 +73,11 @@ jobs:
           else
             hint='patch'
           fi
+          if [[ $SKIP_FULL_APP_TEST == true ]]; then
+            full_app_test='**skipped**, this version is released without it'
+          else
+            full_app_test='must pass before the release'
+          fi
           url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY
           cat >> "$GITHUB_STEP_SUMMARY" <<EOF
           ## v$version
@@ -75,6 +85,7 @@ jobs:
           - Commit: [\`${sha::8}\`]($url/commit/$sha)
           - Bump: $BUMP from $previous (Conventional Commits suggest $hint)
           - Changes: [$previous...${sha::8}]($url/compare/$previous...$sha)
+          - Full app test: $full_app_test
 
           <details><summary>$(git rev-list --count "$range") commits</summary>
 
@@ -90,9 +101,23 @@ jobs:
           SHA: ${{ steps.plan.outputs.sha }}
         run: .github/scripts/check-ci.sh "$SHA"
 
+  full-app-test:
+    name: Test
+    needs: plan
+    if: ${{ !inputs.skip_full_app_test }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/full-app-test.yaml
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+
   release:
     name: Release v${{ needs.plan.outputs.version }}
-    needs: plan
+    needs: [plan, full-app-test]
+    # Without a status function a skipped test would skip the release too.
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' &&
+      (needs.full-app-test.result == 'success' || inputs.skip_full_app_test) }}
     runs-on: ubuntu-latest
     environment:
       name: production

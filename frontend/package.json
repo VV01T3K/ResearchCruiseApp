@@ -18,6 +18,7 @@
     "test:storybook": "vp test run --project storybook",
     "test:browser": "playwright test",
     "test:browser:shuffle": "playwright test --shuffle",
+    "test:full": "playwright test -c playwright.full-app.config.ts",
     "test:ui": "playwright test --ui",
     "lint": "vp check && vp run type",
     "lint:design": "LINT_DESIGN=1 vp lint"

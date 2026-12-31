@@ -30,6 +30,7 @@ dist-ssr
 /test-results/
 /playwright-report/
 /blob-report/
+/full-app-results/
 /playwright/.cache/
 
 /dist-test/

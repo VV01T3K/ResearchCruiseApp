@@ -99,6 +99,7 @@ Polecenia uruchamia się z katalogu głównego repozytorium.
 | `vp run -F backend test`          | Testy jednostkowe i integracyjne backendu (po `vp run check`)   |
 | `vp run -F frontend test:unit`    | Testy jednostkowe frontendu                                     |
 | `vp run -F frontend test:browser` | Scenariusze Playwright na buildzie produkcyjnym z atrapą API    |
+| `vp run -F frontend test:full`    | Scenariusze na prawdziwej aplikacji i bazie, w kontenerach      |
 | `vp run -F frontend storybook`    | Katalog komponentów; `test:storybook` uruchamia je jako testy   |
 | `vp run ef:migration:add <Nazwa>` | Dodaje migrację Entity Framework                                |
 | `mise run db:up`, `db:down`       | Uruchamia lub zatrzymuje kontener bazy; `db:del` usuwa jej dane |

@@ -99,6 +99,7 @@ Run commands from the repository root.
 | `vp run -F backend test`          | Backend unit and integration tests (run `vp run check` first)     |
 | `vp run -F frontend test:unit`    | Frontend unit tests                                               |
 | `vp run -F frontend test:browser` | Playwright journeys against a production build with a mocked API  |
+| `vp run -F frontend test:full`    | Scenarios on the real app and database, in their own containers   |
 | `vp run -F frontend storybook`    | Component workshop; `test:storybook` runs the stories as tests    |
 | `vp run ef:migration:add <Name>`  | Adds an Entity Framework migration                                |
 | `mise run db:up`, `db:down`       | Starts or stops the database container; `db:del` deletes its data |

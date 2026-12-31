@@ -1,0 +1,54 @@
+name: Full app test
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to test
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Full app test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1.23.3
+        with:
+          working-directory: frontend
+          node-version-file: .node-version
+          run-install: false
+          cache: true
+          cache-dependency-path: ../bun.lock
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Install Playwright Browsers
+        run: vp exec playwright install --with-deps chromium
+
+      - name: Run the scenarios
+        run: vp run test:full
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: full-app-test
+          path: frontend/full-app-results/
+          retention-days: 30
