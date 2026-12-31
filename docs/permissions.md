@@ -19,19 +19,19 @@ shipowners, and those closed to guests, check on every request that the account 
 Administrators, shipowners and ship crew see every submitted application. Drafts are visible only
 to their own cruise manager and deputy, whatever their role. Guests see no applications.
 
-| Action                                  |  Admin  | Shipowner | Cruise manager | Ship crew | Guest | Endpoint                                                         |
-| --------------------------------------- | :-----: | :-------: | :------------: | :-------: | :---: | ---------------------------------------------------------------- |
-| List, view, evaluation, managers filter |   ✅    |    ✅     |    **own**     |    ✅     |  ❌   | `GET /applications`, `/managers`, `/{id}`, `/{id}/evaluation`    |
-| Applications to plan cruises from       |   ✅    |    ✅     |    **own**     |    ✅     |  ❌   | `GET /applications/for-cruise-planning`                          |
-| View Form A, B, C and the cruise        |   ✅    |    ✅     |    **own**     |    ✅     |  ❌   | `GET /applications/{id}/form-a`, `/form-b`, `/form-c`, `/cruise` |
-| Form A options                          |   ✅    |    ✅     |       ✅       |    ✅     |  ❌   | `GET /applications/form-a/context`                               |
-| Form B options                          |   ✅    |    ✅     |       ✅       |    ✅     |  ✅   | `GET /applications/form-b/context`                               |
-| Create Form A                           |   ✅    |    ✅     |       ✅       |    ❌     |  ❌   | `POST /applications`                                             |
-| Edit Form A (drafts only)               | **own** |  **own**  |    **own**     |    ❌     |  ❌   | `PUT /applications/{id}/form-a`                                  |
-| Fill in Form B and Form C               |   ✅    |  **own**  |    **own**     |    ❌     |  ❌   | `PUT /applications/{id}/form-b`, `/form-c`                       |
-| Reopen Form B or Form C                 |   ✅    |    ✅     |       ❌       |    ❌     |  ❌   | `PUT /applications/{id}/form-b/refill`, `/form-c/refill`         |
-| Accept or reject an application         |   ✅    |    ✅     |       ❌       |    ❌     |  ❌   | `PUT /applications/{id}/decision`                                |
-| Resend the supervisor's email           |   ✅    |    ✅     |       ❌       |    ❌     |  ❌   | `POST /applications/{id}/supervisor-review/invitation`           |
+| Action                                 |  Admin  | Shipowner | Cruise manager | Ship crew | Guest | Endpoint                                                                        |
+| -------------------------------------- | :-----: | :-------: | :------------: | :-------: | :---: | ------------------------------------------------------------------------------- |
+| List, view, evaluation, filter options |   ✅    |    ✅     |    **own**     |    ✅     |  ❌   | `GET /applications`, `/managers`, `/filter-counts`, `/{id}`, `/{id}/evaluation` |
+| Applications to plan cruises from      |   ✅    |    ✅     |    **own**     |    ✅     |  ❌   | `GET /applications/for-cruise-planning`                                         |
+| View Form A, B, C and the cruise       |   ✅    |    ✅     |    **own**     |    ✅     |  ❌   | `GET /applications/{id}/form-a`, `/form-b`, `/form-c`, `/cruise`                |
+| Form A options                         |   ✅    |    ✅     |       ✅       |    ✅     |  ❌   | `GET /applications/form-a/context`                                              |
+| Form B options                         |   ✅    |    ✅     |       ✅       |    ✅     |  ✅   | `GET /applications/form-b/context`                                              |
+| Create Form A                          |   ✅    |    ✅     |       ✅       |    ❌     |  ❌   | `POST /applications`                                                            |
+| Edit Form A (drafts only)              | **own** |  **own**  |    **own**     |    ❌     |  ❌   | `PUT /applications/{id}/form-a`                                                 |
+| Fill in Form B and Form C              |   ✅    |  **own**  |    **own**     |    ❌     |  ❌   | `PUT /applications/{id}/form-b`, `/form-c`                                      |
+| Reopen Form B or Form C                |   ✅    |    ✅     |       ❌       |    ❌     |  ❌   | `PUT /applications/{id}/form-b/refill`, `/form-c/refill`                        |
+| Accept or reject an application        |   ✅    |    ✅     |       ❌       |    ❌     |  ❌   | `PUT /applications/{id}/decision`                                               |
+| Resend the supervisor's email          |   ✅    |    ✅     |       ❌       |    ❌     |  ❌   | `POST /applications/{id}/supervisor-review/invitation`                          |
 
 - Whoever creates or edits Form A must be its cruise manager or deputy. The cruise manager must
   be an accepted administrator, shipowner or cruise manager.

@@ -151,6 +151,17 @@ public sealed class CatalogPaginationTests(SqlFixture fixture) : IAsyncLifetime
         Assert.Contains(managers, manager => manager.Id == Guid.Parse(actor.Id));
         Assert.Contains(managers, manager => manager.Id == Guid.Parse(other.Id));
         Assert.DoesNotContain(managers, manager => manager.Id == Guid.Parse(hiddenOwner.Id));
+        var counts = await client.GetFromJsonAsync<ApplicationFilterCountsResponse>(
+            "/applications/filter-counts?year=2030&status=draft",
+            JsonOptions,
+            ct
+        );
+        Assert.Equal(new() { ["2030"] = 1 }, counts!.Year);
+        Assert.Equal(
+            new() { [CruiseApplicationStatus.Draft] = 1, [own.Status] = canViewOthers ? 2 : 1 },
+            counts.Status
+        );
+        Assert.Equal(new() { [Guid.Parse(other.Id)] = 1 }, counts.CruiseManager);
 
         using var owner = await TestApplications.Login(app, other.Email!);
         using var removed = await owner.PutFormAsync(

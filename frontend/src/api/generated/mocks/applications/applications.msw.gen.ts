@@ -15,6 +15,7 @@ import type {
 import type {
   ApplicationCruiseResponse,
   ApplicationDecisionRequest,
+  ApplicationFilterCountsResponse,
   ApplicationPersonResponse,
   ApplicationResponse,
   ApplicationsPageResponse,
@@ -37,6 +38,14 @@ import type {
 
 
 export const getGetApplicationsResponseMock = (overrideResponse: Partial<Extract<ApplicationsPageResponse, object>> = {}): ApplicationsPageResponse => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), number: faker.string.alpha({length: {min: 10, max: 20}}), date: faker.date.past().toISOString().slice(0, 10), year: faker.helpers.arrayElement([faker.number.int(), null]), mainManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, deputyManager: {id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})}, hasFormA: faker.datatype.boolean(), hasFormB: faker.datatype.boolean(), hasFormC: faker.datatype.boolean(), points: faker.number.int(), status: faker.helpers.arrayElement(['draft','waitingForSupervisor','acceptedBySupervisor','deniedBySupervisor','accepted','denied','formBRequired','formBFilled','undertaken','reported'] as const), effectsDoneRate: faker.string.alpha({length: {min: 10, max: 20}}), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), cruiseHours: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), cruiseDays: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), acceptablePeriodBeg: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), acceptablePeriodEnd: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), optimalPeriodBeg: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), optimalPeriodEnd: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), precisePeriodStart: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), precisePeriodEnd: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), invalidStoredValues: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), revision: faker.string.alpha({length: {min: 10, max: 20}})})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
+
+export const getGetApplicationFilterCountsResponseMock = (overrideResponse: Partial<Extract<ApplicationFilterCountsResponse, object>> = {}): ApplicationFilterCountsResponse => ({year: {
+        [faker.string.alphanumeric(5)]: faker.number.int()
+      }, status: {
+        [faker.string.alphanumeric(5)]: faker.number.int()
+      }, cruiseManager: {
+        [faker.string.alphanumeric(5)]: faker.number.int()
+      }, ...overrideResponse})
 
 export const getGetApplicationManagersResponseMock = (overrideResponse?: ApplicationPersonResponse[]): ApplicationPersonResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.fromRegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"), email: faker.string.alpha({length: {min: 10, max: 20}}), firstName: faker.string.alpha({length: {min: 10, max: 20}}), lastName: faker.string.alpha({length: {min: 10, max: 20}})})))
 
@@ -97,6 +106,18 @@ export const getCreateApplicationMockHandler = (overrideResponse?: void | ((info
 
     return new HttpResponse(null,
       { status: 201
+      })
+  }, options)
+}
+
+export const getGetApplicationFilterCountsMockHandler = (overrideResponse?: ApplicationFilterCountsResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ApplicationFilterCountsResponse> | ApplicationFilterCountsResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/applications/filter-counts', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetApplicationFilterCountsResponseMock(),
+      { status: 200
       })
   }, options)
 }
@@ -345,6 +366,7 @@ export const getUpdateApplicationSupervisorEmailMockHandler = (overrideResponse?
 export const getApplicationsMock = () => [
   getGetApplicationsMockHandler(),
   getCreateApplicationMockHandler(),
+  getGetApplicationFilterCountsMockHandler(),
   getGetApplicationManagersMockHandler(),
   getGetApplicationMockHandler(),
   getGetApplicationCruiseMockHandler(),

@@ -12,6 +12,7 @@ import {
   getGetApplicationFormBContextMockHandler,
   getGetApplicationFormBMockHandler,
   getGetApplicationFormCMockHandler,
+  getGetApplicationFilterCountsMockHandler,
   getGetApplicationManagersMockHandler,
   getGetApplicationMockHandler,
   getGetApplicationsMockHandler,
@@ -121,6 +122,7 @@ export async function dropFile(target: Locator, file: { name: string; mimeType: 
 export function applicationForms() {
   return [
     getGetApplicationManagersMockHandler([]),
+    getGetApplicationFilterCountsMockHandler({ year: {}, status: {}, cruiseManager: {} }),
     getGetApplicationsMockHandler({ items: [application()], nextCursor: null }),
     getGetApplicationMockHandler(application()),
     getGetApplicationFormAContextMockHandler(formOptions()),

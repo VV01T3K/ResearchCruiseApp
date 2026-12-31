@@ -1,6 +1,7 @@
 import {
   getGetApplicationFormAMockHandler,
   getGetApplicationEvaluationMockHandler,
+  getGetApplicationFilterCountsMockHandler,
   getGetApplicationManagersMockHandler,
   getGetApplicationMockHandler,
   getGetApplicationsMockHandler,
@@ -19,10 +20,20 @@ import { applicationId, formA, formOptions } from '../data/forms';
 
 const listPage = (items: ApplicationResponse[], nextCursor: string | null = null) => ({ items, nextCursor });
 const listRequests = 'GET /applications';
+const filterCounts = () => ({
+  year: { 2025: 4, 2026: 12 },
+  status: { draft: 3 },
+  cruiseManager: { [application().mainManager.id]: 16 },
+});
 
 test.describe('application table', () => {
   test.use({ account: admin });
-  test.beforeEach(({ network }) => network.use(getGetApplicationManagersMockHandler([application().mainManager])));
+  test.beforeEach(({ network }) =>
+    network.use(
+      getGetApplicationManagersMockHandler([application().mainManager]),
+      getGetApplicationFilterCountsMockHandler(filterCounts())
+    )
+  );
 
   test('a failed list load ends in the error page and its button retries', async ({ page, network, requests }) => {
     network.use(getGetApplicationsMockHandler(fail(500)));
@@ -123,6 +134,11 @@ test.describe('application table', () => {
     };
     network.use(
       getGetApplicationManagersMockHandler([application().mainManager, other]),
+      getGetApplicationFilterCountsMockHandler(({ request }) => ({
+        ...filterCounts(),
+        year: new URL(request.url).searchParams.has('cruiseManager') ? { 2026: 2 } : filterCounts().year,
+        cruiseManager: { ...filterCounts().cruiseManager, [other.id]: 2 },
+      })),
       getGetApplicationsMockHandler(({ request }) =>
         listPage(new URL(request.url).searchParams.has('number') ? [] : [application()])
       )
@@ -139,6 +155,11 @@ test.describe('application table', () => {
     await page.getByRole('button', { name: 'Filtruj: Kierownik' }).click();
     await page.getByRole('checkbox', { name: `${other.firstName} ${other.lastName} (other@example.com)` }).click();
     await expect.poll(() => requests.queries(listRequests).at(-1)).toMatchObject({ cruiseManager: other.id });
+    await expect(page.getByRole('dialog').locator('label').filter({ hasText: 'other@example.com' })).toHaveText(/2$/);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Sortuj i filtruj: Rok rejsu' }).click();
+    await expect(page.getByRole('dialog').locator('label')).toHaveText(['20262']);
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Wyczyść filtry', exact: true }).click();
@@ -148,13 +169,46 @@ test.describe('application table', () => {
     expect(clearedParams.has('cruiseManager')).toBe(false);
   });
 
-  test('manager filter load failure shows an alert without blocking the table and retries', async ({
+  test('counts that arrive while a filter menu is open keep its search', async ({ page, network }) => {
+    const managers = Array.from({ length: 9 }, (_, i) => ({
+      ...application().mainManager,
+      id: `66666666-6666-4666-8666-66666666666${i}`,
+      email: `manager${i}@example.com`,
+    }));
+    const response = Promise.withResolvers<void>();
+    network.use(
+      getGetApplicationManagersMockHandler(managers),
+      getGetApplicationsMockHandler(listPage([application()])),
+      getGetApplicationFilterCountsMockHandler(async ({ request }) => {
+        const filtered = new URL(request.url).searchParams.has('year');
+        if (filtered) await response.promise;
+        const shown = filtered ? managers.slice(1) : managers;
+        return { ...filterCounts(), cruiseManager: Object.fromEntries(shown.map(({ id }) => [id, filtered ? 3 : 5])) };
+      })
+    );
+    await page.goto('/applications');
+    await changes['filtered by year'](page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Filtruj: Kierownik' }).click();
+    const search = page.getByRole('combobox', { name: 'Szukaj na liście' });
+    await search.pressSequentially('manager8');
+    const option = page.getByRole('option', { name: /manager8@/ });
+    await expect(option).toHaveText(/5$/);
+
+    response.resolve();
+    await expect(option).toHaveText(/3$/);
+    await expect(search).toHaveValue('manager8');
+    await expect(search).toBeFocused();
+  });
+
+  test('filter option load failure shows an alert without blocking the table and retries', async ({
     page,
     network,
   }) => {
     const manager = application().mainManager;
     network.use(
       getGetApplicationManagersMockHandler(fail(500)),
+      getGetApplicationFilterCountsMockHandler(fail(500)),
       getGetApplicationsMockHandler(listPage([application()]))
     );
     await page.goto('/applications');
@@ -165,6 +219,7 @@ test.describe('application table', () => {
 
     const response = Promise.withResolvers<void>();
     network.use(
+      getGetApplicationFilterCountsMockHandler(filterCounts()),
       getGetApplicationManagersMockHandler(async () => {
         await response.promise;
         return [manager];

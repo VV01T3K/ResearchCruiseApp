@@ -18,6 +18,7 @@ import type {
 import type {
   ApplicationCruiseResponse,
   ApplicationDecisionRequest,
+  ApplicationFilterCountsResponse,
   ApplicationPersonResponse,
   ApplicationResponse,
   ApplicationsPageResponse,
@@ -32,6 +33,7 @@ import type {
   FormBWriteRequest,
   FormCFields,
   FormCWriteRequest,
+  GetApplicationFilterCountsParams,
   GetApplicationFormAContextParams,
   GetApplicationSupervisorReviewParams,
   GetApplicationsForCruisePlanningParams,
@@ -263,7 +265,109 @@ export const useCreateApplication = <TError = ErrorType<ProblemDetails>,
       > => {
       return useMutation(getCreateApplicationMutationOptions(options), queryClient);
     }
-    export const getGetApplicationManagersUrl = () => {
+    export const getGetApplicationFilterCountsUrl = (params?: GetApplicationFilterCountsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["number","date","status","year","cruiseManager"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/applications/filter-counts?${stringifiedParams}` : `/applications/filter-counts`
+}
+
+/**
+ * @summary Count visible applications for each filter option.
+ */
+export const getApplicationFilterCounts = async (params?: GetApplicationFilterCountsParams, options?: Parameters<typeof customFetch>[1]): Promise<ApplicationFilterCountsResponse> => {
+
+  return customFetch<ApplicationFilterCountsResponse>(getGetApplicationFilterCountsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetApplicationFilterCountsQueryKey = (params?: GetApplicationFilterCountsParams,) => {
+    const queryKey = [
+    'applications','filter-counts', ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplicationFilterCounts>>, ErrorType<ProblemDetails>>;
+    }
+
+
+export const getGetApplicationFilterCountsSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError = ErrorType<ProblemDetails>>(params?: GetApplicationFilterCountsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetApplicationFilterCountsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getApplicationFilterCounts>>> = ({ signal }) => getApplicationFilterCounts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type GetApplicationFilterCountsSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getApplicationFilterCounts>>>
+export type GetApplicationFilterCountsSuspenseQueryError = ErrorType<ProblemDetails>
+
+
+/** @summary Count visible applications for each filter option. */
+export function useGetApplicationFilterCountsSuspense<TData = Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError = ErrorType<ProblemDetails>>(
+ params: undefined |  GetApplicationFilterCountsParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError> }
+/** @summary Count visible applications for each filter option. */
+export function useGetApplicationFilterCountsSuspense<TData = Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError = ErrorType<ProblemDetails>>(
+ params?: GetApplicationFilterCountsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError> }
+/** @summary Count visible applications for each filter option. */
+export function useGetApplicationFilterCountsSuspense<TData = Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError = ErrorType<ProblemDetails>>(
+ params?: GetApplicationFilterCountsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError> }
+/** @summary Count visible applications for each filter option. */
+export function useGetApplicationFilterCountsSuspense<TData = Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError = ErrorType<ProblemDetails>>(
+ params?: GetApplicationFilterCountsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError> } {
+
+  const queryOptions = getGetApplicationFilterCountsSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getApplicationFilterCounts>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetApplicationManagersUrl = () => {
 
 
 

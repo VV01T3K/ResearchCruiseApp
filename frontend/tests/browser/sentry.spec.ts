@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import {
   getGetApplicationFormAMockHandler,
+  getGetApplicationFilterCountsMockHandler,
   getGetApplicationManagersMockHandler,
   getGetApplicationsForCruisePlanningMockHandler,
   getGetApplicationsMockHandler,
@@ -149,6 +150,7 @@ test.describe('signed in', () => {
         getGetCruisesMockHandler([]),
         getGetApplicationsForCruisePlanningMockHandler([]),
         getGetApplicationManagersMockHandler([]),
+        getGetApplicationFilterCountsMockHandler({ year: {}, status: {}, cruiseManager: {} }),
         handler
       );
       await page.goto(path);
@@ -162,7 +164,11 @@ test.describe('signed in', () => {
   test('the error page mentions the automatic report only for a reported failure', async ({ page, network }) => {
     await captureEnvelopes(page);
     const notice = page.getByText(/automatycznie zgłoszony.*Zgłoś problem/);
-    network.use(getGetApplicationManagersMockHandler([]), getGetApplicationsMockHandler(fail(500)));
+    network.use(
+      getGetApplicationManagersMockHandler([]),
+      getGetApplicationFilterCountsMockHandler({ year: {}, status: {}, cruiseManager: {} }),
+      getGetApplicationsMockHandler(fail(500))
+    );
     await page.goto('/applications');
     await expect(notice).toBeVisible();
 

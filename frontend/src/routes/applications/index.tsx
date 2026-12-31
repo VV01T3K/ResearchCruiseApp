@@ -1,5 +1,8 @@
-import { getGetApplicationManagersSuspenseQueryOptions } from '@/api/generated/endpoints/applications.gen';
-import { useQuery } from '@tanstack/react-query';
+import {
+  getGetApplicationFilterCountsSuspenseQueryOptions,
+  getGetApplicationManagersSuspenseQueryOptions,
+} from '@/api/generated/endpoints/applications.gen';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router';
 import { z } from 'zod';
 import { allowOnly } from '@/lib/guards';
@@ -19,7 +22,7 @@ import { Loader } from '@/components/shared/layout/Loader';
 import { Table } from '@/components/shared/table/Table';
 import { getDisplayPeriod } from '@/lib/applications/periodUtils';
 import { formatCruiseLength } from '@/features/applications/components/formA/cruisePeriodExplanation';
-import { formatDate, useNow } from '@/lib/dateUtils';
+import { formatDate } from '@/lib/dateUtils';
 import {
   cruiseApplicationsInfiniteQueryOptions,
   useCruiseApplicationsInfiniteQuery,
@@ -69,6 +72,12 @@ export const Route = createFileRoute('/applications/')({
     void context.queryClient.infiniteQuery(cruiseApplicationsInfiniteQueryOptions(filter, sort)).catch(() => {});
     void context.queryClient
       .query({
+        ...getGetApplicationFilterCountsSuspenseQueryOptions(filter),
+        staleTime: 30_000,
+      })
+      .catch(() => {});
+    void context.queryClient
+      .query({
         ...getGetApplicationManagersSuspenseQueryOptions(),
         staleTime: 30_000,
       })
@@ -76,10 +85,9 @@ export const Route = createFileRoute('/applications/')({
   },
 });
 
-const statusFilterOptions = CruiseApplicationStatus.options;
-
-const EARLIEST_APPLICATION_YEAR = 2024;
-const YEAR_FILTER_OPTIONS_AHEAD = 3;
+function toFilterOptions(values: string[], counts: Record<string, number> = {}) {
+  return new Map(values.filter((value) => counts[value]).map((value) => [value, counts[value]]));
+}
 
 function ApplicationsPage() {
   const search = Route.useSearch();
@@ -99,17 +107,18 @@ function ApplicationsPage() {
     () => applicationsQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [applicationsQuery.data]
   );
-  const currentYear = useNow((now) => now.getFullYear());
-  const yearFilterOptions = Array.from(
-    { length: currentYear + YEAR_FILTER_OPTIONS_AHEAD - EARLIEST_APPLICATION_YEAR + 1 },
-    (_, index) => (EARLIEST_APPLICATION_YEAR + index).toString()
-  );
+  const filterCountsQuery = useQuery({
+    ...getGetApplicationFilterCountsSuspenseQueryOptions(filter),
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
+  const filterCounts = filterCountsQuery.data;
   const cruiseManagersQuery = useQuery({
     ...getGetApplicationManagersSuspenseQueryOptions(),
     staleTime: 30_000,
   });
   const managers = cruiseManagersQuery.data ?? [];
-  const cruiseManagerFilterOptions = managers.map((manager) => manager.id);
+  const failedFilterQueries = [filterCountsQuery, cruiseManagersQuery].filter((query) => query.isError);
   const managerLabels = new Map(managers.map((manager) => [manager.id, mapPersonToText(manager)]));
 
   const columns: ColumnDef<ApplicationResponse>[] = [
@@ -136,7 +145,7 @@ function ApplicationsPage() {
       header: 'Rok rejsu',
       accessorFn: (row) => row.year?.toString() ?? '-',
       sortDescFirst: true,
-      meta: { filterOptions: yearFilterOptions },
+      meta: { filterOptions: toFilterOptions(Object.keys(filterCounts?.year ?? {}).sort(), filterCounts?.year) },
       size: 90,
     },
     {
@@ -195,7 +204,10 @@ function ApplicationsPage() {
       ),
       enableSorting: false,
       meta: {
-        filterOptions: cruiseManagerFilterOptions,
+        filterOptions: toFilterOptions(
+          managers.map((manager) => manager.id),
+          filterCounts?.cruiseManager
+        ),
         getFilterOptionLabel: (value) =>
           managerLabels.get(value) ?? (cruiseManagersQuery.isPending ? 'Wczytywanie...' : 'Nieznany kierownik'),
       },
@@ -248,7 +260,7 @@ function ApplicationsPage() {
       accessorFn: (row) => row.status,
       enableSorting: false,
       meta: {
-        filterOptions: statusFilterOptions,
+        filterOptions: toFilterOptions(CruiseApplicationStatus.options, filterCounts?.status),
         getFilterOptionLabel: (value) => getApplicationStatusLabel(value as CruiseApplicationStatus),
       },
       cell: ({ row }) => (
@@ -342,16 +354,16 @@ function ApplicationsPage() {
   return (
     <>
       <Layout title="Zgłoszenia" variant="wide">
-        {cruiseManagersQuery.isError && (
+        {failedFilterQueries.length > 0 && (
           <div className="mb-4">
             <Alert variant="danger">
               <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
-                <span>Nie udało się wczytać listy kierowników do filtrowania.</span>
+                <span>Nie udało się wczytać opcji filtrowania.</span>
                 <Button
                   size="sm"
                   variant="dangerOutline"
-                  disabled={cruiseManagersQuery.isFetching}
-                  onClick={() => void cruiseManagersQuery.refetch()}
+                  disabled={failedFilterQueries.some((query) => query.isFetching)}
+                  onClick={() => failedFilterQueries.forEach((query) => void query.refetch())}
                 >
                   Spróbuj ponownie
                 </Button>
