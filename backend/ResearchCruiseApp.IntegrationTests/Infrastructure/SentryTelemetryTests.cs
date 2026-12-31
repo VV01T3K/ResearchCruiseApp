@@ -273,21 +273,16 @@ public sealed class SentryTelemetryTests(SqlFixture fixture) : IAsyncLifetime
                 payload.TryGetProperty("transaction", out _)
             );
             Assert.DoesNotContain("A startup log line", report.GetRawText());
-            var contexts = report.GetProperty("contexts");
+            var facts = report.GetProperty("contexts").GetProperty("trace").GetProperty("data");
             foreach (var name in new[] { "sql_server", "database_size", "tables", "stored_files" })
-                Assert.False(contexts.GetProperty(name).TryGetProperty("unavailable", out _), name);
-            Assert.Equal(
-                "1",
-                contexts
-                    .GetProperty("sql_server")
-                    .GetProperty("read_committed_snapshot")
-                    .GetString()
-            );
+                Assert.False(facts.TryGetProperty($"{name}.unavailable", out _), name);
+            Assert.Equal("1", facts.GetProperty("sql_server.read_committed_snapshot").GetString());
             Assert.Equal(
                 "1 files, 2 KB, largest 2 KB",
-                contexts.GetProperty("stored_files").GetProperty("contract_scans").GetString()
+                facts.GetProperty("stored_files.contract_scans").GetString()
             );
-            Assert.True(contexts.GetProperty("disk_space").TryGetProperty("unavailable", out _));
+            Assert.True(facts.TryGetProperty("tables.Contracts", out _));
+            Assert.True(facts.TryGetProperty("disk_space.unavailable", out _));
         }
         finally
         {

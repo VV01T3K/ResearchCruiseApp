@@ -98,17 +98,21 @@ internal sealed class StartupInfoReporter(IServiceScopeFactory scopeFactory, IHu
         var report = hub.StartTransaction(
             new TransactionContext("startup-info", "task", isSampled: true)
         );
-        report.Contexts["backend"] = new Dictionary<string, object?>
-        {
-            ["processors"] = Environment.ProcessorCount,
-            ["memory_mb"] = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1024 / 1024,
-        };
+        // Sentry keeps a transaction's trace data but drops its contexts.
+        report.SetData("backend.processors", Environment.ProcessorCount);
+        report.SetData(
+            "backend.memory_mb",
+            GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1024 / 1024
+        );
         await using var scope = scopeFactory.CreateAsyncScope();
         var connectionString = scope
             .ServiceProvider.GetRequiredService<ApplicationDbContext>()
             .Database.GetConnectionString();
         foreach (var (name, sql) in Queries)
-            report.Contexts[name] = await Read(connectionString, sql, stoppingToken);
+        {
+            foreach (var (fact, value) in await Read(connectionString, sql, stoppingToken))
+                report.SetData($"{name}.{fact}", value);
+        }
         report.Finish();
     }
 
