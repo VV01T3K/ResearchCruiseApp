@@ -79,8 +79,9 @@ export function DatePickerInput({
       details.cancel();
       return;
     }
-    if (open && selectedDate) {
-      setVisibleMonth({ month: selectedDate.getMonth(), year: selectedDate.getFullYear() });
+    const dateToShow = selectedDate ?? (minimalDate && minimalDate > new Date() ? minimalDate : undefined);
+    if (open && dateToShow) {
+      setVisibleMonth({ month: dateToShow.getMonth(), year: dateToShow.getFullYear() });
     }
     setExpanded(open);
     if (!open) onBlur?.();
@@ -111,7 +112,7 @@ export function DatePickerInput({
 
   function handleDateSelection(newDate: Date) {
     if (newDate.getMonth() !== visibleMonth.month) {
-      handleMonthChange(newDate.getMonth() > visibleMonth.month ? 1 : -1);
+      setVisibleMonth({ month: newDate.getMonth(), year: newDate.getFullYear() });
       return;
     }
 
