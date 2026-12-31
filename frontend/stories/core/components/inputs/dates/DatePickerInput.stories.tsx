@@ -124,6 +124,21 @@ export const WithMinimum: Story = {
   },
 };
 
+export const MonthsAroundNewYear: Story = {
+  args: {
+    minimalDate: new Date(2099, 11, 15),
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Wybierz datę' }));
+    const calendar = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Wybierz datę' });
+    await expect(within(calendar).getByRole('button', { name: '12.2099' })).toBeInTheDocument();
+    await userEvent.click(within(calendar).getAllByRole('button', { name: '1' })[1]);
+    await expect(within(calendar).getByRole('button', { name: '01.2100' })).toBeInTheDocument();
+    await userEvent.click(within(calendar).getAllByRole('button', { name: '31' })[0]);
+    await expect(within(calendar).getByRole('button', { name: '12.2099' })).toBeInTheDocument();
+  },
+};
+
 export const WithMaximum: Story = {
   args: {
     maximalDate: new Date(2026, 0, 15),
