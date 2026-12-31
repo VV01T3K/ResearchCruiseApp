@@ -199,19 +199,6 @@ test('deleting selected publications leaves selected rows hidden by a filter alo
   expect(requests.bodies(deleteRoute)).toEqual([[second.id]]);
 });
 
-test('a missing journal is called "Brak" in the filter list and in the active filter', async ({ page, network }) => {
-  network.use(
-    getGetCurrentUserPublicationsMockHandler([
-      publication(),
-      { ...publication(), id: '88888888-8888-4888-8888-888888888888', magazine: null },
-    ])
-  );
-  await page.goto('/my-publications');
-  await page.getByRole('button', { name: 'Sortuj i filtruj: Czasopismo' }).click();
-  await page.getByRole('checkbox', { name: 'Brak', exact: true }).click();
-  await expect(page.getByRole('list', { name: 'Aktywne filtry' })).toContainText('Brak');
-});
-
 test('a publication deleted and imported again is not selected', async ({ page, network }) => {
   network.use(
     getGetCurrentUserPublicationsMockHandler([publication()]),

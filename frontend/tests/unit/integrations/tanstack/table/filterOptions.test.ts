@@ -1,5 +1,5 @@
 import { expect, it } from 'vite-plus/test';
-import { compareFilterOptions } from '@/integrations/tanstack/table/filterOptions';
+import { compareFilterOptions, getFilterOptionLabel } from '@/integrations/tanstack/table/filterOptions';
 
 it('sorts filter options with Polish collation and empty values first', () => {
   const values = ['Zofia Ćwik', 'Jan Kowalski Junior', 10, null, 'Łukasz Żak', 'Jan Kowalski', 9, 'Abiotyczne'];
@@ -13,4 +13,10 @@ it('sorts filter options with Polish collation and empty values first', () => {
     'Łukasz Żak',
     'Zofia Ćwik',
   ]);
+});
+
+it('calls a missing value "Brak", also in a column with its own labels', () => {
+  const column = { columnDef: { meta: { getFilterOptionLabel: (value: string) => `Label ${value}` } } };
+  expect(getFilterOptionLabel({ columnDef: {} }, null)).toBe('Brak');
+  expect(getFilterOptionLabel(column, null)).toBe('Brak');
 });
