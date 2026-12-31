@@ -8,13 +8,16 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ResearchCruiseApp.Api.Applications;
 using ResearchCruiseApp.Api.Applications.Shared;
 using ResearchCruiseApp.Domain;
+using ResearchCruiseApp.Domain.Entities;
 using ResearchCruiseApp.Infrastructure.Identity;
+using ResearchCruiseApp.Infrastructure.Sentry;
 using ResearchCruiseApp.IntegrationTests.Auth;
 using Sentry;
 using Sentry.AspNetCore;
@@ -220,6 +223,80 @@ public sealed class SentryTelemetryTests(SqlFixture fixture) : IAsyncLifetime
             StringComparison.Ordinal
         );
         Assert.Empty(app.Transport.Messages);
+    }
+
+    [Fact]
+    public async Task StartupInfo_WhenTheAccountMayNotReadAFact_SendsTheOthersInOneTransaction()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var login = new SqlConnectionStringBuilder(fixture.ConnectionString)
+        {
+            UserID = "startup_info",
+            Password = "SyntheticPassword1!",
+        };
+        await using var db = fixture.CreateDbContext();
+        db.Contracts.Add(
+            new Contract
+            {
+                Category = "domestic",
+                Files = [new ContractFile { FileName = "scan.pdf", FileContent = new byte[2048] }],
+            }
+        );
+        await db.SaveChangesAsync(ct);
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE LOGIN startup_info WITH PASSWORD = 'SyntheticPassword1!';
+            CREATE USER startup_info FOR LOGIN startup_info;
+            ALTER ROLE db_owner ADD MEMBER startup_info;
+            """,
+            ct
+        );
+        try
+        {
+            await using var app = new TestApplication(login.ConnectionString);
+            var transport = new CapturingSentryTransport();
+            await using var telemetry = EnableTelemetry(app, transport);
+            using var reporter = ActivatorUtilities.CreateInstance<StartupInfoReporter>(
+                telemetry.Services
+            );
+            var hub = telemetry.Services.GetRequiredService<IHub>();
+            hub.AddBreadcrumb("A startup log line");
+
+            await reporter.StartAsync(ct);
+            await reporter.ExecuteTask!;
+            await hub.FlushAsync(TimeSpan.FromSeconds(10));
+
+            Assert.DoesNotContain(transport.Payloads(), payload =>
+                payload.TryGetProperty("exception", out _)
+            );
+            var report = Assert.Single(transport.Payloads(), payload =>
+                payload.TryGetProperty("transaction", out _)
+            );
+            Assert.DoesNotContain("A startup log line", report.GetRawText());
+            var contexts = report.GetProperty("contexts");
+            foreach (var name in new[] { "sql_server", "database_size", "tables", "stored_files" })
+                Assert.False(contexts.GetProperty(name).TryGetProperty("unavailable", out _), name);
+            Assert.Equal(
+                "1",
+                contexts
+                    .GetProperty("sql_server")
+                    .GetProperty("read_committed_snapshot")
+                    .GetString()
+            );
+            Assert.Equal(
+                "1 files, 2 KB, largest 2 KB",
+                contexts.GetProperty("stored_files").GetProperty("contract_scans").GetString()
+            );
+            Assert.True(contexts.GetProperty("disk_space").TryGetProperty("unavailable", out _));
+        }
+        finally
+        {
+            SqlConnection.ClearAllPools();
+            await db.Database.ExecuteSqlRawAsync(
+                "DROP USER startup_info; DROP LOGIN startup_info;",
+                ct
+            );
+        }
     }
 
     private static WebApplicationFactory<Program> EnableTelemetry(

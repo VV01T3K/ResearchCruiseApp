@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using ResearchCruiseApp.Infrastructure.Email;
 using ResearchCruiseApp.Infrastructure.Persistence;
+using ResearchCruiseApp.Infrastructure.Sentry;
 
 namespace ResearchCruiseApp.IntegrationTests.Infrastructure;
 
@@ -50,10 +51,12 @@ internal sealed class TestApplication(
             {
                 foreach (var (key, value) in settings)
                     context.Configuration[key] = value;
-                var worker = services.Single(descriptor =>
-                    descriptor.ImplementationType == typeof(EmailOutboxWorker)
-                );
-                services.Remove(worker);
+                foreach (
+                    var worker in new[] { typeof(EmailOutboxWorker), typeof(StartupInfoReporter) }
+                )
+                    services.Remove(
+                        services.Single(descriptor => descriptor.ImplementationType == worker)
+                    );
                 services.RemoveAll<IEmailTransport>();
                 services.AddSingleton<IEmailTransport>(Transport);
                 services.RemoveAll<TimeProvider>();
