@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using ResearchCruiseApp.Api.Applications.Shared;
 using ResearchCruiseApp.Domain;
-using ResearchCruiseApp.Domain.Entities;
 using ResearchCruiseApp.Infrastructure.Identity.Permissions;
 using ResearchCruiseApp.Infrastructure.Persistence;
 
@@ -28,29 +27,21 @@ public static class CruisePlanningEndpoints
         CancellationToken cancellationToken
     )
     {
-        var applications = await dbContext
-            .CruiseApplications.IncludeForms()
+        var visibleApplications = await dbContext
+            .CruiseApplications.AsNoTracking()
+            .Where(await userPermissionVerifier.GetApplicationVisibilityFilter())
+            .Where(application =>
+                application.Status == CruiseApplicationStatus.Accepted
+                || (
+                    cruiseId != null
+                    && application.Cruise != null
+                    && application.Cruise.Id == cruiseId
+                )
+            )
+            .IncludeForms()
             .IncludeFormAPoints()
             .IncludeCruise()
             .ToListAsync(cancellationToken);
-        var visibleApplications = new List<CruiseApplication>();
-
-        foreach (var application in applications)
-        {
-            // Always include applications already attached to the cruise being edited,
-            // regardless of status, so it doesn't drop off its own candidate list.
-            var isEligible =
-                application.Status == CruiseApplicationStatus.Accepted
-                || (cruiseId is not null && application.Cruise?.Id == cruiseId);
-
-            if (
-                isEligible
-                && await userPermissionVerifier.CanCurrentUserViewCruiseApplication(application)
-            )
-            {
-                visibleApplications.Add(application);
-            }
-        }
 
         var managers = await projection.LoadManagers(visibleApplications, cancellationToken);
         return TypedResults.Ok(

@@ -14,6 +14,7 @@ import {
   getChangeCurrentUserPasswordMockHandler,
   getGetCurrentUserMockHandler,
   getGetUsersMockHandler,
+  getUpdateUserMockHandler,
 } from '@/api/generated/mocks/users/users.msw.gen';
 import { getGetApplicationFormAMockHandler } from '@/api/generated/mocks/applications/applications.msw.gen';
 import { test, expect, fail, applicationForms } from './fixtures';
@@ -112,7 +113,9 @@ test.describe('authenticated session', () => {
   for (const failing of ['profile', 'session'] as const) {
     test(`a server error from the ${failing} request does not log the user out`, async ({ page, network }) => {
       network.use(
-        failing === 'profile' ? getGetCurrentUserMockHandler(fail(500)) : getGetCurrentSessionMockHandler(fail(500))
+        ...(failing === 'profile'
+          ? [getGetCurrentSessionMockHandler(session()), getGetCurrentUserMockHandler(fail(500))]
+          : [getGetCurrentSessionMockHandler(fail(500))])
       );
       await page.goto('/user-management');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -175,13 +178,35 @@ test.describe('authenticated session', () => {
     const link = page.getByRole('link', { name: /Zarządzanie użytkownikami/ });
     await expect(link).toBeVisible();
 
-    network.use(getGetCurrentUserMockHandler({ ...admin, roles: ['Guest'] }));
+    const demoted = { ...admin, roles: ['Guest'] };
+    network.use(getGetCurrentUserMockHandler(demoted), getGetCurrentSessionMockHandler(session(undefined, demoted)));
     await page.clock.fastForward(60_001);
     await link.click();
     await expect(page).toHaveURL('/');
     await page.goto('/user-management');
     await expect(page).toHaveURL('/');
     await expect(page.getByRole('button', { name: 'Dodaj użytkownika' })).toHaveCount(0);
+  });
+
+  test('an edit of the own account after the session was refreshed shows the new name', async ({ page, network }) => {
+    const renamed = { ...admin, firstName: 'Zmienione' };
+    network.use(
+      getGetCurrentSessionMockHandler(session(60_000, admin)),
+      getRefreshTokensMockHandler(session(undefined, admin)),
+      getGetUsersMockHandler([admin]),
+      getUpdateUserMockHandler(() =>
+        network.use(getGetUsersMockHandler([renamed]), getGetCurrentUserMockHandler(renamed))
+      )
+    );
+    await page.goto('/user-management');
+    await page.getByRole('button', { name: 'Odśwież sesję', exact: true }).click();
+    await page.getByRole('button', { name: 'Edytuj' }).click();
+    await page.getByLabel('Imię', { exact: true }).fill(renamed.firstName);
+    await page.getByRole('button', { name: 'Zapisz', exact: true }).click();
+    await expect(page.getByRole('row').filter({ hasText: renamed.firstName })).toBeVisible();
+    await page.getByRole('link', { name: 'Portal rejsów badawczych R/V Oceanograf' }).click();
+    await page.getByRole('link', { name: 'Ustawienia konta' }).click();
+    await expect(page.getByText(`${renamed.firstName} ${renamed.lastName}`)).toBeVisible();
   });
 
   for (const outcome of ['extended', 'rejected'] as const) {

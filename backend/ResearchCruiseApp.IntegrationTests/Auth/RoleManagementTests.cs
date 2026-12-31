@@ -1,8 +1,10 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using ResearchCruiseApp.Api.Users;
 using ResearchCruiseApp.Domain;
@@ -283,6 +285,45 @@ public sealed class RoleManagementTests(SqlFixture fixture) : IAsyncLifetime
             CruiseApplications = [],
         };
 
+    [Fact]
+    public async Task Grant_WhenActorIsDemotedAfterAuthorization_DeniesWithoutChangingMembership()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var beforeTransaction = new BeforeTransaction();
+        await using var app = new TestApplication(
+            fixture.ConnectionString,
+            interceptor: beforeTransaction
+        );
+        var target = await TestUsers.Create(app, "target@example.invalid", RoleName.CruiseManager);
+        var actor = await TestUsers.Create(
+            app,
+            "actor@example.invalid",
+            RoleName.Administrator,
+            RoleName.Guest
+        );
+        using var client = await TestApplications.Login(app, actor.Email!);
+        beforeTransaction.Action = () =>
+            app.InDatabase(db =>
+                db.UserRoles.Where(membership =>
+                        membership.UserId == actor.Id
+                        && db.Roles.Any(role =>
+                            role.Id == membership.RoleId && role.Name == RoleName.Administrator
+                        )
+                    )
+                    .ExecuteDeleteAsync(ct)
+            );
+
+        using var response = await client.PutAsync(
+            $"/users/{target.Id}/roles/{RoleName.Guest}",
+            null,
+            ct
+        );
+
+        Assert.Null(beforeTransaction.Action);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await AssertRoles(app, target.Id, [RoleName.CruiseManager]);
+    }
+
     private static async Task AssertRoles(TestApplication app, string userId, string[] expected)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -298,5 +339,25 @@ public sealed class RoleManagementTests(SqlFixture fixture) : IAsyncLifetime
             Assert.Equal(expected, names);
             Assert.Empty(await db.EmailOutboxMessages.ToListAsync(ct));
         });
+    }
+
+    // Runs once, after authorization and before the request's transaction starts.
+    private sealed class BeforeTransaction : DbTransactionInterceptor
+    {
+        internal Func<Task>? Action { get; set; }
+
+        public override async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(
+            DbConnection connection,
+            TransactionStartingEventData eventData,
+            InterceptionResult<DbTransaction> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var action = Action;
+            Action = null;
+            if (action is not null)
+                await action();
+            return result;
+        }
     }
 }

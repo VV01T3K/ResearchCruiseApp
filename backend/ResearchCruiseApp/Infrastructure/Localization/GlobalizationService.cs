@@ -58,7 +58,11 @@ public class GlobalizationService(TimeProvider clock)
 
     public string GetLocalString(string isoUtcString)
     {
-        var utcDate = DateTime.Parse(isoUtcString, null, DateTimeStyles.RoundtripKind);
+        var utcDate = DateTime.Parse(
+            isoUtcString,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal
+        );
         var timeZoneInfo = GetTimeZoneInfo();
         var localDate = TimeZoneInfo.ConvertTimeFromUtc(utcDate, timeZoneInfo);
         var localDateString = localDate.ToString(

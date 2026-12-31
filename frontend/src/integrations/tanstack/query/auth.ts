@@ -19,10 +19,10 @@ import type { Role, SignInResult } from '@/integrations/auth/types';
 import { logout as logoutSession, useLogin } from '@/api/generated/endpoints/auth.gen';
 import { getCurrentUser, getGetCurrentUserQueryKey } from '@/api/generated/endpoints/users.gen';
 
-async function fetchCurrentUser(): Promise<UserResponse | null> {
+async function fetchCurrentUser({ isFirstLoad = false } = {}): Promise<UserResponse | null> {
   try {
     if (!(await getValidAccessToken())) return null;
-    return await getCurrentUser();
+    return (isFirstLoad && getSession()?.user) || (await getCurrentUser());
   } catch (error) {
     if (
       (error instanceof ApiError && error.status === 401) ||
@@ -36,7 +36,8 @@ async function fetchCurrentUser(): Promise<UserResponse | null> {
 export function currentUserQueryOptions() {
   return queryOptions<UserResponse | null>({
     queryKey: getGetCurrentUserQueryKey(),
-    queryFn: fetchCurrentUser,
+    // Only the first load can trust the session's copy: later refetches must see profile edits and role changes.
+    queryFn: ({ client, queryKey }) => fetchCurrentUser({ isFirstLoad: client.getQueryData(queryKey) === undefined }),
     refetchOnWindowFocus: true,
     staleTime: 60_000,
   });
@@ -94,7 +95,7 @@ export function useSignIn() {
     setSession(response);
     try {
       // Fetched outside the query cache: sign-in reports this failure itself.
-      const user = await fetchCurrentUser();
+      const user = response.user ?? (await fetchCurrentUser());
       if (!user || !getSession()) throw new Error('Nie udało się wczytać profilu konta.');
       clearAccountQueries(queryClient, user);
       return 'success';

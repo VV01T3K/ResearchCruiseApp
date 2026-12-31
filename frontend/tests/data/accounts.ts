@@ -30,11 +30,12 @@ export const outsider = {
   roles: ['Administrator'],
 } satisfies CurrentUserResponse;
 
-export function session(expiresIn = 86_400_000): TokenResponse {
+export function session(expiresIn = 86_400_000, user?: CurrentUserResponse): TokenResponse {
   return {
     accessToken: 'test-access-token',
     accessTokenExpirationDate: new Date(Date.now() + expiresIn).toISOString(),
     refreshTokenExpirationDate: new Date(Date.now() + expiresIn).toISOString(),
+    ...(user ? { user } : {}),
   };
 }
 

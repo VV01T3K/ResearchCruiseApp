@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using ResearchCruiseApp.Domain;
+using ResearchCruiseApp.Infrastructure.Identity;
 using ResearchCruiseApp.Infrastructure.Persistence;
 
 namespace ResearchCruiseApp.Infrastructure.Api;
@@ -17,8 +18,10 @@ public static class TransactionFilters
     }
 }
 
-internal sealed class SerializableTransactionFilter(ApplicationDbContext dbContext)
-    : IEndpointFilter
+internal sealed class SerializableTransactionFilter(
+    ApplicationDbContext dbContext,
+    IdentityService identityService
+) : IEndpointFilter
 {
     private const int DeadlockVictim = 1205;
 
@@ -37,6 +40,8 @@ internal sealed class SerializableTransactionFilter(ApplicationDbContext dbConte
             );
             // A deadlock aborts the whole transaction, so rolling back to EF's savepoint would only log an error.
             dbContext.Database.AutoSavepointsEnabled = false;
+            // Authorization read the roles before this transaction could lock them.
+            identityService.ForgetAccessStates();
 
             var result = await next(context);
 

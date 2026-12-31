@@ -64,8 +64,25 @@ public static class SupervisorReviewEndpoints
         CancellationToken cancellationToken
     )
     {
+        var reviewAccess = await dbContext
+            .CruiseApplications.AsNoTracking()
+            .Where(application => application.Id == applicationId)
+            .Select(application => new
+            {
+                HasFormA = application.FormA != null,
+                application.SupervisorCode,
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (
+            reviewAccess is null
+            || !reviewAccess.HasFormA
+            || !cruiseApplicationsService.CheckSupervisorCode(reviewAccess.SupervisorCode, code)
+        )
+            return TypedResults.NotFound();
+
         var application = await dbContext
-            .CruiseApplications.IncludeFormA()
+            .CruiseApplications.AsNoTracking()
+            .IncludeFormA()
             .IncludeFormAContent()
             .IncludeFormAResearchAreaFiles()
             .IncludeFormAContractFiles()
@@ -73,6 +90,7 @@ public static class SupervisorReviewEndpoints
                 application => application.Id == applicationId,
                 cancellationToken
             );
+        // The code can be replaced between the two reads.
         if (
             application?.FormA is null
             || !cruiseApplicationsService.CheckSupervisorCode(application.SupervisorCode, code)
@@ -99,13 +117,10 @@ public static class SupervisorReviewEndpoints
         CancellationToken cancellationToken
     )
     {
-        var application = await dbContext
-            .CruiseApplications.IncludeForms()
-            .IncludeFormAContent()
-            .SingleOrDefaultAsync(
-                application => application.Id == applicationId,
-                cancellationToken
-            );
+        var application = await dbContext.CruiseApplications.SingleOrDefaultAsync(
+            application => application.Id == applicationId,
+            cancellationToken
+        );
         if (
             application is null
             || !cruiseApplicationsService.CheckSupervisorCode(
@@ -191,7 +206,8 @@ public static class SupervisorReviewEndpoints
             || application.FormA.CruiseManagerId != currentUserService.GetId()
             || !await identityService.IsActiveWithAnyRole(
                 application.FormA.CruiseManagerId,
-                IdentityService.CruiseManagerRoleNames
+                IdentityService.CruiseManagerRoleNames,
+                cancellationToken
             )
         )
             return Error.ResourceNotFound().ToProblemHttpResult();

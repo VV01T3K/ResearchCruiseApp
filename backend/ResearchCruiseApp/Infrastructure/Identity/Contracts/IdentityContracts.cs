@@ -53,6 +53,7 @@ public class LoginResponseDto
     public DateTime AccessTokenExpirationDate { get; set; }
     public string RefreshToken { get; set; } = null!;
     public DateTime RefreshTokenExpirationDate { get; set; }
+    public UserDto User { get; set; } = null!;
 }
 
 public class UserDto

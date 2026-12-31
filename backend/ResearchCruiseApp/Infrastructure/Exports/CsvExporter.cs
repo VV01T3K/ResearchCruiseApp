@@ -2,6 +2,7 @@
 using NeoSmart.Utils;
 using ResearchCruiseApp.Api.Applications.Shared;
 using ResearchCruiseApp.Domain.Entities;
+using ResearchCruiseApp.Infrastructure.Identity.Contracts;
 
 namespace ResearchCruiseApp.Infrastructure.Exports;
 
@@ -15,13 +16,26 @@ internal class CsvExporter(
     private const string ExportedCruisesFileName = "Rejsy.csv";
     private const string CsvBase64Prefix = "data:text/csv;base64,";
 
-    public async Task<FileContent> ExportCruisesToGoogleCalendar(List<Cruise> cruises)
+    public async Task<FileContent> ExportCruisesToGoogleCalendar(
+        List<Cruise> cruises,
+        CancellationToken cancellationToken = default
+    )
     {
+        var managerIds = cruises
+            .SelectMany(cruise => new[] { cruise.MainCruiseManagerId, cruise.MainDeputyManagerId })
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToList();
+        var managers = await identityService.GetCruiseManagerOptionsByIds(
+            managerIds,
+            cancellationToken
+        );
+
         var csvContentBuilder = GetGoogleCalendarCruisesBuilder();
 
         foreach (var cruise in cruises)
         {
-            await AddGoogleCalendarCruise(csvContentBuilder, cruise);
+            AddGoogleCalendarCruise(csvContentBuilder, cruise, managers);
         }
 
         var csvContent = csvContentBuilder.ToString();
@@ -42,7 +56,11 @@ internal class CsvExporter(
         return builder;
     }
 
-    private async Task AddGoogleCalendarCruise(StringBuilder csvContentBuilder, Cruise cruise)
+    private void AddGoogleCalendarCruise(
+        StringBuilder csvContentBuilder,
+        Cruise cruise,
+        Dictionary<Guid, CruiseManagerOptionDto> managers
+    )
     {
         var localStartTime = globalizationService.GetLocalString(cruise.StartDate);
         var localEndTime = globalizationService.GetLocalString(cruise.EndDate);
@@ -53,8 +71,8 @@ internal class CsvExporter(
         var endHour = localEndTime[12..17];
 
         var subject = "Rejs r/v Oceanograf";
-        var cruiseManager = await identityService.GetUserDtoById(cruise.MainCruiseManagerId);
-        var deputyManager = await identityService.GetUserDtoById(cruise.MainDeputyManagerId);
+        managers.TryGetValue(cruise.MainCruiseManagerId, out var cruiseManager);
+        managers.TryGetValue(cruise.MainDeputyManagerId, out var deputyManager);
         var description =
             $"Kierownik główny: {cruiseManager?.FirstName ?? "-"} {cruiseManager?.LastName ?? ""}. "
             + $"Zastępca kierownika głównego: {deputyManager?.FirstName ?? "-"} {deputyManager?.LastName ?? ""}.";

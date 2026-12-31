@@ -43,12 +43,17 @@ internal class ApplicationScoringService(ApplicationDbContext dbContext)
         );
         var spubTasksPoints = formA.FormASpubTasks.Sum(formASpubTask => (long)formASpubTask.Points);
 
-        return researchTaskPoints
-            + contractsPoints
-            + int.Parse(formA.UgUnitsPoints, CultureInfo.InvariantCulture)
-            + publicationsPoints
-            + spubTasksPoints;
+        return GetPointsSum(
+            formA.UgUnitsPoints,
+            researchTaskPoints + contractsPoints + publicationsPoints + spubTasksPoints
+        );
     }
+
+    // Without Form A there are no stored UG unit points.
+    public static long GetPointsSum(string? ugUnitsPoints, long otherPoints) =>
+        ugUnitsPoints is null
+            ? 0
+            : int.Parse(ugUnitsPoints, CultureInfo.InvariantCulture) + otherPoints;
 
     private static void EvaluateResearchTasks(CruiseApplication cruiseApplication)
     {

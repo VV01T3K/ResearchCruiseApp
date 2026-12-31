@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using ResearchCruiseApp.Infrastructure.Identity.Contracts;
 
 namespace ResearchCruiseApp.Infrastructure.Identity;
@@ -16,8 +17,8 @@ internal static class UserMappings
             Accepted = user.Accepted,
         };
 
-    public static CruiseManagerOptionDto ToCruiseManagerOptionDto(User user) =>
-        new()
+    public static readonly Expression<Func<User, CruiseManagerOptionDto>> ToCruiseManagerOptionDto =
+        user => new CruiseManagerOptionDto
         {
             Id = Guid.Parse(user.Id),
             Email = user.Email ?? string.Empty,

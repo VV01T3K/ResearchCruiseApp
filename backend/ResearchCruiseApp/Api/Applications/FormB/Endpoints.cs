@@ -18,6 +18,7 @@ public static class FormBEndpoints
             .WithSummary("Get Form B.")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(AuthorizationPolicies.AnyKnownUser);
 
         group
@@ -44,7 +45,7 @@ public static class FormBEndpoints
             .RequireAuthorization(AuthorizationPolicies.AdministratorsOrShipowners);
     }
 
-    private static async Task<Results<Ok<FormBFields>, NotFound>> Get(
+    private static async Task<Results<Ok<FormBFields>, NotFound, ProblemHttpResult>> Get(
         Guid applicationId,
         ApplicationDbContext dbContext,
         FormReader forms,
@@ -52,15 +53,17 @@ public static class FormBEndpoints
         CancellationToken cancellationToken
     )
     {
-        var application = await dbContext
-            .CruiseApplications.IncludeFormA()
+        var query = dbContext
+            .CruiseApplications.AsNoTracking()
+            .IncludeFormA()
             .IncludeFormB()
             .IncludeFormBContent()
-            .IncludeCruise()
-            .SingleOrDefaultAsync(
-                application => application.Id == applicationId,
-                cancellationToken
-            );
+            .IncludeCruise();
+        var read = await dbContext.ReadOneRevision(query, applicationId, cancellationToken);
+        if (!read.IsSuccess)
+            return read.Error!.ToProblemHttpResult();
+
+        var application = read.Data;
         if (
             application?.FormB is null
             || !await userPermissionVerifier.CanCurrentUserViewForm(application)
@@ -121,13 +124,10 @@ public static class FormBEndpoints
         CancellationToken cancellationToken
     )
     {
-        var application = await dbContext
-            .CruiseApplications.IncludeForms()
-            .IncludeCruise()
-            .SingleOrDefaultAsync(
-                application => application.Id == applicationId,
-                cancellationToken
-            );
+        var application = await dbContext.CruiseApplications.SingleOrDefaultAsync(
+            application => application.Id == applicationId,
+            cancellationToken
+        );
         if (application is null)
             return Error.ResourceNotFound().ToProblemHttpResult();
         if (!CanRefillFormB(application.Status))

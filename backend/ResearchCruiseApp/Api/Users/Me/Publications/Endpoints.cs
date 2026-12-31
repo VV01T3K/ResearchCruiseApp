@@ -226,10 +226,26 @@ public static class PublicationsEndpoints
             .Where(publication => publication.UserId == currentUserId.Value)
             .ToListAsync(cancellationToken);
 
-        foreach (var userPublication in userPublications)
+        if (userPublications.Count == 0)
         {
-            await DeleteUserPublication(userPublication, dbContext, cancellationToken);
+            return TypedResults.NoContent();
         }
+
+        var publicationIds = userPublications
+            .Select(userPublication => userPublication.Publication.Id)
+            .Distinct()
+            .ToList();
+
+        var unusedPublications = await dbContext
+            .Publications.Where(publication =>
+                publicationIds.Contains(publication.Id)
+                && !publication.FormAPublications.Any()
+                && publication.UserPublications.All(other => other.UserId == currentUserId.Value)
+            )
+            .ToListAsync(cancellationToken);
+
+        dbContext.UserPublications.RemoveRange(userPublications);
+        dbContext.Publications.RemoveRange(unusedPublications);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();

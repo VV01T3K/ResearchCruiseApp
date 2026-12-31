@@ -1,10 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using ResearchCruiseApp.Api.Applications.Shared;
-using ResearchCruiseApp.Api.Cruises.Shared;
 using ResearchCruiseApp.Infrastructure.Identity.Permissions;
 using ResearchCruiseApp.Infrastructure.Persistence;
-using DomainCruise = ResearchCruiseApp.Domain.Entities.Cruise;
 
 namespace ResearchCruiseApp.Api.Cruises;
 
@@ -41,38 +38,27 @@ public static class ListsEndpoints
 
     private static async Task<Results<Ok<List<CruiseResponse>>, ProblemHttpResult>> GetAll(
         IdentityService identityService,
-        ApplicationScoringService evaluator,
         ApplicationDbContext dbContext,
         UserPermissionVerifier userPermissionVerifier,
         CancellationToken cancellationToken
     )
     {
-        var query = dbContext
-            .Cruises.AsSplitQuery()
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.Permissions)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.FormAResearchTasks)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.FormAContracts)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.FormAUgUnits)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.FormAGuestUnits)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.FormAPublications)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.FormASpubTasks);
+        var visibilityFilter = await userPermissionVerifier.GetCruiseVisibilityFilter();
+        var isVisible = await userPermissionVerifier.GetApplicationVisibilityFilter();
+        var visible = dbContext.Cruises.AsNoTracking().Where(visibilityFilter);
         var read = await dbContext.ReadOneRevision(
-            () => query.ToListAsync(cancellationToken),
-            async cruises =>
-                !cruises
-                    .Select(cruise => cruise.RowVersion.ToRevision())
+            () =>
+                visible
+                    .AsSplitQuery()
+                    .Select(CruiseResponse.BuildProjection(isVisible))
+                    .ToListAsync(cancellationToken),
+            async rows =>
+                !rows.Select(cruise => cruise.RowVersion.ToRevision())
                     .ToHashSet()
                     .SetEquals(
                         (
-                            await dbContext
-                                .Cruises.Select(cruise => cruise.RowVersion)
+                            await visible
+                                .Select(cruise => cruise.RowVersion)
                                 .ToListAsync(cancellationToken)
                         ).Select(rowVersion => rowVersion.ToRevision())
                     )
@@ -80,25 +66,16 @@ public static class ListsEndpoints
         if (!read.IsSuccess)
             return read.Error!.ToProblemHttpResult();
 
-        var cruises = new List<DomainCruise>();
-        foreach (var cruise in read.Data!)
-        {
-            if (await userPermissionVerifier.CanCurrentUserViewCruise(cruise))
-                cruises.Add(cruise);
-        }
+        var cruises = read.Data!;
 
         var managers = await CruiseResponse.LoadManagers(
             cruises,
             identityService,
             cancellationToken
         );
-        var visibleCruises = new List<CruiseResponse>();
-        foreach (var cruise in cruises)
-        {
-            visibleCruises.Add(
-                await CruiseResponse.From(cruise, managers, evaluator, userPermissionVerifier)
-            );
-        }
+        var visibleCruises = cruises
+            .Select(cruise => CruiseResponse.From(cruise, managers))
+            .ToList();
 
         return TypedResults.Ok(visibleCruises);
     }
@@ -106,37 +83,29 @@ public static class ListsEndpoints
     private static async Task<Results<Ok<CruiseResponse>, NotFound, ProblemHttpResult>> GetById(
         Guid cruiseId,
         IdentityService identityService,
-        ApplicationScoringService evaluator,
         ApplicationDbContext dbContext,
         UserPermissionVerifier userPermissionVerifier,
         CancellationToken cancellationToken
     )
     {
-        var query = dbContext
-            .Cruises.AsSplitQuery()
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.Permissions)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.FormAResearchTasks)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.FormAContracts)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.FormAUgUnits)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.FormAGuestUnits)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.FormAPublications)
-            .IncludeCruiseApplications()
-                .ThenInclude(application => application.FormA!.FormASpubTasks);
+        var visibilityFilter = await userPermissionVerifier.GetCruiseVisibilityFilter();
+        var isVisible = await userPermissionVerifier.GetApplicationVisibilityFilter();
+        var visible = dbContext
+            .Cruises.AsNoTracking()
+            .Where(visibilityFilter)
+            .Where(cruise => cruise.Id == cruiseId);
         var read = await dbContext.ReadOneRevision(
-            () => query.SingleOrDefaultAsync(cruise => cruise.Id == cruiseId, cancellationToken),
-            async cruise =>
-                cruise is not null
-                && !cruise.RowVersion.Matches(
+            () =>
+                visible
+                    .AsSplitQuery()
+                    .Select(CruiseResponse.BuildProjection(isVisible))
+                    .SingleOrDefaultAsync(cancellationToken),
+            async row =>
+                row is not null
+                && !row.RowVersion.Matches(
                     (
-                        await dbContext
-                            .Cruises.Where(current => current.Id == cruiseId)
-                            .Select(current => current.RowVersion)
+                        await visible
+                            .Select(cruise => cruise.RowVersion)
                             .SingleOrDefaultAsync(cancellationToken)
                     )?.ToRevision()
                 )
@@ -145,7 +114,7 @@ public static class ListsEndpoints
             return read.Error!.ToProblemHttpResult();
 
         var cruise = read.Data;
-        if (cruise is null || !await userPermissionVerifier.CanCurrentUserViewCruise(cruise))
+        if (cruise is null)
         {
             return TypedResults.NotFound();
         }
@@ -155,8 +124,6 @@ public static class ListsEndpoints
             identityService,
             cancellationToken
         );
-        return TypedResults.Ok(
-            await CruiseResponse.From(cruise, managers, evaluator, userPermissionVerifier)
-        );
+        return TypedResults.Ok(CruiseResponse.From(cruise, managers));
     }
 }

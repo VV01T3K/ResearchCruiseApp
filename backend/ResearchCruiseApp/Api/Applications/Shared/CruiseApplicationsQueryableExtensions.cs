@@ -87,6 +87,7 @@ internal static class CruiseApplicationsQueryableExtensions
     )
     {
         return query
+            .AsSplitQuery()
             .Include(cruiseApplication => cruiseApplication.FormB!.Permissions)
             .Include(cruiseApplication => cruiseApplication.FormB!.FormBUgUnits)
                 .ThenInclude(formBUgUnit => formBUgUnit.UgUnit)
@@ -114,6 +115,7 @@ internal static class CruiseApplicationsQueryableExtensions
     )
     {
         return query
+            .AsSplitQuery()
             .Include(cruiseApplication => cruiseApplication.FormC!.Permissions)
             .Include(cruiseApplication => cruiseApplication.FormC!.ResearchAreaDescriptions)
             .Include(cruiseApplication => cruiseApplication.FormC!.FormCUgUnits)

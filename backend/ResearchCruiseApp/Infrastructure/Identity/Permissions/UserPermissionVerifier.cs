@@ -12,7 +12,8 @@ internal class UserPermissionVerifier(
 {
     private Expression<Func<CruiseApplication, bool>>? _applicationVisibility;
     private Func<CruiseApplication, bool>? _canViewApplication;
-    private IList<string>? _currentUserRoles;
+    private Expression<Func<Cruise, bool>>? _cruiseVisibility;
+    private Func<Cruise, bool>? _canViewCruise;
 
     public async Task<bool> CanCurrentUserAssignRole(string roleName)
     {
@@ -72,12 +73,20 @@ internal class UserPermissionVerifier(
 
     public async Task<bool> CanCurrentUserViewCruise(Cruise cruise)
     {
-        var currentUserRoles = _currentUserRoles ??=
-            await identityService.GetCurrentUserRoleNames();
+        _canViewCruise ??= (await GetCruiseVisibilityFilter()).Compile();
+        return _canViewCruise(cruise);
+    }
+
+    public async Task<Expression<Func<Cruise, bool>>> GetCruiseVisibilityFilter()
+    {
+        if (_cruiseVisibility is not null)
+            return _cruiseVisibility;
+
+        var currentUserRoles = await identityService.GetCurrentUserRoleNames();
         var currentUserId = currentUserService.GetId();
 
         if (currentUserId is null)
-            return false;
+            return _cruiseVisibility = cruise => false;
 
         if (
             currentUserRoles.Contains(RoleName.Administrator)
@@ -86,21 +95,17 @@ internal class UserPermissionVerifier(
             || currentUserRoles.Contains(RoleName.ShipCrew)
         )
         {
-            return true;
+            return _cruiseVisibility = cruise => true;
         }
 
-        // currentUserId is not null so comparing with null will give false
-        if (
+        return _cruiseVisibility = cruise =>
             cruise.CruiseApplications.Any(cruiseApplication =>
-                cruiseApplication.FormA?.DeputyManagerId == currentUserId
-                || cruiseApplication.FormA?.CruiseManagerId == currentUserId
-            )
-        )
-        {
-            return true;
-        }
-
-        return false;
+                cruiseApplication.FormA != null
+                && (
+                    cruiseApplication.FormA.DeputyManagerId == currentUserId
+                    || cruiseApplication.FormA.CruiseManagerId == currentUserId
+                )
+            );
     }
 
     public async Task<bool> CanCurrentUserAddForm(CruiseApplication cruiseApplication)
