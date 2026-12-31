@@ -2650,7 +2650,7 @@
         }
       }
     },
-    "/applications/form-a/context": {
+    "/applications/form-a/options": {
       "get": {
         "tags": [
           "Applications"

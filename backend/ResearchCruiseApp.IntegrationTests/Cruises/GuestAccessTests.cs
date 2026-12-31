@@ -86,7 +86,7 @@ public sealed class GuestAccessTests(SqlFixture fixture) : IAsyncLifetime
             );
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         }
-        foreach (var route in new[] { "/applications/form-a/context", "/users/me/cruise-effects" })
+        foreach (var route in new[] { "/applications/form-a/options", "/users/me/cruise-effects" })
         {
             using var response = await client.GetAsync(route, ct);
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);

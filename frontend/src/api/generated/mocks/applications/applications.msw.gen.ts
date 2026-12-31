@@ -172,7 +172,7 @@ export const getGetApplicationsForCruisePlanningMockHandler = (overrideResponse?
 }
 
 export const getGetApplicationFormAContextMockHandler = (overrideResponse?: FormAOptions | ((info: Parameters<HttpResponseResolver>[0]) => Promise<FormAOptions> | FormAOptions), options?: RequestHandlerOptions) => {
-  return http.get('*/api/applications/form-a/context', async (info: Parameters<HttpResponseResolver>[0]) => {
+  return http.get('*/api/applications/form-a/options', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

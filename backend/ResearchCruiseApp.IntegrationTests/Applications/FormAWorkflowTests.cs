@@ -198,13 +198,13 @@ public sealed class FormAWorkflowTests(SqlFixture fixture) : IAsyncLifetime
 
         var assigneeId = Guid.Parse(assignee.Id);
         var options = await client.GetFromJsonAsync<FormAOptions>(
-            "/applications/form-a/context",
+            "/applications/form-a/options",
             ct
         );
         Assert.DoesNotContain(options!.CruiseManagers, user => user.Id == assigneeId);
         Assert.DoesNotContain(options.DeputyManagers, user => user.Id == assigneeId);
         options = await client.GetFromJsonAsync<FormAOptions>(
-            $"/applications/form-a/context?applicationId={id}",
+            $"/applications/form-a/options?applicationId={id}",
             ct
         );
         Assert.Contains(options!.DeputyManagers, user => user.Id == assigneeId);
