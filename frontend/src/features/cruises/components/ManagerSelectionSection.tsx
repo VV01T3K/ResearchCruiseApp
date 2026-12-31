@@ -25,7 +25,11 @@ export function ManagerSelectionSection({
   isReadonly: boolean;
 }) {
   const form = useTypedAppFormContext({ defaultValues: cruiseFormDefaultValues });
-  const usersQuery = useQuery({ ...getGetAvailableCruiseManagersSuspenseQueryOptions(), enabled: !isReadonly });
+  const usersQuery = useQuery({
+    ...getGetAvailableCruiseManagersSuspenseQueryOptions(),
+    enabled: !isReadonly,
+    staleTime: 30_000,
+  });
   const cruiseApplicationIds = useSelector(form.store, (state) => state.values.cruiseApplicationIds);
   const selectedCruiseManagerId = useSelector(form.store, (state) => state.values.mainManagerId);
   const selectedDeputyManagerId = useSelector(form.store, (state) => state.values.deputyManagerId);

@@ -30,7 +30,7 @@ export function TableInfiniteScrollTrigger({
           fetchNextPage();
         }
       },
-      { rootMargin: '200px' }
+      { rootMargin: '800px' }
     );
     observer.observe(sentinel);
     return () => observer.disconnect();

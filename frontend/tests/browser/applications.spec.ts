@@ -143,8 +143,41 @@ test.describe('application table', () => {
 
     await page.getByRole('button', { name: 'Wyczyść filtry', exact: true }).click();
     await expect(page.getByRole('cell', { name: '2026/17', exact: true })).toBeVisible();
-    expect(requests.queries(listRequests).at(-1)).not.toHaveProperty('number');
-    expect(requests.queries(listRequests).at(-1)).not.toHaveProperty('cruiseManager');
+    const clearedParams = new URL(page.url()).searchParams;
+    expect(clearedParams.has('number')).toBe(false);
+    expect(clearedParams.has('cruiseManager')).toBe(false);
+  });
+
+  test('manager filter load failure shows an alert without blocking the table and retries', async ({
+    page,
+    network,
+  }) => {
+    const manager = application().mainManager;
+    network.use(
+      getGetApplicationManagersMockHandler(fail(500)),
+      getGetApplicationsMockHandler(listPage([application()]))
+    );
+    await page.goto('/applications');
+
+    await expect(page.getByRole('cell', { name: '2026/17', exact: true })).toBeVisible();
+    const alert = page.getByRole('alert');
+    await expect(alert).toBeVisible();
+
+    const response = Promise.withResolvers<void>();
+    network.use(
+      getGetApplicationManagersMockHandler(async () => {
+        await response.promise;
+        return [manager];
+      })
+    );
+    await alert.getByRole('button', { name: 'Spróbuj ponownie' }).click();
+    await page.getByRole('button', { name: 'Filtruj: Kierownik' }).click();
+    await expect(page.getByRole('dialog').getByRole('status')).toBeVisible();
+    response.resolve();
+    await expect(alert).toBeHidden();
+    await expect(
+      page.getByRole('checkbox', { name: `${manager.firstName} ${manager.lastName} (${manager.email})` })
+    ).toBeVisible();
   });
 
   for (const width of [1440, 390]) {

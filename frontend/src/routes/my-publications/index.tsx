@@ -15,7 +15,6 @@ import { ActionsHeader } from '@/integrations/tanstack/table/DeleteRowCell';
 import { SelectAllPublicationsHeader, SelectPublicationCell } from './-components/PublicationTableCells';
 import { UploadButton } from './-components/UploadButton';
 import {
-  getGetCurrentUserPublicationsQueryKey,
   getGetCurrentUserPublicationsSuspenseQueryOptions,
   useDeleteAllCurrentUserPublications,
   useDeleteCurrentUserPublication,
@@ -23,7 +22,7 @@ import {
   useImportCurrentUserPublications,
 } from '@/api/generated/endpoints/users.gen';
 import type { PublicationResponse } from '@/api/generated/schemas';
-import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
+import { groupedQueryStaleTime, refreshQueries } from '@/integrations/tanstack/query/root-provider';
 
 export const Route = createFileRoute('/my-publications/')({
   component: MyPublicationsPage,
@@ -58,7 +57,7 @@ function MyPublicationsPage() {
     const results = await Promise.allSettled(
       ids.map((id) => deleteSelectedPublicationsMutation.mutateAsync({ publicationId: id }))
     );
-    await queryClient.invalidateQueries({ queryKey: getGetCurrentUserPublicationsQueryKey() });
+    await refreshQueries(queryClient);
     setIsDeletingSelected(false);
     const deletedIds = new Set(ids.filter((_, i) => results[i].status === 'fulfilled'));
     setSelectedPublications((selected) =>

@@ -1,10 +1,30 @@
-import { MutationCache, type Query, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  hashKey,
+  MutationCache,
+  type Query,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { getErrorMessage } from '@/api/errors';
 import { toast } from '@/components/shared/layout/toast';
 import { captureMutationFailure, captureQueryFailure, isRetryableFailure } from '@/integrations/sentry/mutations';
 
 // A group waits for its slowest query; results that finished earlier must still count as fresh at mount.
 export const groupedQueryStaleTime = 10_000;
+
+const currentUserQueryHash = hashKey(['users', 'me']);
+
+/**
+ * Marks all cached data as out of date: what is on screen reloads now, the rest when it is next opened.
+ * Waits only for the queries a page suspends on. The signed-in user reloads only when their own account changed.
+ */
+export function refreshQueries(client: QueryClient, changesOwnAccount = false) {
+  const isRequired = (query: Query) => query.observers.some((observer) => observer.options.suspense);
+  const isIncluded = (query: Query) => changesOwnAccount || query.queryHash !== currentUserQueryHash;
+  void client.invalidateQueries({ predicate: (query) => isIncluded(query) && !isRequired(query) });
+  return client.invalidateQueries({ predicate: (query) => isIncluded(query) && isRequired(query) });
+}
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: isRetryableFailure } },
@@ -18,14 +38,12 @@ export const queryClient = new QueryClient({
     },
   }),
   mutationCache: new MutationCache({
-    // Returned so that a mutation stays pending until the queries a page suspends on have refetched;
-    // optional queries (plain useQuery) refresh in the background.
+    // Returned so that a mutation stays pending until the page shows the new data.
     onSuccess: (_data, _variables, _context, mutation) => {
       mutation.meta?.onAccepted?.();
       if (mutation.meta?.invalidates === false) return;
-      const isRequired = (query: Query) => query.observers.some((observer) => observer.options.suspense);
-      void queryClient.invalidateQueries({ predicate: (query) => !isRequired(query) });
-      return queryClient.invalidateQueries({ predicate: isRequired });
+      const refreshed = refreshQueries(queryClient, mutation.meta?.changesOwnAccount);
+      return mutation.meta?.awaitRefetch === false ? undefined : refreshed;
     },
     onError: (error, _variables, _context, mutation) => {
       if (!mutation.meta?.skipsErrorReport) captureMutationFailure(error, mutation.options.mutationKey);
@@ -41,7 +59,10 @@ declare module '@tanstack/react-query' {
     mutationMeta: {
       handlesError?: boolean;
       skipsErrorReport?: boolean;
+      /** False when the caller refreshes once after several mutations, or nothing changed. */
       invalidates?: boolean;
+      changesOwnAccount?: boolean;
+      awaitRefetch?: boolean;
       /** Runs when the server has accepted the mutation, before the refetch. */
       onAccepted?: () => void;
     };

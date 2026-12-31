@@ -36,7 +36,7 @@ export function SessionStatusBadge({ refreshTokenExpirationDate, onRefresh }: Pr
   async function handleRefresh() {
     setIsRefreshing(true);
     try {
-      await Promise.all([onRefresh(), new Promise((r) => setTimeout(r, 600))]);
+      await onRefresh();
     } catch {
       // Refresh failure is handled upstream (e.g. provider sign-out flow).
     } finally {

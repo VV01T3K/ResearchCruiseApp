@@ -28,7 +28,6 @@ import {
   useUpdateApplicationFormB,
 } from '@/api/generated/endpoints/applications.gen';
 import { ApiError, getErrorMessage } from '@/api/errors';
-import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
 import { UnsavedChangesGuard } from '@/integrations/tanstack/router/UnsavedChangesGuard';
 import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking';
@@ -45,6 +44,24 @@ export const Route = createFileRoute('/applications/$applicationId/formB')({
   validateSearch: z.object({
     mode: z.optional(z.enum(['edit', 'view', 'preview'])),
   }),
+  loader: ({ context, params }) => {
+    void context.queryClient.query(formAQueryOptions(params.applicationId)).catch(() => {});
+    void context.queryClient.query(formBQueryOptions(params.applicationId)).catch(() => {});
+    void context.queryClient
+      .query(
+        getGetApplicationFormAContextSuspenseQueryOptions(
+          { applicationId: params.applicationId },
+          { query: { staleTime: 30_000 } }
+        )
+      )
+      .catch(() => {});
+    void context.queryClient
+      .query(getGetApplicationFormBContextSuspenseQueryOptions({ query: { staleTime: 30_000 } }))
+      .catch(() => {});
+    void context.queryClient
+      .query(getGetApplicationCruiseSuspenseQueryOptions(params.applicationId, { query: { staleTime: 30_000 } }))
+      .catch(() => {});
+  },
 });
 
 function FormBPage() {
@@ -59,20 +76,28 @@ function FormBPage() {
     queries: [
       formAQueryOptions(applicationId),
       formBQueryOptions(applicationId),
-      getGetApplicationFormAContextSuspenseQueryOptions(
-        { applicationId },
-        { query: { staleTime: groupedQueryStaleTime } }
-      ),
-      getGetApplicationFormBContextSuspenseQueryOptions({ query: { staleTime: groupedQueryStaleTime } }),
-      getGetApplicationCruiseSuspenseQueryOptions(applicationId, { query: { staleTime: groupedQueryStaleTime } }),
+      getGetApplicationFormAContextSuspenseQueryOptions({ applicationId }, { query: { staleTime: 30_000 } }),
+      getGetApplicationFormBContextSuspenseQueryOptions({ query: { staleTime: 30_000 } }),
+      getGetApplicationCruiseSuspenseQueryOptions(applicationId, { query: { staleTime: 30_000 } }),
     ],
   });
   const saving = useSaveTracking();
-  const updateMutation = useUpdateApplicationFormB({
-    mutation: { meta: { handlesError: true, onAccepted: saving.onAccepted } },
-  });
-  const revertToEditMutation = useRefillApplicationFormB({ mutation: { meta: { handlesError: true } } });
   const applicationQueryKey = getGetApplicationQueryKey(applicationId);
+  const updateMutation = useUpdateApplicationFormB({
+    mutation: {
+      meta: {
+        handlesError: true,
+        onAccepted: saving.onAccepted,
+      },
+    },
+  });
+  const revertToEditMutation = useRefillApplicationFormB({
+    mutation: {
+      meta: {
+        handlesError: true,
+      },
+    },
+  });
   const application = useApplicationQuery(applicationId, {
     enabled: mode === 'preview' && isInRole(currentUser, [Role.Administrator, Role.ShipOwner]),
   });

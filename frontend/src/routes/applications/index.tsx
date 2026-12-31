@@ -1,4 +1,5 @@
-import { useGetApplicationManagersSuspense } from '@/api/generated/endpoints/applications.gen';
+import { getGetApplicationManagersSuspenseQueryOptions } from '@/api/generated/endpoints/applications.gen';
+import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router';
 import { z } from 'zod';
 import { allowOnly } from '@/lib/guards';
@@ -8,8 +9,9 @@ import { ColumnDef } from '@/integrations/tanstack/table/features';
 import { MagnifyingGlassPlusIcon } from '@phosphor-icons/react';
 import { useMemo } from 'react';
 import { ManagerCell } from '@/features/cruises/components/ManagerCell';
+import { Alert } from '@/components/shared/Alert';
 import { Badge } from '@/components/shared/Badge';
-import { ButtonLink } from '@/components/shared/Button';
+import { Button, ButtonLink } from '@/components/shared/Button';
 import { Guard } from '@/components/shared/Guard';
 import { Layout } from '@/components/shared/Layout';
 import { Link } from '@/components/shared/Link';
@@ -18,7 +20,10 @@ import { Table } from '@/components/shared/table/Table';
 import { getDisplayPeriod } from '@/lib/applications/periodUtils';
 import { formatCruiseLength } from '@/features/applications/components/formA/cruisePeriodExplanation';
 import { formatDate, useNow } from '@/lib/dateUtils';
-import { useCruiseApplicationsInfiniteQuery } from '@/features/applications/hooks/useApplications';
+import {
+  cruiseApplicationsInfiniteQueryOptions,
+  useCruiseApplicationsInfiniteQuery,
+} from '@/features/applications/hooks/useApplications';
 import { ApplicationResponse, CruiseApplicationStatus } from '@/api/generated/schemas';
 import { mapPersonToText } from '@/lib/applications/PersonMappers';
 import { getPersonName } from '@/lib/applications/person';
@@ -40,11 +45,35 @@ const searchSchema = z.object({
   descending: z.boolean().default(defaultSort.descending).catch(defaultSort.descending),
 });
 
+function toApplicationsQueryParams(search: z.infer<typeof searchSchema>) {
+  return {
+    filter: {
+      number: search.number === undefined ? undefined : [search.number],
+      date: search.date === undefined ? undefined : [search.date],
+      status: search.status,
+      year: search.year,
+      cruiseManager: search.cruiseManager,
+    },
+    sort: { sortBy: search.sortBy, descending: search.descending },
+  };
+}
+
 export const Route = createFileRoute('/applications/')({
   component: ApplicationsPage,
   beforeLoad: allowOnly.withRoles(Role.Administrator, Role.ShipOwner, Role.CruiseManager, Role.ShipCrew),
   validateSearch: searchSchema,
   search: { middlewares: [stripSearchParams(defaultSort)] },
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) => {
+    const { filter, sort } = toApplicationsQueryParams(deps);
+    void context.queryClient.infiniteQuery(cruiseApplicationsInfiniteQueryOptions(filter, sort)).catch(() => {});
+    void context.queryClient
+      .query({
+        ...getGetApplicationManagersSuspenseQueryOptions(),
+        staleTime: 30_000,
+      })
+      .catch(() => {});
+  },
 });
 
 const statusFilterOptions = CruiseApplicationStatus.options;
@@ -53,15 +82,10 @@ const EARLIEST_APPLICATION_YEAR = 2024;
 const YEAR_FILTER_OPTIONS_AHEAD = 3;
 
 function ApplicationsPage() {
-  const { sortBy, descending, ...filters } = Route.useSearch();
+  const search = Route.useSearch();
+  const { sortBy, descending } = search;
   const navigate = Route.useNavigate();
-  const filter = {
-    number: filters.number === undefined ? undefined : [filters.number],
-    date: filters.date === undefined ? undefined : [filters.date],
-    status: filters.status,
-    year: filters.year,
-    cruiseManager: filters.cruiseManager,
-  };
+  const { filter, sort } = toApplicationsQueryParams(search);
   const columnFilters: ColumnFiltersState = Object.entries({
     ...filter,
     number: filter.number?.map(String),
@@ -70,7 +94,7 @@ function ApplicationsPage() {
     .filter(([, value]) => value)
     .map(([id, value]) => ({ id, value }));
   const sorting = [{ id: sortBy, desc: descending }];
-  const applicationsQuery = useCruiseApplicationsInfiniteQuery(filter, { sortBy, descending });
+  const applicationsQuery = useCruiseApplicationsInfiniteQuery(filter, sort);
   const applications = useMemo(
     () => applicationsQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [applicationsQuery.data]
@@ -80,9 +104,13 @@ function ApplicationsPage() {
     { length: currentYear + YEAR_FILTER_OPTIONS_AHEAD - EARLIEST_APPLICATION_YEAR + 1 },
     (_, index) => (EARLIEST_APPLICATION_YEAR + index).toString()
   );
-  const cruiseManagersQuery = useGetApplicationManagersSuspense();
-  const cruiseManagerFilterOptions = cruiseManagersQuery.data.map((manager) => manager.id);
-  const managerLabels = new Map(cruiseManagersQuery.data.map((manager) => [manager.id, mapPersonToText(manager)]));
+  const cruiseManagersQuery = useQuery({
+    ...getGetApplicationManagersSuspenseQueryOptions(),
+    staleTime: 30_000,
+  });
+  const managers = cruiseManagersQuery.data ?? [];
+  const cruiseManagerFilterOptions = managers.map((manager) => manager.id);
+  const managerLabels = new Map(managers.map((manager) => [manager.id, mapPersonToText(manager)]));
 
   const columns: ColumnDef<ApplicationResponse>[] = [
     {
@@ -168,7 +196,8 @@ function ApplicationsPage() {
       enableSorting: false,
       meta: {
         filterOptions: cruiseManagerFilterOptions,
-        getFilterOptionLabel: (value) => managerLabels.get(value) ?? value,
+        getFilterOptionLabel: (value) =>
+          managerLabels.get(value) ?? (cruiseManagersQuery.isPending ? 'Wczytywanie...' : 'Nieznany kierownik'),
       },
       size: 120,
     },
@@ -313,6 +342,23 @@ function ApplicationsPage() {
   return (
     <>
       <Layout title="Zgłoszenia" variant="wide">
+        {cruiseManagersQuery.isError && (
+          <div className="mb-4">
+            <Alert variant="danger">
+              <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+                <span>Nie udało się wczytać listy kierowników do filtrowania.</span>
+                <Button
+                  size="sm"
+                  variant="dangerOutline"
+                  disabled={cruiseManagersQuery.isFetching}
+                  onClick={() => void cruiseManagersQuery.refetch()}
+                >
+                  Spróbuj ponownie
+                </Button>
+              </div>
+            </Alert>
+          </div>
+        )}
         <Table
           data={applications}
           virtualized

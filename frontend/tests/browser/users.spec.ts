@@ -246,6 +246,34 @@ test('the last administrator cannot be deleted alone or in a group', async ({ pa
   expect(requests.bodies(`DELETE /users/${deputy.id}`)).toHaveLength(0);
 });
 
+test('a profile put back after a failed role change is saved again', async ({ page, network, requests }) => {
+  network.use(
+    getGetUsersMockHandler([cruiseManager({ roles: ['Guest'] })]),
+    getUpdateUserMockHandler(),
+    getReplaceUserRoleMockHandler(fail(503))
+  );
+  await page.goto('/user-management');
+  await page.getByRole('button', { name: 'Edytuj', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edytuj użytkownika' });
+  const save = dialog.getByRole('button', { name: 'Zapisz', exact: true });
+  await dialog.getByLabel('Imię', { exact: true }).fill('Mistake');
+  await dialog.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'Kierownik' }).click();
+  await save.click();
+  await dialog.getByRole('alert').getByRole('button', { name: 'Zamknij' }).click();
+
+  await dialog.getByLabel('Imię', { exact: true }).fill(deputy.firstName);
+  await dialog.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'Gość' }).click();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  const profile = { email: deputy.email, lastName: deputy.lastName };
+  expect(requests.bodies(`PATCH /users/${deputy.id}`)).toEqual([
+    { ...profile, firstName: 'Mistake' },
+    { ...profile, firstName: deputy.firstName },
+  ]);
+});
+
 test('a group deletion deletes every selected user and reports the ones that failed', async ({
   page,
   network,
@@ -271,6 +299,46 @@ test('a group deletion deletes every selected user and reports the ones that fai
   await expect(page.getByRole('row').filter({ hasText: outsider.email })).toBeVisible();
   expect(requests.bodies(`DELETE /users/${deputy.id}`)).toHaveLength(1);
   expect(requests.bodies(`DELETE /users/${outsider.id}`)).toHaveLength(1);
+});
+
+test('a group acceptance cannot be repeated until every request and the user list refresh finish', async ({
+  page,
+  network,
+  requests,
+}) => {
+  const users = [cruiseManager({ accepted: false }), cruiseManager({ ...outsider, accepted: false })];
+  const accepted = Promise.withResolvers<void>();
+  const refreshed = Promise.withResolvers<void>();
+  network.use(
+    getGetUsersMockHandler(users),
+    getAcceptUserMockHandler(async ({ params }) => {
+      if (params.userId === deputy.id) await accepted.promise;
+      network.use(
+        getGetUsersMockHandler(() => refreshed.promise.then(() => users.map((user) => ({ ...user, accepted: true }))))
+      );
+    })
+  );
+  await page.goto('/user-management');
+  await selectAll(page);
+  await page.getByRole('button', { name: 'Akcje Grupowe' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Akcje grupowe' });
+  const expectDisabledActions = async () => {
+    for (const button of await dialog.getByRole('button', { name: /zaznaczonych użytkowników/ }).all())
+      await expect(button).toBeDisabled();
+  };
+  const lastAccepted = page.waitForResponse((response) => response.url().endsWith(`/users/${outsider.id}/acceptance`));
+  await dialog.getByRole('button', { name: 'Akceptuj zaznaczonych użytkowników' }).click();
+  await (await lastAccepted).finished();
+  // The button used to come back right after the last request, so give it time to.
+  await page.waitForTimeout(300);
+  await expectDisabledActions();
+  const refetch = page.waitForRequest((request) => request.method() === 'GET' && request.url().endsWith('/api/users'));
+  accepted.resolve();
+  await refetch;
+  await expectDisabledActions();
+  refreshed.resolve();
+  await expect(dialog).toBeHidden();
+  for (const user of users) expect(requests.bodies(`PUT /users/${user.id}/acceptance`)).toHaveLength(1);
 });
 
 test('a group deactivation names the affected user and sends requests only for accepted users', async ({

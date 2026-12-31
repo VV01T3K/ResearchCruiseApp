@@ -1,4 +1,5 @@
 import { TrashIcon, UserCheckIcon, UserMinusIcon, WarningIcon } from '@phosphor-icons/react';
+import { useQueryClient } from '@tanstack/react-query';
 import React from 'react';
 
 import { Alert } from '@/components/shared/Alert';
@@ -10,6 +11,7 @@ import { plural } from '@/lib/plural';
 import type { UserResponse } from '@/api/generated/schemas';
 import { useAcceptUser, useDeactivateUser, useDeleteUser } from '@/api/generated/endpoints/users.gen';
 import { getProblemDetail } from '@/api/errors';
+import { refreshQueries } from '@/integrations/tanstack/query/root-provider';
 import { AssignmentsWarning, findActiveAssignments, type UserAssignments } from './AssignmentsWarning';
 
 type Props = {
@@ -21,24 +23,29 @@ type Props = {
   close: () => void;
 };
 export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUsers, close }: Props) {
+  const queryClient = useQueryClient();
   const currentUser = useCurrentUser();
   const includesOwnAccount = selectedUsers.some((user) => user.id === currentUser?.id);
   const [deletionConfirmed, setDeletionConfirmed] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | undefined>(undefined);
   const [assignmentWarning, setAssignmentWarning] = React.useState<UserAssignments[] | null>();
+  const [isSaving, setIsSaving] = React.useState(false);
 
   const deleteUserMutation = useDeleteUser({
     mutation: {
+      meta: { invalidates: false },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas usuwania użytkownika')),
     },
   });
   const acceptUserMutation = useAcceptUser({
     mutation: {
+      meta: { invalidates: false },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas akceptacji użytkownika')),
     },
   });
   const unAcceptUserMutation = useDeactivateUser({
     mutation: {
+      meta: { invalidates: false },
       onError: (error) =>
         setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas cofania akceptacji użytkownika')),
     },
@@ -62,9 +69,14 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
       }
     }
 
+    setIsSaving(true);
     const promises = selectedUsers.map((user) => deleteUserMutation.mutateAsync({ userId: user.id }));
     const results = await Promise.allSettled(promises);
     const failedCount = results.filter((result) => result.status === 'rejected').length;
+
+    if (failedCount < selectedUsers.length) {
+      await refreshQueries(queryClient, includesOwnAccount);
+    }
 
     if (failedCount === 0) {
       toast.success('Pomyślnie usunięto wszystkich wybranych użytkowników');
@@ -85,9 +97,17 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
       return;
     }
 
+    setIsSaving(true);
     const promises = usersToAccept.map((user) => acceptUserMutation.mutateAsync({ userId: user.id }));
     const results = await Promise.allSettled(promises);
     const failedCount = results.filter((result) => result.status === 'rejected').length;
+
+    if (failedCount < usersToAccept.length) {
+      await refreshQueries(
+        queryClient,
+        usersToAccept.some((user) => user.id === currentUser?.id)
+      );
+    }
 
     if (failedCount === 0) {
       toast.success('Pomyślnie zaakceptowano wszystkich wybranych użytkowników');
@@ -106,10 +126,12 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
       return;
     }
 
+    setIsSaving(true);
     if (assignmentWarning === undefined) {
       const items = await findActiveAssignments(usersToUnAccept);
       if (items?.length !== 0) {
         setAssignmentWarning(items);
+        setIsSaving(false);
         return;
       }
     }
@@ -117,6 +139,10 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
     const promises = usersToUnAccept.map((user) => unAcceptUserMutation.mutateAsync({ userId: user.id }));
     const results = await Promise.allSettled(promises);
     const failedCount = results.filter((result) => result.status === 'rejected').length;
+
+    if (failedCount < usersToUnAccept.length) {
+      await refreshQueries(queryClient, includesOwnAccount);
+    }
 
     if (failedCount === 0) {
       toast.success('Pomyślnie usunięto akceptację wszystkich wybranych użytkowników');
@@ -143,7 +169,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
           type="button"
           variant={deletionConfirmed ? 'dangerOutline' : 'danger'}
           className="w-full"
-          disabled={deleteUserMutation.isPending || !!submitError || includesOwnAccount}
+          disabled={isSaving || !!submitError || includesOwnAccount}
           onClick={() => void handleDeleteSelectedUsers()}
         >
           {deletionConfirmed ? (
@@ -167,7 +193,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
         <Button
           variant="success"
           className="mt-4 w-full"
-          disabled={acceptUserMutation.isPending || !!submitError}
+          disabled={isSaving || !!submitError}
           onClick={() => void handleAcceptSelectedUsers()}
         >
           <div className="flex items-center gap-4">
@@ -183,7 +209,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
         <Button
           variant="danger"
           className="mt-4 w-full"
-          disabled={unAcceptUserMutation.isPending || !!submitError || includesOwnAccount}
+          disabled={isSaving || !!submitError || includesOwnAccount}
           onClick={() => void handleUnAcceptSelectedUsers()}
         >
           {assignmentWarning !== undefined ? (
