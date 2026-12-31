@@ -52,7 +52,7 @@ export function Toaster() {
       <Toast.Portal>
         <Toast.Viewport
           aria-label="Powiadomienia"
-          className="fixed top-4 right-4 z-[1000] flex w-[350px] flex-col items-end"
+          className="fixed top-[calc(var(--header-height)+1rem)] right-4 z-[1000] flex w-[350px] flex-col items-end [clip-path:inset(-1rem_-100vw_-100vh)]"
         >
           <ToastList />
         </Toast.Viewport>
