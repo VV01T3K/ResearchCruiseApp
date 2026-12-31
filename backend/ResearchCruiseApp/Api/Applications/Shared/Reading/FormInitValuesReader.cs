@@ -1,6 +1,5 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 using ResearchCruiseApp.Api.Applications.Shared;
 using ResearchCruiseApp.Domain;
 using ResearchCruiseApp.Domain.Entities;
@@ -15,8 +14,7 @@ internal class FormInitValuesReader(
     ApplicationDbContext dbContext,
     CurrentUserService currentUserService,
     UserPermissionVerifier userPermissionVerifier,
-    GlobalizationService globalizationService,
-    IMemoryCache memoryCache
+    GlobalizationService globalizationService
 )
 {
     public async Task<FormAOptions> CreateFormA(
@@ -144,16 +142,14 @@ internal class FormInitValuesReader(
     public async Task<FormBOptions> CreateFormB(CancellationToken cancellationToken) =>
         new()
         {
-            ShipEquipments = await GetCatalog(
-                dbContext
-                    .ShipEquipments.Where(equipment => equipment.IsActive)
-                    .Select(equipment => new ShipEquipmentOption
-                    {
-                        Id = equipment.Id,
-                        Name = equipment.Name,
-                    }),
-                cancellationToken
-            ),
+            ShipEquipments = await dbContext
+                .ShipEquipments.Where(equipment => equipment.IsActive)
+                .Select(equipment => new ShipEquipmentOption
+                {
+                    Id = equipment.Id,
+                    Name = equipment.Name,
+                })
+                .ToListAsync(cancellationToken),
         };
 
     private async Task<FormAOptions> CreatePublicFormA(CancellationToken cancellationToken) =>
@@ -170,38 +166,21 @@ internal class FormInitValuesReader(
             ],
             ShipUsages = FormAValuesConstants.ShipUsages,
             StandardSpubTasks = FormAValuesConstants.StandardSpubTasks,
-            ResearchAreas = await GetCatalog(
-                dbContext
-                    .ResearchAreas.Where(area => area.IsActive)
-                    .Select(area => new ResearchAreaOption(area.Id, area.Name)),
-                cancellationToken
-            ),
+            ResearchAreas = await dbContext
+                .ResearchAreas.Where(area => area.IsActive)
+                .Select(area => new ResearchAreaOption(area.Id, area.Name))
+                .ToListAsync(cancellationToken),
             CruiseGoals = FormAValuesConstants.CruiseGoals,
-            UgUnits = await GetCatalog(
-                dbContext
-                    .UgUnits.Where(unit => unit.IsActive)
-                    .Select(unit => new UgUnitOption { Id = unit.Id, Name = unit.Name }),
-                cancellationToken
-            ),
+            UgUnits = await dbContext
+                .UgUnits.Where(unit => unit.IsActive)
+                .Select(unit => new UgUnitOption { Id = unit.Id, Name = unit.Name })
+                .ToListAsync(cancellationToken),
             HistoricalResearchTasks = [],
             HistoricalContracts = [],
             HistoricalGuestInstitutions = [],
             HistoricalSpubTasks = [],
             HistoricalPublications = [],
         };
-
-    private async Task<List<T>> GetCatalog<T>(
-        IQueryable<T> options,
-        CancellationToken cancellationToken
-    )
-    {
-        var cached = await memoryCache.GetOrCreateAsync(typeof(T), entry =>
-        {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15);
-            return options.ToListAsync(cancellationToken);
-        });
-        return [.. cached!];
-    }
 
     private async Task<List<CruiseApplication>> GetApplicationsForCurrentUser(
         CancellationToken cancellationToken

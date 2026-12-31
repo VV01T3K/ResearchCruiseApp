@@ -47,7 +47,6 @@ public static class DependencyInjection
         );
 
         services.AddHttpContextAccessor();
-        services.AddMemoryCache();
 
         services
             .AddScoped<FileInspector>()
