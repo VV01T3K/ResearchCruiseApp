@@ -248,7 +248,23 @@ public sealed class ContractScanHttpTests(SqlFixture fixture) : IAsyncLifetime
         }
         await app.InDatabase(async db =>
         {
-            Assert.True(await db.Contracts.CountAsync(ct) > 2);
+            var stored = await db.Contracts.Include(row => row.Files).ToListAsync(ct);
+            Assert.Equal(2, stored.Count);
+            var formA = await db.FormsA.FirstAsync(ct);
+            foreach (var row in stored)
+            {
+                var copy = ApplicationMappings.ToContract(Contract());
+                copy.Files.AddRange(
+                    row.Files.Select(file => new ContractFile
+                    {
+                        FileName = file.FileName,
+                        FileContent = file.FileContent,
+                    })
+                );
+                formA.FormAContracts.Add(new FormAContract { Contract = copy });
+            }
+            await db.SaveChangesAsync(ct);
+            Assert.Equal(4, await db.Contracts.CountAsync(ct));
             var sizes = db.ContractFiles.Select(file => file.FileContent!.Length);
             Assert.Single(await sizes.Distinct().ToListAsync(ct));
         });
