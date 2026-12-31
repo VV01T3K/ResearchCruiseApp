@@ -20,9 +20,8 @@ import {
   formADefaultValues,
   getFormASubmissionSchema,
 } from '@/features/applications/schemas/formA.schema';
-import { formAQueryOptions } from '@/features/applications/hooks/useApplicationFormQueries';
+import { formAContextQueryOptions, formAQueryOptions } from '@/features/applications/hooks/useApplicationFormQueries';
 import {
-  getGetApplicationFormAContextSuspenseQueryOptions,
   getGetApplicationSuspenseQueryOptions,
   useUpdateApplicationFormA,
 } from '@/api/generated/endpoints/applications.gen';
@@ -44,14 +43,7 @@ export const Route = createFileRoute('/applications/$applicationId/formA')({
     mode: z.optional(z.enum(['edit', 'view'])),
   }),
   loader: ({ context, params }) => {
-    void context.queryClient
-      .query(
-        getGetApplicationFormAContextSuspenseQueryOptions(
-          { applicationId: params.applicationId },
-          { query: { staleTime: 30_000 } }
-        )
-      )
-      .catch(() => {});
+    void context.queryClient.query(formAContextQueryOptions(params.applicationId)).catch(() => {});
     void context.queryClient.query(formAQueryOptions(params.applicationId)).catch(() => {});
     void context.queryClient
       .query(getGetApplicationSuspenseQueryOptions(params.applicationId, { query: { staleTime: 30_000 } }))
@@ -66,7 +58,7 @@ function FormAPage() {
   const currentUser = useCurrentUser()!;
   const [initialStateQuery, formA, { data: application }] = useSuspenseQueries({
     queries: [
-      getGetApplicationFormAContextSuspenseQueryOptions({ applicationId }, { query: { staleTime: 30_000 } }),
+      formAContextQueryOptions(applicationId),
       formAQueryOptions(applicationId),
       getGetApplicationSuspenseQueryOptions(applicationId, { query: { staleTime: 30_000 } }),
     ],

@@ -44,7 +44,7 @@ public sealed class CruiseNumberTests(SqlFixture fixture) : IAsyncLifetime
             ct
         );
         var options = await client.GetFromJsonAsync<FormAOptions>(
-            "/applications/form-a/options",
+            "/applications/form-a/context",
             ct
         );
 

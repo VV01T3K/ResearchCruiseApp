@@ -799,7 +799,7 @@ export const getGetApplicationFormAContextUrl = (params?: GetApplicationFormACon
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/applications/form-a/options?${stringifiedParams}` : `/applications/form-a/options`
+  return stringifiedParams.length > 0 ? `/applications/form-a/context?${stringifiedParams}` : `/applications/form-a/context`
 }
 
 /**
@@ -822,7 +822,7 @@ export const getApplicationFormAContext = async (params?: GetApplicationFormACon
 
 export const getGetApplicationFormAContextQueryKey = (params?: GetApplicationFormAContextParams,) => {
     const queryKey = [
-    'applications','form-a','options', ...(params ? [params] : [])
+    'applications','form-a','context', ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getApplicationFormAContext>>, ErrorType<ProblemDetails>>;
     }
