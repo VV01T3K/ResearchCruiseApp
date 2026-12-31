@@ -14,21 +14,27 @@ import { SPUBTasksSection } from '@/features/applications/components/formA/SPUBT
 import { SupervisorInfoSection } from '@/features/applications/components/formA/SupervisorInfoSection';
 import { FormAOptions } from '@/api/generated/schemas';
 import { formADefaultValues } from '@/features/applications/schemas/formA.schema';
+import { getPersonName } from '@/lib/applications/person';
 
 type Props = {
+  number: string;
   formInitValues: FormAOptions;
   handleAcceptForm: () => void;
   handleDenyForm: () => void;
 };
 
-export function SupervisorView({ formInitValues, handleAcceptForm, handleDenyForm }: Props) {
-  useTypedAppFormContext({ defaultValues: formADefaultValues });
+export function SupervisorView({ number, formInitValues, handleAcceptForm, handleDenyForm }: Props) {
+  const form = useTypedAppFormContext({ defaultValues: formADefaultValues });
+  const manager = formInitValues.cruiseManagers.find((x) => x.id === form.state.values.cruiseManagerId);
   const context = {
     initValues: formInitValues,
     isReadonly: true,
   };
   return (
-    <Layout title="Formularz A">
+    <Layout
+      title="Formularz A"
+      description={`Zgłoszenie nr ${number}, kierownik rejsu: ${getPersonName(manager)}. Przeczytaj zgłoszenie, a następnie zaakceptuj je lub odrzuć przyciskami na dole strony.`}
+    >
       <div className="space-y-8">
         <CruiseManagerInfoSection context={context} />
         <CruiseLengthSection context={context} />

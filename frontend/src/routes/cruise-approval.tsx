@@ -74,6 +74,7 @@ function SupervisorViewPage() {
   return (
     <form.AppForm>
       <SupervisorView
+        number={number}
         formInitValues={supervisorReview.data.initValues}
         handleAcceptForm={() => openConfirmation(true)}
         handleDenyForm={() => openConfirmation(false)}

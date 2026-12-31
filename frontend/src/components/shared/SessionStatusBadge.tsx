@@ -54,7 +54,7 @@ export function SessionStatusBadge({ refreshTokenExpirationDate, onRefresh }: Pr
       }`}
     >
       <ClockIcon className="h-4 w-4" />
-      <span className="font-mono">{formatTimeRemaining(remainingMs)}</span>
+      <span className="tabular-nums [font-kerning:none]">{formatTimeRemaining(remainingMs)}</span>
       <button
         title="Odśwież sesję"
         onClick={() => void handleRefresh()}
