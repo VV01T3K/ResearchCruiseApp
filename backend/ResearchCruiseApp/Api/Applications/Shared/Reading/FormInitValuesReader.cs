@@ -19,6 +19,7 @@ internal class FormInitValuesReader(
 {
     public async Task<FormAOptions> CreateFormA(
         Guid? applicationId,
+        bool withScans,
         CancellationToken cancellationToken
     )
     {
@@ -92,6 +93,7 @@ internal class FormInitValuesReader(
             .ToList();
         result.HistoricalContracts = await CreateHistoricalContracts(
             applications,
+            withScans,
             cancellationToken
         );
         result.HistoricalGuestInstitutions = applications
@@ -213,6 +215,7 @@ internal class FormInitValuesReader(
 
     private async Task<List<ContractFields>> CreateHistoricalContracts(
         IEnumerable<CruiseApplication> applications,
+        bool withScans,
         CancellationToken cancellationToken
     )
     {
@@ -242,7 +245,7 @@ internal class FormInitValuesReader(
             file => $"{file.SameContentAs}:{file.FileName}"
         );
 
-        return used.DistinctBy(contract =>
+        var distinct = used.DistinctBy(contract =>
                 (
                     contract.Category,
                     contract.InstitutionName,
@@ -252,8 +255,20 @@ internal class FormInitValuesReader(
                     string.Join('\n', scans[contract.Id].Order())
                 )
             )
-            .Select(contracts.CreateWithoutScans)
             .ToList();
+        if (!withScans)
+            return distinct.ConvertAll(contracts.CreateWithoutScans);
+
+        var distinctIds = distinct.ConvertAll(contract => contract.Id);
+        var stored = await dbContext
+            .Contracts.AsNoTracking()
+            .Include(contract => contract.Files)
+            .Where(contract => distinctIds.Contains(contract.Id))
+            .ToListAsync(cancellationToken);
+        var result = new List<ContractFields>(stored.Count);
+        foreach (var contract in stored)
+            result.Add(await contracts.Create(contract));
+        return result;
     }
 
     private async Task<List<PublicationFields>> GetHistoricalPublications(

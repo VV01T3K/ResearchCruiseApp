@@ -270,7 +270,7 @@ public sealed class ContractScanHttpTests(SqlFixture fixture) : IAsyncLifetime
         });
 
         var context = await client.GetFromJsonAsync<FormAOptions>(
-            "/applications/form-a/context",
+            "/applications/form-a/options",
             ct
         );
 
@@ -285,6 +285,17 @@ public sealed class ContractScanHttpTests(SqlFixture fixture) : IAsyncLifetime
             contents.Add(Assert.Single(scans!).Content);
         }
         Assert.Equal([first.Content, sameSize.Content], contents.Order(StringComparer.Ordinal));
+
+        var forOldPages = await client.GetFromJsonAsync<FormAOptions>(
+            "/applications/form-a/context",
+            ct
+        );
+        Assert.Equal(
+            [first.Content, sameSize.Content],
+            forOldPages!
+                .HistoricalContracts.Select(contract => Assert.Single(contract.Scans).Content)
+                .Order(StringComparer.Ordinal)
+        );
     }
 
     private static ContractFields Contract(params FileContent[] scans) =>
