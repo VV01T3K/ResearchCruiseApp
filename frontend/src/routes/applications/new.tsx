@@ -92,7 +92,7 @@ function NewCruiseApplicationPage() {
       navigateToFirstError({ toast: true });
     },
   });
-  const leaveAfterSave = useLeaveAfterSave(form);
+  const leaveAfterSave = useLeaveAfterSave(form, saving);
 
   const context = {
     form,

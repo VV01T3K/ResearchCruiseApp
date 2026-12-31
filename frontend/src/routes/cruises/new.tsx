@@ -91,7 +91,7 @@ function NewCruisePage() {
       }
     },
   });
-  const leaveAfterSave = useLeaveAfterSave(form);
+  const leaveAfterSave = useLeaveAfterSave(form, saving);
 
   const buttons = (
     <>

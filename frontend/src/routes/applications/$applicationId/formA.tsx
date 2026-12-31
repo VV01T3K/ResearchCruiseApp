@@ -102,7 +102,7 @@ function FormAPage() {
       navigateToFirstError({ toast: true });
     },
   });
-  const leaveAfterSave = useLeaveAfterSave(form);
+  const leaveAfterSave = useLeaveAfterSave(form, saving);
   const formYear = useSelector(form.store, (state) => state.values.year);
   if (formYear !== selectedYear) setSelectedYear(formYear);
 

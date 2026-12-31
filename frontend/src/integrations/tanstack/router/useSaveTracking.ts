@@ -1,7 +1,7 @@
 import { evaluate } from '@tanstack/react-form';
 import { useRef } from 'react';
 
-/** Tracks a save so the unsaved-changes guard lets the user leave once the server has accepted it, while the refetch still runs. */
+/** Remembers the last save the server accepted, so the unsaved-changes guard lets the user leave until the next edit. */
 export function useSaveTracking() {
   const saving = useRef<{ values: unknown; accepted: boolean }>(undefined);
   return {
@@ -9,7 +9,10 @@ export function useSaveTracking() {
       saving.current = { values, accepted: false };
     },
     finish: () => {
-      saving.current = undefined;
+      if (!saving.current?.accepted) saving.current = undefined;
+    },
+    markSaved: (values: unknown) => {
+      saving.current = { values, accepted: true };
     },
     onAccepted: () => {
       if (saving.current) saving.current.accepted = true;
