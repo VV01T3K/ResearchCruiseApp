@@ -687,3 +687,44 @@ test('form C marks the permission scan as required and moves an earlier end date
       }),
     ]);
 });
+
+for (const [label, path, heading] of [
+  ['form A', `/applications/${applicationId}/formA`, 'Formularz A'],
+  ['form B', `/applications/${applicationId}/formB`, 'Formularz B'],
+  ['form C', `/applications/${applicationId}/formC`, 'Formularz C'],
+] as const) {
+  test(`${label} mounts its print snapshot and prints on click`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    await page.addInitScript(() => {
+      const originalAppendChild = Reflect.get(Node.prototype, 'appendChild') as <T extends Node>(node: T) => T;
+      (window as unknown as { __printed?: string[] }).__printed = [];
+      Node.prototype.appendChild = function <T extends Node>(node: T): T {
+        const result = Reflect.apply(originalAppendChild, this, [node]) as T;
+        if (node instanceof HTMLIFrameElement && node.contentWindow) {
+          node.contentWindow.print = () => {
+            (window as unknown as { __printed: string[] }).__printed.push(
+              node.contentDocument?.body?.textContent ?? ''
+            );
+          };
+        }
+        return result;
+      };
+    });
+
+    await page.goto(path);
+    await page.getByRole('button', { name: 'Wydrukuj' }).click();
+
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __printed: string[] }).__printed))
+      .toEqual([expect.stringContaining(heading)]);
+
+    await page.emulateMedia({ media: 'print' });
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    // The page's own title and the one of the printed document.
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toHaveCount(2);
+    expect(errors).toEqual([]);
+  });
+}

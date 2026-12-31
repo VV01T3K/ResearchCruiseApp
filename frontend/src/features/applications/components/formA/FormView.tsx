@@ -1,8 +1,7 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
 import { useIsFetching } from '@tanstack/react-query';
 import { contractScansFilter } from '@/features/applications/hooks/useHistoricalContracts';
-import { useRef } from 'react';
-import { useReactToPrint } from 'react-to-print';
+import { usePrintSnapshot } from '@/features/applications/hooks/usePrintSnapshot';
 
 import { ActionsSection } from '@/features/applications/components/formA/ActionsSection';
 import { ContractsSection } from '@/features/applications/components/formA/ContractsSection';
@@ -30,9 +29,7 @@ type Props = {
 export function FormView({ context }: Props) {
   const form = useTypedAppFormContext({ defaultValues: formADefaultValues });
   const isLoadingScans = useIsFetching(contractScansFilter) > 0;
-  const componentRef = useRef(null);
-
-  const handlePrint = useReactToPrint({ contentRef: componentRef });
+  const { contentRef, printValues, handlePrint } = usePrintSnapshot(form);
 
   return (
     <>
@@ -64,9 +61,7 @@ export function FormView({ context }: Props) {
           context={context}
         />
       </form>
-      <form.Subscribe selector={(state) => state.values}>
-        {(values) => <PrintTemplate ref={componentRef} context={context} values={values} />}
-      </form.Subscribe>
+      {printValues && <PrintTemplate ref={contentRef} context={context} values={printValues} />}
     </>
   );
 }

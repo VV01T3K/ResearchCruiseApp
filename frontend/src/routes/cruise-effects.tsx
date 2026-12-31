@@ -8,7 +8,10 @@ import { Layout } from '@/components/shared/Layout';
 import { Link } from '@/components/shared/Link';
 import { Table } from '@/components/shared/table/Table';
 import { ReadonlyResearchTaskDetails } from '@/features/applications/components/research-tasks/ResearchTaskDetails';
-import { useGetCurrentUserCruiseEffectsSuspense } from '@/api/generated/endpoints/users.gen';
+import {
+  getGetCurrentUserCruiseEffectsSuspenseQueryOptions,
+  useGetCurrentUserCruiseEffectsSuspense,
+} from '@/api/generated/endpoints/users.gen';
 import { getTaskName } from '@/features/applications/schemas/types/ResearchTaskValues';
 import type { CruiseEffectsResponse } from '@/api/generated/schemas';
 import { mapResearchTaskToValues } from '@/features/applications/schemas/formA.schema';
@@ -16,6 +19,9 @@ import { mapResearchTaskToValues } from '@/features/applications/schemas/formA.s
 export const Route = createFileRoute('/cruise-effects')({
   component: CruiseEffectsPage,
   beforeLoad: allowOnly.withRoles(Role.Administrator, Role.ShipOwner, Role.CruiseManager, Role.ShipCrew),
+  loader: ({ context }) =>
+    context.queryClient.query({ ...getGetCurrentUserCruiseEffectsSuspenseQueryOptions(), staleTime: 'static' }),
+  preloadStaleTime: 0,
 });
 
 function mapEffectsToValues({ items, skippedCount }: CruiseEffectsResponse) {
@@ -26,7 +32,9 @@ function mapEffectsToValues({ items, skippedCount }: CruiseEffectsResponse) {
 }
 
 function CruiseEffectsPage() {
-  const effectsQuery = useGetCurrentUserCruiseEffectsSuspense({ query: { select: mapEffectsToValues } });
+  const effectsQuery = useGetCurrentUserCruiseEffectsSuspense({
+    query: { select: mapEffectsToValues, staleTime: 30_000 },
+  });
 
   const columns: ColumnDef<ReturnType<typeof mapEffectsToValues>['items'][number]>[] = [
     {

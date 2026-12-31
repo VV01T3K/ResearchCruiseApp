@@ -1,4 +1,16 @@
-import * as Sentry from '@sentry/react';
+import {
+  addBreadcrumb,
+  captureMessage,
+  getIsolationScope,
+  getReplay,
+  init,
+  replayIntegration,
+  setAttributes,
+  setTag,
+  setTags,
+  setUser,
+  tanstackRouterBrowserTracingIntegration,
+} from '@sentry/react';
 import type { RegisteredRouter } from '@tanstack/react-router';
 
 import config from '@/config';
@@ -16,7 +28,7 @@ function hasSensitiveUrl(url: string): boolean {
 let replayOffReason: string | undefined;
 
 function replayTags(): Record<string, string | undefined> {
-  const replay = Sentry.getReplay();
+  const replay = getReplay();
   if (replay?.getReplayId()) return { 'replay.mode': replay.getRecordingMode() };
   return { 'replay.mode': 'off', 'replay.off_reason': replayOffReason };
 }
@@ -29,7 +41,7 @@ export function initializeSentry(router: RegisteredRouter): void {
   const recordReplay = validReplayRate && !hasSensitiveUrl(window.location.href);
   if (!recordReplay) replayOffReason = validReplayRate ? 'sensitive_page_load' : 'sample_rate';
 
-  Sentry.init({
+  init({
     dsn: config.sentryDsn,
     // Sentry calls this option `tunnel`: events go to our own nginx proxy instead of the DSN host.
     tunnel: config.sentryProxy || undefined,
@@ -48,12 +60,12 @@ export function initializeSentry(router: RegisteredRouter): void {
           });
         },
       },
-      Sentry.tanstackRouterBrowserTracingIntegration(router, {
+      tanstackRouterBrowserTracingIntegration(router, {
         shouldCreateSpanForRequest: (url) => url !== `${config.apiUrl}/health`,
       }),
       ...(recordReplay
         ? [
-            Sentry.replayIntegration({
+            replayIntegration({
               maskAllText: false,
               maskAllInputs: false,
               blockAllMedia: false,
@@ -78,14 +90,14 @@ function pauseReplayOnSensitiveUrls(router: RegisteredRouter): void {
   const resume = async () => {
     const stop = stopping;
     await stop;
-    const replay = Sentry.getReplay();
+    const replay = getReplay();
     if (stop !== stopping || !replay || !pausedMode || hasSensitiveUrl(window.location.href)) return;
     if (pausedMode === 'session') replay.start();
     else replay.startBuffering();
     pausedMode = undefined;
   };
   const sync = (url: string) => {
-    const replay = Sentry.getReplay();
+    const replay = getReplay();
     if (!replay) return;
     if (hasSensitiveUrl(url)) {
       if (pausedMode) return;
@@ -104,19 +116,19 @@ function pauseReplayOnSensitiveUrls(router: RegisteredRouter): void {
 export function setSentryUser(user: UserResponse | undefined): void {
   if (!user) {
     closeFeedback();
-    Sentry.setUser(null);
-    Sentry.setTag('user.roles', undefined);
-    Sentry.setTag('user.multiple_roles', undefined);
-    Sentry.getIsolationScope().removeAttribute('user.roles').removeAttribute('user.multiple_roles');
+    setUser(null);
+    setTag('user.roles', undefined);
+    setTag('user.multiple_roles', undefined);
+    getIsolationScope().removeAttribute('user.roles').removeAttribute('user.multiple_roles');
     return;
   }
 
   const roles = user.roles ?? [];
   // Flags the anomaly where a user unexpectedly holds more than one role.
   const roleTags = { 'user.roles': roles.join(','), 'user.multiple_roles': roles.length > 1 };
-  Sentry.setUser({ id: String(user.id), roles });
-  Sentry.setTags(roleTags);
-  Sentry.setAttributes(roleTags);
+  setUser({ id: String(user.id), roles });
+  setTags(roleTags);
+  setAttributes(roleTags);
 }
 
 const reportedUnreadableValues = new Set<string>();
@@ -126,7 +138,7 @@ export function reportUnreadableValue(field: string): void {
   const key = `${window.location.pathname} ${field}`;
   if (reportedUnreadableValues.has(key)) return;
   reportedUnreadableValues.add(key);
-  Sentry.captureMessage('Unreadable stored form value', { level: 'warning', tags: { form_field: field } });
+  captureMessage('Unreadable stored form value', { level: 'warning', tags: { form_field: field } });
 }
 
 export function trackFormSubmit(
@@ -134,5 +146,5 @@ export function trackFormSubmit(
   outcome: 'valid' | 'invalid',
   formState: { fieldMeta: Partial<Record<string, FieldMeta>> }
 ): void {
-  Sentry.addBreadcrumb(createFormBreadcrumb(formName, outcome, formState));
+  addBreadcrumb(createFormBreadcrumb(formName, outcome, formState));
 }

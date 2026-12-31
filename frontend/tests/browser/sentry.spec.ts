@@ -72,6 +72,43 @@ test.describe('signed in', () => {
     await expect(dialog).toBeHidden();
   });
 
+  test('a feedback form that cannot be downloaded leaves the page working', async ({ page }) => {
+    await captureEnvelopes(page);
+    await page.route('**/FeedbackForm-*.js', (route) => route.fulfill({ status: 404 }));
+    await page.goto('/help');
+    await page.getByRole('button', { name: 'Zgłoś problem' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Zgłoś problem' });
+    await expect(dialog).toContainText('rejsy.help@ug.edu.pl');
+    await dialog.getByRole('button', { name: 'Zamknij' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+
+  test('closing and reopening the feedback form keeps the draft text and attachment', async ({ page }) => {
+    await captureEnvelopes(page);
+    await page.goto('/help');
+    await page.getByRole('button', { name: 'Zgłoś problem' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Zgłoś problem' });
+    await dialog.getByRole('textbox').fill('Unfinished report');
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: 'screen.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64'
+      ),
+    });
+    await expect(dialog.getByRole('button', { name: 'Usuń załącznik screen.png' })).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Zamknij' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole('button', { name: 'Zgłoś problem' }).click();
+    await expect(dialog.getByRole('textbox')).toBeFocused();
+    await expect(dialog.getByRole('textbox')).toHaveValue('Unfinished report');
+    await expect(dialog.getByRole('button', { name: 'Usuń załącznik screen.png' })).toBeVisible();
+  });
+
   for (const [replayRate, mode] of [
     ['', 'off'],
     ['garbage', 'off'],

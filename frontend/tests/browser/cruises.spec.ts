@@ -772,6 +772,43 @@ test('the export downloads the CSV file of the chosen year', async ({ page, netw
   expect(requests.queries('GET /cruises/export')).toEqual([{ year: '2025' }]);
 });
 
+test('the calendar opens after a release has replaced its file', async ({ page, network }) => {
+  network.use(getGetCruisesMockHandler([]));
+  await page.route('**/CruiseCalendar-*.js', (route) => route.fulfill({ status: 404 }), { times: 1 });
+  await page.goto('/cruises');
+  const reloaded = page.waitForEvent('load');
+  await page.getByRole('tab', { name: 'Kalendarz' }).click();
+  await reloaded;
+  await page.getByRole('tab', { name: 'Kalendarz' }).click();
+  await expect(page.locator('[data-calendar-day-tile]').first()).toBeVisible();
+});
+
+test('a dragged cruise stays under the pointer when the page is scrolled', async ({ page, network }) => {
+  network.use(getGetCruisesMockHandler([{ ...confirmed(), startDate: '2026-06-10', endDate: '2026-06-11' }]));
+  await page.setViewportSize({ width: 1380, height: 900 });
+  await page.clock.setFixedTime('2026-06-10T12:00:00Z');
+  await page.goto('/cruises');
+  await page.getByRole('tab', { name: 'Kalendarz' }).click();
+  await page.getByRole('button', { name: 'Włącz tryb edycji kalendarza' }).click();
+  await page
+    .getByRole('button', { name: `Rejs ${confirmed().title}` })
+    .first()
+    .hover();
+  await page.mouse.down();
+  await page.mouse.move(700, 600, { steps: 8 });
+  const preview = page.locator('[data-calendar-drag-preview]');
+  const distance = async () => {
+    const box = (await preview.boundingBox())!;
+    return Math.abs(box.y + box.height / 2 - 600);
+  };
+  await expect.poll(distance).toBeLessThan(10);
+  await page.evaluate(() => window.scrollTo(0, 120));
+  await expect.poll(distance).toBeLessThan(10);
+  await page.mouse.wheel(0, 60);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(180);
+  await expect.poll(distance).toBeLessThan(10);
+});
+
 test('calendar edit mode lets a confirmed cruise be dragged, but not an ended one, and opens them only on double click', async ({
   page,
   network,

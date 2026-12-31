@@ -1,4 +1,4 @@
-import * as Sentry from '@sentry/react';
+import { captureFeedback, getClient } from '@sentry/react';
 import { useSyncExternalStore } from 'react';
 
 import type { FeedbackAttachment } from '@/integrations/sentry/attachments';
@@ -14,7 +14,7 @@ let state: FeedbackState = { open: false, context: { origin: 'layout' } };
 const listeners = new Set<() => void>();
 
 export function useCanSendFeedback(): boolean {
-  return useCurrentUser() !== null && Sentry.getClient() !== undefined;
+  return useCurrentUser() !== null && getClient() !== undefined;
 }
 
 function setState(next: FeedbackState): void {
@@ -44,10 +44,10 @@ export function sendFeedback(
   context: FeedbackContext,
   { attachments, ...feedback }: { message: string; email?: string; attachments: FeedbackAttachment[] }
 ): Promise<void> {
-  const client = Sentry.getClient();
+  const client = getClient();
   if (!client) return Promise.reject(new Error('Sentry is not initialized'));
 
-  const eventId = Sentry.captureFeedback(
+  const eventId = captureFeedback(
     {
       ...feedback,
       url: window.location.href,
