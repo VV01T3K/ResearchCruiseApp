@@ -105,42 +105,15 @@ internal class UniqueFormFieldResolver(ApplicationDbContext dbContext, Compresso
             }
         }
         var oldContract = Find(newContract, contractsInMemory)
-            ?? await dbContext
-                .Contracts.Include(contract => contract.Files)
-                .FirstOrDefaultAsync(Contract.EqualsByExpression(newContract), cancellationToken);
+            ?? Find(
+                newContract,
+                await dbContext
+                    .Contracts.Include(contract => contract.Files)
+                    .Where(Contract.EqualsByExpression(newContract))
+                    .ToListAsync(cancellationToken)
+            );
 
-        if (oldContract != null)
-        {
-            bool filesChanged = oldContract.Files.Count != newContract.Files.Count;
-
-            if (!filesChanged)
-            {
-                var oldSortedFiles = oldContract.Files.OrderBy(f => f.FileName).ToList();
-                var newSortedFiles = newContract.Files.OrderBy(f => f.FileName).ToList();
-
-                for (int i = 0; i < oldSortedFiles.Count; i++)
-                {
-                    if (
-                        oldSortedFiles[i].FileName != newSortedFiles[i].FileName
-                        || !oldSortedFiles[i]
-                            .FileContent?.SequenceEqual(newSortedFiles[i].FileContent ?? []) == true
-                    )
-                    {
-                        filesChanged = true;
-                        break;
-                    }
-                }
-            }
-
-            if (filesChanged)
-            {
-                return newContract;
-            }
-
-            return oldContract;
-        }
-
-        return newContract;
+        return oldContract ?? newContract;
     }
 
     public async Task<Publication> GetUniquePublication(
