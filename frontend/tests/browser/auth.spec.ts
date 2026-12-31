@@ -224,17 +224,23 @@ test.describe('authenticated session', () => {
     });
   }
 
-  test('a password change sends the current and the new password', async ({ page, network, requests }) => {
-    network.use(getChangeCurrentUserPasswordMockHandler());
+  test('a refused password change shows the reason once and can be retried', async ({ page, network, requests }) => {
+    network.use(
+      getChangeCurrentUserPasswordMockHandler(fail(400, { detail: 'Powód odmowy' }), { once: true }),
+      getChangeCurrentUserPasswordMockHandler()
+    );
     await page.goto('/account-settings');
     await page.locator('input[name="password"]').fill('CurrentPass1');
     await page.locator('input[name="newPassword"]').fill('NewStrongPass1');
     await page.locator('input[name="repeatedNewPassword"]').fill('NewStrongPass1');
-    await page.getByRole('button', { name: 'Zmień hasło' }).click();
+    const change = page.getByRole('button', { name: 'Zmień hasło' });
+    await change.click();
+    await expect(page.getByText('Powód odmowy')).toHaveCount(1);
+    await expect(page.getByRole('alert')).toContainText('Powód odmowy');
+    await change.click();
     await expect(page.getByText('Hasło zostało zmienione')).toBeVisible();
-    expect(requests.bodies('PATCH /users/me/password')).toEqual([
-      { password: 'CurrentPass1', newPassword: 'NewStrongPass1' },
-    ]);
+    const passwords = { password: 'CurrentPass1', newPassword: 'NewStrongPass1' };
+    expect(requests.bodies('PATCH /users/me/password')).toEqual([passwords, passwords]);
   });
 });
 

@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { allowOnly } from '@/lib/guards';
 import { Role, getRoleLabel } from '@/integrations/auth/types';
+import { useIsMutating } from '@tanstack/react-query';
 import { RowSelectionState } from '@tanstack/react-table';
 import { ColumnDef } from '@/integrations/tanstack/table/features';
 import React from 'react';
@@ -109,6 +110,7 @@ function UserManagementPage() {
     query: { select: mapUsersWithRoles, staleTime: usersStaleTime },
   });
   const currentUserRole = currentUser?.roles[0] as Role;
+  const isSaving = useIsMutating() > 0;
 
   function handleModalClose() {
     setModalState({ state: 'none' });
@@ -140,24 +142,46 @@ function UserManagementPage() {
           rowSelectionState={selectedUsers}
           setRowSelectionState={setSelectedUsers}
           getRowId={(row) => row.id}
-          buttons={(defaultButtons) => [
-            <Button key="addUser" variant="primary" onClick={() => setModalState({ state: 'newUserModal' })}>
-              Dodaj użytkownika
-            </Button>,
-            <Button
-              key="groupActions"
-              variant="primaryOutline"
-              disabled={!Object.keys(selectedUsers).length}
-              onClick={() => setModalState({ state: 'groupActionsModal' })}
-            >
-              Akcje Grupowe
-            </Button>,
-            ...defaultButtons,
-          ]}
+          buttons={(defaultButtons, table) => {
+            const visibleSelectedUsers = table.getFilteredSelectedRowModel().rows.map((row) => row.original);
+            return [
+              <Button key="addUser" variant="primary" onClick={() => setModalState({ state: 'newUserModal' })}>
+                Dodaj użytkownika
+              </Button>,
+              <Button
+                key="groupActions"
+                variant="primaryOutline"
+                disabled={!visibleSelectedUsers.length}
+                onClick={() => setModalState({ state: 'groupActionsModal' })}
+              >
+                Akcje Grupowe
+              </Button>,
+              <Modal
+                key="groupActionsModal"
+                isOpen={modalState.state === 'groupActionsModal'}
+                onClose={handleModalClose}
+                dismissible={!isSaving}
+                title="Akcje grupowe"
+              >
+                <GroupActionsSection
+                  selectedUsers={visibleSelectedUsers}
+                  allUsers={usersQuery.data}
+                  allowToRemoveUsers={currentUserRole === Role.Administrator || currentUserRole === Role.ShipOwner}
+                  close={handleModalClose}
+                />
+              </Modal>,
+              ...defaultButtons,
+            ];
+          }}
         />
       </Layout>
 
-      <Modal isOpen={modalState.state === 'newUserModal'} onClose={handleModalClose} title="Dodaj użytkownika">
+      <Modal
+        isOpen={modalState.state === 'newUserModal'}
+        onClose={handleModalClose}
+        dismissible={!isSaving}
+        title="Dodaj użytkownika"
+      >
         <EditForm
           allUsers={usersQuery.data}
           allowedRoles={allowedRoles[currentUserRole]}
@@ -166,20 +190,9 @@ function UserManagementPage() {
         />
       </Modal>
       <Modal
-        isOpen={modalState.state === 'groupActionsModal' && Object.keys(selectedUsers).length > 0}
-        onClose={handleModalClose}
-        title="Akcje grupowe"
-      >
-        <GroupActionsSection
-          selectedUsers={usersQuery.data.filter((user) => selectedUsers[user.id])}
-          allUsers={usersQuery.data}
-          allowToRemoveUsers={currentUserRole === Role.Administrator || currentUserRole === Role.ShipOwner}
-          close={handleModalClose}
-        />
-      </Modal>
-      <Modal
         isOpen={modalState.state === 'editUserModal' && 'user' in modalState}
         onClose={handleModalClose}
+        dismissible={!isSaving}
         title="Edytuj użytkownika"
         className="max-w-2xl"
       >

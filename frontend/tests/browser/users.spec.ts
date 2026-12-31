@@ -19,6 +19,10 @@ test.use({ account: admin });
 // The select-all checkbox is the header row's only editable checkbox.
 const selectAll = (page: Page) => page.locator('thead').getByRole('checkbox', { disabled: false }).check();
 
+// Shorter than an error toast stays up, so one cannot expire unnoticed.
+const expectNoToast = (page: Page) =>
+  expect(page.getByRole('region', { name: 'Powiadomienia' }).getByRole('dialog')).toHaveCount(0, { timeout: 2000 });
+
 const cruiseManager = (changes: Partial<UserResponse> = {}): UserResponse => ({
   ...deputy,
   roles: ['CruiseManager'],
@@ -90,6 +94,7 @@ for (const { action, accepted, button, route, handler } of [
     const toggle = page.getByRole('button', { name: button, exact: true });
     await toggle.click();
     await expect(page.getByRole('alert')).toContainText('Spróbuj ponownie później');
+    await expectNoToast(page);
     // A failed action stays blocked until its error is dismissed.
     await expect(toggle).toBeDisabled();
     await page.getByRole('alert').getByRole('button', { name: 'Zamknij' }).click();
@@ -129,6 +134,7 @@ test('repeated invalid Add submissions focus the email field, and a failed add c
   await email.fill(deputy.email);
   await add.click();
   await expect(page.getByRole('alert')).toContainText('Spróbuj ponownie później');
+  await expectNoToast(page);
   await add.click();
   await expect(add).toHaveCount(0);
   expect(requests.bodies('POST /users')).toHaveLength(2);
@@ -162,7 +168,7 @@ test('a user is deactivated, then deleted only after the deletion is confirmed',
   expect(requests.bodies(`DELETE /users/${deputy.id}`)).toHaveLength(1);
 });
 
-test('demoting or deactivating a manager of active records warns and needs a second click', async ({
+test('demoting, deactivating or deleting a manager of active records warns and needs a second click', async ({
   page,
   network,
   requests,
@@ -176,7 +182,8 @@ test('demoting or deactivating a manager of active records warns and needs a sec
     }),
     getUpdateUserMockHandler(),
     getReplaceUserRoleMockHandler(),
-    getDeactivateUserMockHandler()
+    getDeactivateUserMockHandler(),
+    getDeleteUserMockHandler()
   );
   await page.goto('/user-management');
   const row = page.getByRole('row').filter({ hasText: deputy.email });
@@ -199,6 +206,14 @@ test('demoting or deactivating a manager of active records warns and needs a sec
   await expect(warning).toContainText('Zgłoszenie nr 12 (kierownik)');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+
+  await row.getByRole('button', { name: 'Edytuj' }).click();
+  await dialog.getByRole('button', { name: 'Usuń', exact: true }).click();
+  await expect(warning).toContainText('Zgłoszenie nr 12 (kierownik)');
+  expect(requests.bodies(`DELETE /users/${deputy.id}`)).toHaveLength(0);
+  await dialog.getByRole('button', { name: 'Czy na pewno?' }).click();
+  await expect(dialog).toBeHidden();
+  expect(requests.bodies(`DELETE /users/${deputy.id}`)).toHaveLength(1);
 
   network.use(getGetUserAssignmentsMockHandler(fail(503)));
   await row.getByRole('button', { name: 'Edytuj' }).click();
@@ -226,22 +241,20 @@ test('the edit dialog stays below the navbar on a short desktop viewport', async
 
 test('the last administrator cannot be deleted alone or in a group', async ({ page, network, requests }) => {
   const onlyAdmin = cruiseManager({ ...outsider });
-  network.use(getGetUsersMockHandler([onlyAdmin, cruiseManager()]));
+  network.use(getGetUsersMockHandler([onlyAdmin, cruiseManager()]), noAssignments);
   await page.goto('/user-management');
   const dialog = page.getByRole('dialog');
   await page.getByRole('row').filter({ hasText: onlyAdmin.email }).getByRole('button', { name: 'Edytuj' }).click();
   await dialog.getByRole('button', { name: 'Usuń', exact: true }).click();
   await dialog.getByRole('button', { name: 'Czy na pewno?' }).click();
-  await expect(page.getByText('Musi istnieć co najmniej jeden admin', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('alert')).toBeVisible();
   await page.keyboard.press('Escape');
 
   await selectAll(page);
   await page.getByRole('button', { name: 'Akcje Grupowe' }).click();
   await dialog.getByRole('button', { name: 'Usuń zaznaczonych użytkowników' }).click();
   await dialog.getByRole('button', { name: 'Na pewno?' }).click();
-  await expect(
-    page.getByText('Po usunięciu zaznaczonych użytkowników musi istnieć co najmniej jeden admin', { exact: true })
-  ).toBeVisible();
+  await expect(dialog.getByRole('alert')).toBeVisible();
   expect(requests.bodies(`DELETE /users/${onlyAdmin.id}`)).toHaveLength(0);
   expect(requests.bodies(`DELETE /users/${deputy.id}`)).toHaveLength(0);
 });
@@ -274,31 +287,44 @@ test('a profile put back after a failed role change is saved again', async ({ pa
   ]);
 });
 
-test('a group deletion deletes every selected user and reports the ones that failed', async ({
+test('a group deletion warns first, skips users hidden by a filter and keeps the reason in the window', async ({
   page,
   network,
   requests,
 }) => {
-  const users = [cruiseManager(), cruiseManager({ ...outsider, roles: ['Guest'] })];
+  const hidden = cruiseManager({ id: admin.id, email: 'hidden@example.com', accepted: false });
+  const users = [cruiseManager(), cruiseManager({ ...outsider, roles: ['Guest'] }), hidden];
   network.use(
     getGetUsersMockHandler(users),
+    getGetUserAssignmentsMockHandler({
+      applications: [{ id: applicationId, number: '12', isDeputy: false, status: 'formBRequired' }],
+      cruises: [],
+      closedCount: 0,
+    }),
     getDeleteUserMockHandler(({ params }) => {
-      if (params.userId === outsider.id) fail(503)();
-      network.use(getGetUsersMockHandler([users[1]]));
+      if (params.userId === outsider.id) fail(409, { detail: 'Spróbuj ponownie później' })();
+      network.use(getGetUsersMockHandler(users.slice(1)));
     })
   );
   await page.goto('/user-management');
   await selectAll(page);
+  await page.getByRole('button', { name: 'Sortuj i filtruj: Stan Konta' }).click();
+  await page.getByRole('checkbox', { name: 'Zaakceptowane', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('row').filter({ hasText: hidden.email })).toHaveCount(0);
   await page.getByRole('button', { name: 'Akcje Grupowe' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: 'Akcje grupowe' });
   await dialog.getByRole('button', { name: 'Usuń zaznaczonych użytkowników' }).click();
+  await expect(dialog.getByRole('alert')).toContainText(`${deputy.firstName} ${deputy.lastName}`);
+  await expect(dialog.getByRole('alert')).toContainText('Zgłoszenie nr 12 (kierownik)');
   expect(requests.bodies(`DELETE /users/${deputy.id}`)).toHaveLength(0);
   await dialog.getByRole('button', { name: 'Na pewno?' }).click();
-  await expect(page.getByText('Usunięto część osób. Błąd przy 1 użytkowniku', { exact: true })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: deputy.email })).toHaveCount(0);
-  await expect(page.getByRole('row').filter({ hasText: outsider.email })).toBeVisible();
+  await expect(dialog.getByRole('alert')).toContainText(/1 użytkownika:\s*Spróbuj ponownie później/);
+  await expectNoToast(page);
+  await expect(page.locator('tbody tr')).toHaveCount(1);
   expect(requests.bodies(`DELETE /users/${deputy.id}`)).toHaveLength(1);
   expect(requests.bodies(`DELETE /users/${outsider.id}`)).toHaveLength(1);
+  expect(requests.bodies(`DELETE /users/${hidden.id}`)).toHaveLength(0);
 });
 
 test('a group acceptance cannot be repeated until every request and the user list refresh finish', async ({
@@ -332,6 +358,9 @@ test('a group acceptance cannot be repeated until every request and the user lis
   // The button used to come back right after the last request, so give it time to.
   await page.waitForTimeout(300);
   await expectDisabledActions();
+  // Closing the window now would lose the reason of a refusal.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
   const refetch = page.waitForRequest((request) => request.method() === 'GET' && request.url().endsWith('/api/users'));
   accepted.resolve();
   await refetch;

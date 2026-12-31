@@ -55,11 +55,16 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
   const isOwnAccount = editMode && user.id === currentUser?.id;
   const savedProfile = React.useRef<UpdateUserRequest | undefined>(user);
   const [submitError, setSubmitError] = React.useState<string | undefined>(undefined);
-  const [deletionConfirmed, setDeletionConfirmed] = React.useState(false);
   const [assignmentWarning, setAssignmentWarning] = React.useState<{
-    action: 'role' | 'deactivate';
+    action: 'role' | 'deactivate' | 'delete';
     items: UserAssignments[] | null;
   }>();
+  const deletionConfirmed = assignmentWarning?.action === 'delete';
+
+  function showError(message: string) {
+    setAssignmentWarning(undefined);
+    setSubmitError(message);
+  }
 
   const validationSchema = React.useMemo(() => {
     const existingEmails = new Set(
@@ -98,43 +103,42 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
 
   const addNewUserMutation = useCreateUser({
     mutation: {
-      onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas dodawania użytkownika')),
+      onError: (error) => showError(getProblemDetail(error, 'Wystąpił błąd podczas dodawania użytkownika')),
     },
   });
   const updateUserMutation = useUpdateUser({
     mutation: {
       meta: { invalidates: false },
-      onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas aktualizacji użytkownika')),
+      onError: (error) => showError(getProblemDetail(error, 'Wystąpił błąd podczas aktualizacji użytkownika')),
     },
   });
   const replaceUserRoleMutation = useReplaceUserRole({
     mutation: {
       meta: { invalidates: false },
-      onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas zmiany roli użytkownika')),
+      onError: (error) => showError(getProblemDetail(error, 'Wystąpił błąd podczas zmiany roli użytkownika')),
     },
   });
   const deleteUserMutation = useDeleteUser({
     mutation: {
-      onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas usuwania użytkownika')),
+      onError: (error) => showError(getProblemDetail(error, 'Wystąpił błąd podczas usuwania użytkownika')),
     },
   });
   const acceptUserMutation = useAcceptUser({
     mutation: {
       meta: { changesOwnAccount: isOwnAccount },
-      onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas akceptacji użytkownika')),
+      onError: (error) => showError(getProblemDetail(error, 'Wystąpił błąd podczas akceptacji użytkownika')),
     },
   });
   const unAcceptUserMutation = useDeactivateUser({
     mutation: {
       meta: { changesOwnAccount: isOwnAccount },
-      onError: (error) =>
-        setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas cofania akceptacji użytkownika')),
+      onError: (error) => showError(getProblemDetail(error, 'Wystąpił błąd podczas cofania akceptacji użytkownika')),
     },
   });
   const initiatePasswordResetMutation = useRequestPasswordReset({
     mutation: {
       meta: { invalidates: false },
-      onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas inicjowania zmiany hasła')),
+      onError: (error) => showError(getProblemDetail(error, 'Wystąpił błąd podczas inicjowania zmiany hasła')),
     },
   });
 
@@ -151,6 +155,7 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
     },
     onSubmit: async ({ value, formApi }) => {
       trackFormSubmit(editMode ? 'edit-user' : 'add-user', 'valid', formApi.state);
+      setSubmitError(undefined);
       const profile = { email: value.email, firstName: value.firstName, lastName: value.lastName };
 
       if (editMode) {
@@ -192,7 +197,6 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
           if (mutated) void refreshQueries(queryClient, isOwnAccount);
           toast.dismiss(loading);
           console.error(err);
-          toast.error('Nie udało się edytować użytkownika. Sprawdź, czy wszystkie pola są wypełnione poprawnie.');
         }
       } else {
         const loading = toast.loading('Dodawanie użytkownika...');
@@ -206,7 +210,6 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
         } catch (err) {
           toast.dismiss(loading);
           console.error(err);
-          toast.error('Nie udało się dodać użytkownika. Sprawdź, czy wszystkie pola są wypełnione poprawnie.');
         }
       }
     },
@@ -240,16 +243,16 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
       throw new Error('This method should be called only for existing users');
     }
 
+    setSubmitError(undefined);
     if (!deletionConfirmed) {
-      setDeletionConfirmed(true);
+      setAssignmentWarning({ action: 'delete', items: await findActiveAssignments([user]) });
       return;
     }
 
     if (user.roles.includes(Role.Administrator)) {
       const remainingAdmins = allUsers.filter((u) => u.id !== user.id && u.roles.includes(Role.Administrator));
       if (remainingAdmins.length === 0) {
-        toast.error('Musi istnieć co najmniej jeden admin');
-        setDeletionConfirmed(false);
+        showError('Musi istnieć co najmniej jeden admin');
         return;
       }
     }
@@ -263,7 +266,6 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
     } catch (err) {
       toast.dismiss(loading);
       console.error(err);
-      toast.error('Nie udało się usunąć użytkownika');
     }
   }
 
@@ -282,7 +284,6 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
       } catch (err) {
         toast.dismiss(loading);
         console.error(err);
-        toast.error('Nie udało się zaakceptować konta użytkownika');
       }
     } else {
       if (!(await confirmAssignments('deactivate'))) {
@@ -298,7 +299,6 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
       } catch (err) {
         toast.dismiss(loading);
         console.error(err);
-        toast.error('Nie udało się cofnąć akceptacji konta użytkownika');
       }
     }
   }
@@ -427,11 +427,17 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
 
         {editMode && (
           <div className="space-y-4 border-t border-border pt-4">
-            <Collapsible.Root open={assignmentWarning?.action === 'deactivate'} className="contents">
+            <Collapsible.Root
+              open={
+                assignmentWarning?.action === 'deactivate' ||
+                (deletionConfirmed && assignmentWarning.items?.length !== 0)
+              }
+              className="contents"
+            >
               <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-200 ease-out data-[ending-style]:h-0 data-[ending-style]:opacity-0 data-[starting-style]:h-0 data-[starting-style]:opacity-0">
-                {assignmentWarning?.action === 'deactivate' && (
+                {assignmentWarning && assignmentWarning.action !== 'role' && (
                   <div className="pb-4">
-                    <AssignmentsWarning items={assignmentWarning.items} action="deactivate" />
+                    <AssignmentsWarning items={assignmentWarning.items} action={assignmentWarning.action} />
                   </div>
                 )}
               </Collapsible.Panel>
@@ -490,7 +496,7 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
                     <div className="ml-auto">
                       <Button
                         variant={deletionConfirmed ? 'danger' : 'dangerOutline'}
-                        disabled={isDeleteDisabled || isOwnAccount}
+                        disabled={isDeleteDisabled || isOwnAccount || deleteUserMutation.isPending}
                         onClick={() => void handleUserDeletion()}
                       >
                         {deletionConfirmed ? (

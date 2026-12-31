@@ -26,68 +26,82 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
   const queryClient = useQueryClient();
   const currentUser = useCurrentUser();
   const includesOwnAccount = selectedUsers.some((user) => user.id === currentUser?.id);
-  const [deletionConfirmed, setDeletionConfirmed] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | undefined>(undefined);
-  const [assignmentWarning, setAssignmentWarning] = React.useState<UserAssignments[] | null>();
+  const [assignmentWarning, setAssignmentWarning] = React.useState<{
+    action: 'deactivate' | 'delete';
+    items: UserAssignments[] | null;
+  }>();
   const [isSaving, setIsSaving] = React.useState(false);
+  const deletionConfirmed = assignmentWarning?.action === 'delete';
 
-  const deleteUserMutation = useDeleteUser({
-    mutation: {
-      meta: { invalidates: false },
-      onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas usuwania użytkownika')),
-    },
-  });
-  const acceptUserMutation = useAcceptUser({
-    mutation: {
-      meta: { invalidates: false },
-      onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas akceptacji użytkownika')),
-    },
-  });
-  const unAcceptUserMutation = useDeactivateUser({
-    mutation: {
-      meta: { invalidates: false },
-      onError: (error) =>
-        setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas cofania akceptacji użytkownika')),
-    },
-  });
+  const mutation = { meta: { invalidates: false, handlesError: true } };
+  const deleteUserMutation = useDeleteUser({ mutation });
+  const acceptUserMutation = useAcceptUser({ mutation });
+  const unAcceptUserMutation = useDeactivateUser({ mutation });
 
-  async function handleDeleteSelectedUsers() {
-    if (!deletionConfirmed) {
-      setDeletionConfirmed(true);
+  function showError(message: string) {
+    setAssignmentWarning(undefined);
+    setSubmitError(message);
+  }
+
+  async function warnAboutAssignments(action: 'deactivate' | 'delete', users: UserResponse[]) {
+    setIsSaving(true);
+    const items = await findActiveAssignments(users);
+    setIsSaving(false);
+    setAssignmentWarning(action === 'delete' || items?.length !== 0 ? { action, items } : undefined);
+    return items;
+  }
+
+  async function changeUsers(
+    users: UserResponse[],
+    change: (variables: { userId: string }) => Promise<unknown>,
+    messages: { success: string; failure: string }
+  ) {
+    setIsSaving(true);
+    const results = await Promise.allSettled(users.map((user) => change({ userId: user.id })));
+    const failures = results.filter((result) => result.status === 'rejected');
+
+    if (failures.length > 0) {
+      const reasons = failures.map(({ reason }) => getProblemDetail(reason, 'Nieznany błąd. Spróbuj ponownie.'));
+      const failed = `${failures.length} ${plural(failures.length, 'użytkownika', 'użytkowników', 'użytkowników')}`;
+      showError([`${messages.failure} ${failed}:`, ...new Set(reasons)].join('\n'));
+    }
+
+    if (failures.length < users.length) {
+      await refreshQueries(
+        queryClient,
+        users.some((user) => user.id === currentUser?.id)
+      );
+    }
+
+    if (failures.length === 0) {
+      toast.success(messages.success);
+      close();
       return;
     }
 
-    if (selectedUsers.length === 0) return;
+    setIsSaving(false);
+  }
+
+  async function handleDeleteSelectedUsers() {
+    if (!deletionConfirmed) {
+      await warnAboutAssignments('delete', selectedUsers);
+      return;
+    }
 
     if (selectedUsers.some((user) => user.roles.includes(Role.Administrator))) {
       const selectedIds = new Set(selectedUsers.map((u) => u.id));
       const remainingAdmins = allUsers.filter((u) => !selectedIds.has(u.id) && u.roles.includes(Role.Administrator));
       if (remainingAdmins.length === 0) {
-        toast.error('Po usunięciu zaznaczonych użytkowników musi istnieć co najmniej jeden admin');
-        setDeletionConfirmed(false);
+        showError('Po usunięciu zaznaczonych użytkowników musi istnieć co najmniej jeden admin');
         return;
       }
     }
 
-    setIsSaving(true);
-    const promises = selectedUsers.map((user) => deleteUserMutation.mutateAsync({ userId: user.id }));
-    const results = await Promise.allSettled(promises);
-    const failedCount = results.filter((result) => result.status === 'rejected').length;
-
-    if (failedCount < selectedUsers.length) {
-      await refreshQueries(queryClient, includesOwnAccount);
-    }
-
-    if (failedCount === 0) {
-      toast.success('Pomyślnie usunięto wszystkich wybranych użytkowników');
-    } else if (failedCount === selectedUsers.length) {
-      toast.error('Nie udało się usunąć żadnego z użytkowników');
-    } else {
-      toast.error(
-        `Usunięto część osób. Błąd przy ${failedCount} ${plural(failedCount, 'użytkowniku', 'użytkownikach', 'użytkownikach')}`
-      );
-    }
-    close();
+    await changeUsers(selectedUsers, deleteUserMutation.mutateAsync, {
+      success: 'Pomyślnie usunięto wszystkich wybranych użytkowników',
+      failure: 'Nie usunięto',
+    });
   }
 
   async function handleAcceptSelectedUsers() {
@@ -97,26 +111,10 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
       return;
     }
 
-    setIsSaving(true);
-    const promises = usersToAccept.map((user) => acceptUserMutation.mutateAsync({ userId: user.id }));
-    const results = await Promise.allSettled(promises);
-    const failedCount = results.filter((result) => result.status === 'rejected').length;
-
-    if (failedCount < usersToAccept.length) {
-      await refreshQueries(
-        queryClient,
-        usersToAccept.some((user) => user.id === currentUser?.id)
-      );
-    }
-
-    if (failedCount === 0) {
-      toast.success('Pomyślnie zaakceptowano wszystkich wybranych użytkowników');
-    } else {
-      toast.error(
-        `Nie udało się zaakceptować ${failedCount} ${plural(failedCount, 'użytkownika', 'użytkowników', 'użytkowników')}`
-      );
-    }
-    close();
+    await changeUsers(usersToAccept, acceptUserMutation.mutateAsync, {
+      success: 'Pomyślnie zaakceptowano wszystkich wybranych użytkowników',
+      failure: 'Nie zaakceptowano',
+    });
   }
 
   async function handleUnAcceptSelectedUsers() {
@@ -126,50 +124,38 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
       return;
     }
 
-    setIsSaving(true);
-    if (assignmentWarning === undefined) {
-      const items = await findActiveAssignments(usersToUnAccept);
-      if (items?.length !== 0) {
-        setAssignmentWarning(items);
-        setIsSaving(false);
-        return;
-      }
+    if (assignmentWarning?.action !== 'deactivate') {
+      const items = await warnAboutAssignments('deactivate', usersToUnAccept);
+      if (items?.length !== 0) return;
     }
 
-    const promises = usersToUnAccept.map((user) => unAcceptUserMutation.mutateAsync({ userId: user.id }));
-    const results = await Promise.allSettled(promises);
-    const failedCount = results.filter((result) => result.status === 'rejected').length;
-
-    if (failedCount < usersToUnAccept.length) {
-      await refreshQueries(queryClient, includesOwnAccount);
-    }
-
-    if (failedCount === 0) {
-      toast.success('Pomyślnie usunięto akceptację wszystkich wybranych użytkowników');
-    } else {
-      toast.error(
-        `Nie udało się usunąć akceptacji ${failedCount} ${plural(failedCount, 'użytkownika', 'użytkowników', 'użytkowników')}`
-      );
-    }
-    close();
+    await changeUsers(usersToUnAccept, unAcceptUserMutation.mutateAsync, {
+      success: 'Pomyślnie usunięto akceptację wszystkich wybranych użytkowników',
+      failure: 'Nie cofnięto akceptacji',
+    });
   }
 
   return (
     <div>
       {submitError && (
-        <div>
+        <div className="mb-4">
           <Alert variant="danger" onClose={() => setSubmitError(undefined)}>
-            {submitError}
+            <span className="whitespace-pre-line">{submitError}</span>
           </Alert>
         </div>
       )}
 
+      {deletionConfirmed && assignmentWarning.items?.length !== 0 && (
+        <div className="mb-4">
+          <AssignmentsWarning items={assignmentWarning.items} action="delete" group />
+        </div>
+      )}
       {allowToRemoveUsers && (
         <Button
           type="button"
           variant={deletionConfirmed ? 'dangerOutline' : 'danger'}
           className="w-full"
-          disabled={isSaving || !!submitError || includesOwnAccount}
+          disabled={isSaving || !!submitError || selectedUsers.length === 0 || includesOwnAccount}
           onClick={() => void handleDeleteSelectedUsers()}
         >
           {deletionConfirmed ? (
@@ -193,7 +179,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
         <Button
           variant="success"
           className="mt-4 w-full"
-          disabled={isSaving || !!submitError}
+          disabled={isSaving || !!submitError || selectedUsers.length === 0}
           onClick={() => void handleAcceptSelectedUsers()}
         >
           <div className="flex items-center gap-4">
@@ -201,18 +187,18 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
             <span>Akceptuj zaznaczonych użytkowników</span>
           </div>
         </Button>
-        {assignmentWarning !== undefined && (
+        {assignmentWarning?.action === 'deactivate' && (
           <div className="mt-4">
-            <AssignmentsWarning items={assignmentWarning} action="deactivate" group />
+            <AssignmentsWarning items={assignmentWarning.items} action="deactivate" group />
           </div>
         )}
         <Button
           variant="danger"
           className="mt-4 w-full"
-          disabled={isSaving || !!submitError || includesOwnAccount}
+          disabled={isSaving || !!submitError || selectedUsers.length === 0 || includesOwnAccount}
           onClick={() => void handleUnAcceptSelectedUsers()}
         >
-          {assignmentWarning !== undefined ? (
+          {assignmentWarning?.action === 'deactivate' ? (
             <div className="flex items-center gap-4">
               <WarningIcon className="h-4 w-4" />
               <span>Usuń akceptację mimo to</span>

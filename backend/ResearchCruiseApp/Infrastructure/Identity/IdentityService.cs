@@ -190,7 +190,7 @@ internal class IdentityService(
     {
         var user = await userManager.FindByIdAsync(id.ToString());
         if (user is null)
-            return Error.ForbiddenOperation();
+            return Error.ResourceNotFound();
 
         user.Accepted = false;
         user.RefreshToken = null;
@@ -340,7 +340,7 @@ internal class IdentityService(
         );
 
         if (!identityResult.Succeeded)
-            return Error.InvalidArgument();
+            return identityResult.ToApplicationResult();
 
         user.RefreshToken = null;
         user.RefreshTokenExpiry = null;

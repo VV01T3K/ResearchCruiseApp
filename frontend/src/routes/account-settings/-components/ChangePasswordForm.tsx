@@ -1,5 +1,4 @@
-import { getErrorMessage } from '@/api/errors';
-import { toast } from '@/components/shared/layout/toast';
+import { getProblemDetail } from '@/api/errors';
 import type { ChangePasswordRequest } from '@/api/generated/schemas';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
 import { formValidationLogic } from '@/integrations/tanstack/form/validation';
@@ -35,7 +34,7 @@ const validationSchema = z
   });
 
 export function ChangePasswordForm() {
-  const [result, setResult] = React.useState<'success' | 'error'>();
+  const [result, setResult] = React.useState<{ variant: 'success' | 'danger'; message: string }>();
   const { mutateAsync } = useChangeCurrentUserPassword({ mutation: { meta: { handlesError: true } } });
   const form = useAppForm({
     defaultValues: {
@@ -55,11 +54,13 @@ export function ChangePasswordForm() {
           data: { password: value.password, newPassword: value.newPassword } satisfies ChangePasswordRequest,
         });
       } catch (error) {
-        setResult('error');
-        toast.error(getErrorMessage(error, 'Operacja nie powiodła się'));
+        setResult({
+          variant: 'danger',
+          message: getProblemDetail(error, 'Nie udało się zmienić hasła. Spróbuj ponownie.'),
+        });
         return;
       }
-      setResult('success');
+      setResult({ variant: 'success', message: 'Hasło zostało zmienione' });
       formApi.reset();
     },
     onSubmitInvalid: ({ formApi }) => {
@@ -71,6 +72,7 @@ export function ChangePasswordForm() {
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     e.stopPropagation();
+    setResult(undefined);
     void form.handleSubmit();
   }
 
@@ -90,7 +92,7 @@ export function ChangePasswordForm() {
       </form.AppField>
 
       <div className="flex justify-end pt-4">
-        <form.Subscribe selector={(state) => state.isSubmitting} key={result}>
+        <form.Subscribe selector={(state) => state.isSubmitting}>
           {(isSubmitting) => (
             <Button type="submit" loading={isSubmitting}>
               Zmień hasło
@@ -99,15 +101,9 @@ export function ChangePasswordForm() {
         </form.Subscribe>
       </div>
 
-      {result === 'success' && (
-        <Alert variant="success" onClose={() => setResult(undefined)}>
-          Hasło zostało zmienione
-        </Alert>
-      )}
-
-      {result === 'error' && (
-        <Alert variant="danger" onClose={() => setResult(undefined)}>
-          Wystąpił błąd podczas zmiany hasła (sprawdź, czy podałeś poprawne hasło).
+      {result && (
+        <Alert variant={result.variant} onClose={() => setResult(undefined)}>
+          {result.message}
         </Alert>
       )}
     </form>

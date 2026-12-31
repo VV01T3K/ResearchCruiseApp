@@ -16,7 +16,7 @@ internal sealed class PolishIdentityErrorDescriber : IdentityErrorDescriber
         );
 
     public override IdentityError PasswordMismatch() =>
-        Error(nameof(PasswordMismatch), "Podane hasło jest nieprawidłowe.");
+        Error(nameof(PasswordMismatch), "Aktualne hasło jest nieprawidłowe.");
 
     public override IdentityError InvalidToken() =>
         Error(nameof(InvalidToken), "Link jest nieprawidłowy lub wygasł.");
