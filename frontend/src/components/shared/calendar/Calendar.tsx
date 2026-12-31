@@ -109,13 +109,10 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     { eventId: string; nextStartMs: number; nextEndMs: number } | undefined
   >(undefined);
   const [activeDragOverlay, setActiveDragOverlay] = React.useState<
-    { title: string; color?: string; spanDays: number; anchorOffset: number } | undefined
+    { title: string; color?: string; spanDays: number; anchorOffset: number; weekTops: number[] } | undefined
   >(undefined);
   const calendarRef = React.useRef<HTMLDivElement>(null);
   const [tileWidth, setTileWidth] = React.useState(0);
-  const [dragBlockHeight, setDragBlockHeight] = React.useState(32);
-  const [dragBlockRowGap, setDragBlockRowGap] = React.useState(4);
-  const [dragWeekRowStep, setDragWeekRowStep] = React.useState(120);
 
   const updateTileWidth = React.useCallback(() => {
     const calendarElement = calendarRef.current;
@@ -127,28 +124,6 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     const dayPitch = dayTiles.length > 1 ? dayTiles[1].offsetLeft - dayTiles[0].offsetLeft : 0;
     if (dayPitch > 0) {
       setTileWidth(dayPitch);
-    }
-
-    const eventBlock = calendarElement.querySelector<HTMLElement>('[data-calendar-event-block]');
-    if (eventBlock) {
-      setDragBlockHeight(eventBlock.getBoundingClientRect().height);
-    }
-
-    const eventRows = calendarElement.querySelector<HTMLElement>('[data-calendar-event-rows]');
-    if (eventRows) {
-      const rowGap = Number.parseFloat(window.getComputedStyle(eventRows).rowGap || '0');
-      if (Number.isFinite(rowGap)) {
-        setDragBlockRowGap(rowGap);
-      }
-    }
-
-    if (dayTiles.length > 7) {
-      const firstRowTop = dayTiles[0].getBoundingClientRect().top;
-      const secondRowTop = dayTiles[7].getBoundingClientRect().top;
-      const weekStep = secondRowTop - firstRowTop;
-      if (Number.isFinite(weekStep) && weekStep > 0) {
-        setDragWeekRowStep(weekStep);
-      }
     }
   }, []);
 
@@ -263,6 +238,9 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     const startDayUtc = dateToUtcDay(draggedEvent.start);
     const anchorOffset = Math.floor((sourceDayUtc - startDayUtc) / DAY_MS);
 
+    const dayTiles = calendarRef.current?.querySelectorAll<HTMLElement>('[data-calendar-day-tile]') ?? [];
+    const weekTops = Array.from(dayTiles, (tile) => tile.offsetTop).filter((_, index) => index % 7 === 0);
+
     setActiveDragEventId(eventId);
     setPendingDrop(undefined);
     setActiveDragOverlay({
@@ -270,6 +248,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
       color: draggedEvent.color,
       spanDays: getVisibleSpanDays(draggedEvent),
       anchorOffset,
+      weekTops,
     });
     setDropPreviewDays(buildDropPreview(eventId, sourceDayUtc, sourceDayUtc));
   }
@@ -422,6 +401,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
       visibleStartDayUtc,
       visibleSpanDays,
       hiddenLeadingDays,
+      firstWeek: Math.floor((visibleStartDayUtc - displayedStartDayUtc) / (7 * DAY_MS)),
     };
   }, [activeDragOverlay, displayedEndDayUtc, displayedStartDayUtc, dropPreviewDays]);
 
@@ -445,7 +425,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     overlaySegments.length > 0 ? getOverlayAnchorPosition(overlaySegments, visibleAnchorOffset) : { row: 0, column: 0 };
 
   const overlayDrawLeft = -(overlayAnchor.column * tileWidth);
-  const overlayDrawTop = DRAG_CURSOR_Y_NUDGE - overlayAnchor.row * dragWeekRowStep;
+  const overlayWeekTops = activeDragOverlay?.weekTops.slice(overlayVisibleWindow?.firstWeek) ?? [];
 
   const defaultButtons = [
     <Button
@@ -534,25 +514,23 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
                 className="pointer-events-none"
                 style={{
                   marginLeft: overlayDrawLeft,
-                  marginTop: overlayDrawTop,
+                  marginTop: DRAG_CURSOR_Y_NUDGE,
                 }}
               >
-                <div
-                  className="flex flex-col"
-                  style={{ gap: Math.max(dragBlockRowGap, dragWeekRowStep - dragBlockHeight) }}
-                >
+                <div className="grid">
                   {overlaySegments.map((segment, index) => (
                     <div
                       key={`${activeDragOverlay.title}-${index}`}
                       className={cn(
                         activeDragOverlay.color ? 'bg-[var(--color)]' : 'bg-primary',
-                        'h-8 rounded-lg p-2 text-sm text-inverse-foreground opacity-80 shadow-md'
+                        'relative col-start-1 row-start-1 h-8 rounded-lg p-2 text-sm text-inverse-foreground opacity-80 shadow-md'
                       )}
                       style={
                         {
                           '--color': activeDragOverlay.color,
                           width: Math.max(40, segment.length * tileWidth - 20),
                           marginLeft: segment.startColumn * tileWidth,
+                          top: overlayWeekTops[index] - overlayWeekTops[overlayAnchor.row],
                         } as React.CSSProperties
                       }
                     >

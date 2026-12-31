@@ -76,7 +76,6 @@ function CalendarEventTiles({
 
       const innerComponent = (
         <div
-          data-calendar-event-block
           style={{ '--color': event.color } as React.CSSProperties}
           className={className}
           onDoubleClick={enableDragAndDrop && event.link ? () => void navigate({ href: event.link }) : undefined}
@@ -253,7 +252,7 @@ export function CalendarTile({
           </span>
         </div>
       </div>
-      <div data-calendar-event-rows className="-m-2 mt-2 grid grid-cols-1 gap-1">
+      <div className="-m-2 mt-2 grid grid-cols-1 gap-1">
         <CalendarEventTiles
           date={date}
           eventsWithRows={eventsWithRows}
