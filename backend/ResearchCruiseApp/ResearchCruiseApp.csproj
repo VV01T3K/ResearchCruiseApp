@@ -57,7 +57,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Scalar.AspNetCore" Version="3.6.0" />
-    <PackageReference Include="Sentry.AspNetCore" Version="7.1.0" />
+    <PackageReference Include="Sentry.AspNetCore" Version="7.1.1" />
     <PackageReference Include="UrlBase64" Version="2.0.0" />
   </ItemGroup>
 
