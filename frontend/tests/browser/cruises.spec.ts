@@ -57,6 +57,41 @@ test('cruise deletion requires confirmation and removes the row after saving', a
   expect(requests.bodies(`DELETE /cruises/${item.id}`)).toHaveLength(1);
 });
 
+test('deleting a cruise changed meanwhile closes the pop-up and reloads the list', async ({
+  page,
+  network,
+  requests,
+}) => {
+  const item = confirmed();
+  const changed = { ...item, revision: 'AAAAAAAAB+A=' };
+  network.use(
+    getGetCruisesMockHandler([item]),
+    getDeleteCruiseMockHandler(
+      () => {
+        network.use(getGetCruisesMockHandler([changed]));
+        return fail(409, { detail: 'Dane zostały w międzyczasie zmienione.' })();
+      },
+      { once: true }
+    )
+  );
+  await page.goto('/cruises');
+  // The error toast is a dialog too, so find the modal by its title.
+  const dialog = page.getByRole('dialog', { name: `Czy na pewno chcesz usunąć rejs nr. ${item.number}?` });
+  const remove = async () => {
+    await page.getByRole('button', { name: 'Usuń', exact: true }).click();
+    await dialog.getByRole('button', { name: /^Usuń/ }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await remove();
+  await expect(page.getByText('Rejs został w międzyczasie usunięty lub zmieniony.')).toBeVisible();
+  network.use(getDeleteCruiseMockHandler());
+  await remove();
+  expect(requests.queries(`DELETE /cruises/${item.id}`)).toEqual([
+    { revision: item.revision },
+    { revision: changed.revision },
+  ]);
+});
+
 test('hovering the cruises link loads the list once for the navigation that follows', async ({ page, requests }) => {
   await page.clock.install();
   await page.goto('/');
@@ -578,8 +613,9 @@ test('a cruise is confirmed, completed and reverted step by step, offering the a
 
   const fetches = requests.queries(`GET /cruises/${item.id}`).length;
   await button('Usuń rejs').click();
-  await dialog.getByRole('button', { name: `Potwierdź usunięcie rejsu nr. ${item.number}` }).click();
+  await dialog.getByRole('button', { name: `Usuń rejs nr. ${item.number}` }).click();
   await expect(page.getByRole('heading', { name: 'Rejsy' })).toBeVisible();
+  await expect(page.getByText('Rejs został usunięty.')).toBeVisible();
   expect(requests.queries(`DELETE /cruises/${item.id}`)).toHaveLength(1);
   expect(requests.queries(`GET /cruises/${item.id}`)).toHaveLength(fetches);
 });

@@ -1,4 +1,3 @@
-import React from 'react';
 import { isInRole, useCurrentUser } from '@/integrations/tanstack/query/auth';
 import { SupervisorEmailCorrection } from '@/features/applications/components/SupervisorEmailCorrection';
 
@@ -7,7 +6,6 @@ import { Guard } from '@/components/shared/Guard';
 import { Role } from '@/integrations/auth/types';
 import { AcceptButton } from './actions/AcceptButton';
 import { RejectButton } from './actions/RejectButton';
-import { RejectConfirmation } from './actions/RejectConfirmation';
 import { ResendInvitationButton } from './actions/ResendInvitationButton';
 import { useApplication } from '@/features/applications/hooks/useApplicationDetails';
 import { CruiseApplicationStatus } from '@/api/generated/schemas';
@@ -20,15 +18,6 @@ type Props = {
 export function ActionsSection({ onAccept, onReject, disabled }: Props) {
   const application = useApplication();
   const user = useCurrentUser();
-  const [confirmationMode, setConfirmationMode] = React.useState(false);
-
-  if (confirmationMode) {
-    return (
-      <FloatingActionsSection>
-        <RejectConfirmation onReject={onReject} setConfirmationMode={setConfirmationMode} disabled={disabled} />
-      </FloatingActionsSection>
-    );
-  }
 
   switch (application.status) {
     case CruiseApplicationStatus.enum.waitingForSupervisor: {
@@ -41,7 +30,7 @@ export function ActionsSection({ onAccept, onReject, disabled }: Props) {
           {office && (
             <>
               <ResendInvitationButton applicationId={application.id} />
-              <RejectButton setConfirmationMode={setConfirmationMode} />
+              <RejectButton onReject={onReject} disabled={disabled} />
             </>
           )}
         </FloatingActionsSection>
@@ -51,7 +40,7 @@ export function ActionsSection({ onAccept, onReject, disabled }: Props) {
       return (
         <Guard allowedRoles={[Role.Administrator, Role.ShipOwner]}>
           <FloatingActionsSection>
-            <RejectButton setConfirmationMode={setConfirmationMode} />
+            <RejectButton onReject={onReject} disabled={disabled} />
             <AcceptButton onAccept={onAccept} disabled={disabled} />
           </FloatingActionsSection>
         </Guard>

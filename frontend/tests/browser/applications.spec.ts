@@ -361,12 +361,15 @@ test.describe('application review', () => {
 
     await page.getByRole('button', { name: 'Odrzuć zgłoszenie' }).click();
     expect(decisions()).toHaveLength(1);
-    await page.getByRole('button', { name: 'Potwierdź odrzucenie' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^Odrzuć/ })
+      .click();
     await expect.poll(decisions).toEqual([
       { accept: true, revision: application().revision },
       { accept: false, revision: application().revision },
     ]);
-    await expect(page.getByRole('button', { name: 'Potwierdź odrzucenie' })).toHaveCount(0);
+    await expect(page.getByRole('dialog').getByRole('button', { name: /^Odrzuć/ })).toHaveCount(0);
   });
 
   test('the office resends the supervisor link once', async ({ page, network, requests }) => {

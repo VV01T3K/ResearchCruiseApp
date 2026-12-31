@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, lazyRouteComponent } from '@tanstack/react-router';
 import { allowOnly } from '@/lib/guards';
 import { ArrowSquareOutIcon, PlusIcon } from '@phosphor-icons/react';
 import { Suspense, useState } from 'react';
+import { ApiError, getErrorMessage } from '@/api/errors';
 import { Button, ButtonLink } from '@/components/shared/Button';
 import { Guard } from '@/components/shared/Guard';
 import { Layout } from '@/components/shared/Layout';
@@ -9,6 +11,7 @@ import { Modal } from '@/components/shared/Modal';
 import { Tabs } from '@/components/shared/Tabs';
 import { toast } from '@/components/shared/layout/toast';
 import { Role } from '@/integrations/auth/types';
+import { ConfirmationModal } from '@/features/confirmation/ConfirmationModal';
 import { ExportForm } from '@/features/cruises/components/ExportForm';
 import { TableView } from '@/features/cruises/components/TableView';
 import {
@@ -17,7 +20,7 @@ import {
   useDeleteCruise,
   useGetCruisesSuspense,
 } from '@/api/generated/endpoints/cruises.gen';
-import { groupedQueryStaleTime } from '@/integrations/tanstack/query/root-provider';
+import { groupedQueryStaleTime, refreshQueries } from '@/integrations/tanstack/query/root-provider';
 import type { AutoPlanResponse, CruiseResponse } from '@/api/generated/schemas';
 
 // Reloads the page once when a newer release has replaced the file.
@@ -35,12 +38,31 @@ export const Route = createFileRoute('/cruises/')({
 
 function CruisesPage() {
   const cruisesQuery = useGetCruisesSuspense({ query: { staleTime: groupedQueryStaleTime } });
-  const deleteCruiseMutation = useDeleteCruise();
+  const queryClient = useQueryClient();
+  const deleteCruiseMutation = useDeleteCruise({
+    mutation: {
+      onError: async (error) => {
+        if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {
+          toast.error('Rejs został w międzyczasie usunięty lub zmieniony.');
+          await refreshQueries(queryClient);
+          setIsDeletionModalOpen(false);
+        } else {
+          toast.error(getErrorMessage(error, 'Nie udało się usunąć rejsu'));
+        }
+      },
+    },
+  });
   const autoAddCruisesMutation = useAutoPlanCruises();
 
   const [cruiseSelectedForDeletion, setCruiseSelectedForDeletion] = useState<CruiseResponse | undefined>(undefined);
+  const [isDeletionModalOpen, setIsDeletionModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [autoPlanResult, setAutoPlanResult] = useState<AutoPlanResponse | undefined>(undefined);
+
+  function askToDelete(cruise: CruiseResponse) {
+    setCruiseSelectedForDeletion(cruise);
+    setIsDeletionModalOpen(true);
+  }
 
   function autoAddCruises() {
     autoAddCruisesMutation.mutate(undefined, {
@@ -86,47 +108,30 @@ function CruisesPage() {
     <>
       <Layout title="Rejsy">
         <Tabs tabNames={['Lista rejsów', 'Kalendarz']}>
-          <TableView cruises={cruisesQuery.data} buttons={buttons} deleteCruise={setCruiseSelectedForDeletion} />
+          <TableView cruises={cruisesQuery.data} buttons={buttons} deleteCruise={askToDelete} />
           <Suspense fallback={null}>
             <CruiseCalendar cruises={cruisesQuery.data} buttons={buttons} />
           </Suspense>
         </Tabs>
       </Layout>
 
-      <Modal
-        title={`Potwierdź usunięcie rejsu nr. ${cruiseSelectedForDeletion?.number}`}
-        isOpen={!!cruiseSelectedForDeletion}
-        onClose={() => setCruiseSelectedForDeletion(undefined)}
+      <ConfirmationModal
+        title={`Czy na pewno chcesz usunąć rejs nr. ${cruiseSelectedForDeletion?.number}?`}
+        confirmLabel={`Usuń rejs nr. ${cruiseSelectedForDeletion?.number}`}
+        isOpen={isDeletionModalOpen}
+        isPending={deleteCruiseMutation.isPending}
+        onConfirm={() => {
+          if (!cruiseSelectedForDeletion) return;
+          deleteCruiseMutation.mutate(
+            { cruiseId: cruiseSelectedForDeletion.id, params: { revision: cruiseSelectedForDeletion.revision } },
+            { onSuccess: () => setIsDeletionModalOpen(false) }
+          );
+        }}
+        onClose={() => setIsDeletionModalOpen(false)}
       >
         Usunięcie rejsu jest nieodwracalne. Rejs zostanie usunięty, a przypisane do niego zgłoszenia wrócą do statusu
         „Zaakceptowane” i będzie można je ponownie zaplanować.
-        <div className="mt-4 flex flex-row gap-4">
-          <Button
-            variant="danger"
-            className="basis-2/3"
-            onClick={() => {
-              if (!cruiseSelectedForDeletion) return;
-              deleteCruiseMutation.mutate(
-                { cruiseId: cruiseSelectedForDeletion.id, params: { revision: cruiseSelectedForDeletion.revision } },
-                { onSuccess: () => setCruiseSelectedForDeletion(undefined) }
-              );
-            }}
-            loading={deleteCruiseMutation.isPending}
-          >
-            Usuń rejs nr. {cruiseSelectedForDeletion?.number}
-          </Button>
-          <Button
-            variant="primaryOutline"
-            className="basis-1/3"
-            onClick={() => {
-              setCruiseSelectedForDeletion(undefined);
-            }}
-            disabled={deleteCruiseMutation.isPending}
-          >
-            Anuluj
-          </Button>
-        </div>
-      </Modal>
+      </ConfirmationModal>
 
       <Modal
         title="Wynik automatycznego planowania"
