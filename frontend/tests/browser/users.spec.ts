@@ -358,6 +358,9 @@ test('a group acceptance cannot be repeated until every request and the user lis
   // The button used to come back right after the last request, so give it time to.
   await page.waitForTimeout(300);
   await expectDisabledActions();
+  // Closing the window now would lose the reason of a refusal.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
   const refetch = page.waitForRequest((request) => request.method() === 'GET' && request.url().endsWith('/api/users'));
   accepted.resolve();
   await refetch;

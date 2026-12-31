@@ -72,6 +72,7 @@ export function ChangePasswordForm() {
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     e.stopPropagation();
+    setResult(undefined);
     void form.handleSubmit();
   }
 
@@ -91,7 +92,7 @@ export function ChangePasswordForm() {
       </form.AppField>
 
       <div className="flex justify-end pt-4">
-        <form.Subscribe selector={(state) => state.isSubmitting} key={result?.variant}>
+        <form.Subscribe selector={(state) => state.isSubmitting}>
           {(isSubmitting) => (
             <Button type="submit" loading={isSubmitting}>
               Zmień hasło

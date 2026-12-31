@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { allowOnly } from '@/lib/guards';
 import { Role, getRoleLabel } from '@/integrations/auth/types';
+import { useIsMutating } from '@tanstack/react-query';
 import { RowSelectionState } from '@tanstack/react-table';
 import { ColumnDef } from '@/integrations/tanstack/table/features';
 import React from 'react';
@@ -109,6 +110,7 @@ function UserManagementPage() {
     query: { select: mapUsersWithRoles, staleTime: usersStaleTime },
   });
   const currentUserRole = currentUser?.roles[0] as Role;
+  const isSaving = useIsMutating() > 0;
 
   function handleModalClose() {
     setModalState({ state: 'none' });
@@ -158,6 +160,7 @@ function UserManagementPage() {
                 key="groupActionsModal"
                 isOpen={modalState.state === 'groupActionsModal'}
                 onClose={handleModalClose}
+                dismissible={!isSaving}
                 title="Akcje grupowe"
               >
                 <GroupActionsSection
@@ -173,7 +176,12 @@ function UserManagementPage() {
         />
       </Layout>
 
-      <Modal isOpen={modalState.state === 'newUserModal'} onClose={handleModalClose} title="Dodaj użytkownika">
+      <Modal
+        isOpen={modalState.state === 'newUserModal'}
+        onClose={handleModalClose}
+        dismissible={!isSaving}
+        title="Dodaj użytkownika"
+      >
         <EditForm
           allUsers={usersQuery.data}
           allowedRoles={allowedRoles[currentUserRole]}
@@ -184,6 +192,7 @@ function UserManagementPage() {
       <Modal
         isOpen={modalState.state === 'editUserModal' && 'user' in modalState}
         onClose={handleModalClose}
+        dismissible={!isSaving}
         title="Edytuj użytkownika"
         className="max-w-2xl"
       >

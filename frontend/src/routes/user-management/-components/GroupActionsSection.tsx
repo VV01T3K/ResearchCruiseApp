@@ -61,6 +61,12 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
     const results = await Promise.allSettled(users.map((user) => change({ userId: user.id })));
     const failures = results.filter((result) => result.status === 'rejected');
 
+    if (failures.length > 0) {
+      const reasons = failures.map(({ reason }) => getProblemDetail(reason, 'Nieznany błąd. Spróbuj ponownie.'));
+      const failed = `${failures.length} ${plural(failures.length, 'użytkownika', 'użytkowników', 'użytkowników')}`;
+      showError([`${messages.failure} ${failed}:`, ...new Set(reasons)].join('\n'));
+    }
+
     if (failures.length < users.length) {
       await refreshQueries(
         queryClient,
@@ -74,9 +80,6 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
       return;
     }
 
-    const reasons = failures.map(({ reason }) => getProblemDetail(reason, 'Nieznany błąd. Spróbuj ponownie.'));
-    const failed = `${failures.length} ${plural(failures.length, 'użytkownika', 'użytkowników', 'użytkowników')}`;
-    showError([`${messages.failure} ${failed}:`, ...new Set(reasons)].join('\n'));
     setIsSaving(false);
   }
 
