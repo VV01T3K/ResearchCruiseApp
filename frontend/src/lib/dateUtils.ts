@@ -38,8 +38,10 @@ export function formatDate(value: string | Date, format: DateFormat): string {
   return formatters[format].format(date).replace(', ', ' ');
 }
 
-export function toCalendarMonthValue(value: string): string {
-  return calendarDateFormatter.format(parseBackendDateTime(value)).slice(0, 7);
+/** The month to filter by, or none for a stored date that does not exist. */
+export function toCalendarMonths(value: string): string[] {
+  const date = parseBackendDateTime(value);
+  return Number.isNaN(date.getTime()) ? [] : [calendarDateFormatter.format(date).slice(0, 7)];
 }
 
 export function parseBackendDateTime(value: string): Date {

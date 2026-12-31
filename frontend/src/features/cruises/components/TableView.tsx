@@ -8,7 +8,7 @@ import { Guard } from '@/components/shared/Guard';
 import { Table } from '@/components/shared/table/Table';
 import { Role } from '@/integrations/auth/types';
 import { isInRole, useCurrentUser } from '@/integrations/tanstack/query/auth';
-import { formatDate, toCalendarMonthValue } from '@/lib/dateUtils';
+import { formatDate, toCalendarMonths } from '@/lib/dateUtils';
 import { getPersonName, isUnassignedPerson } from '@/lib/applications/person';
 import { ManagerCell } from './ManagerCell';
 import { getCruiseStatusLabel, StatusBadge } from './StatusBadge';
@@ -60,7 +60,7 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
     {
       header: 'Data rozpoczęcia',
       accessorFn: (row) => row.startDate,
-      getUniqueValues: (row) => [toCalendarMonthValue(row.startDate)],
+      getUniqueValues: (row) => toCalendarMonths(row.startDate),
       filterFn: 'inUniqueValues',
       sortDescFirst: true,
       cell: (cell) => (
@@ -81,7 +81,7 @@ export function TableView({ cruises, deleteCruise, buttons }: Props) {
     {
       header: 'Data zakończenia',
       accessorFn: (row) => row.endDate,
-      getUniqueValues: (row) => [toCalendarMonthValue(row.endDate)],
+      getUniqueValues: (row) => toCalendarMonths(row.endDate),
       filterFn: 'inUniqueValues',
       sortDescFirst: true,
       cell: (cell) => (

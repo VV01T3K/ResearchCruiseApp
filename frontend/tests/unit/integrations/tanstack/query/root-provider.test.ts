@@ -30,6 +30,22 @@ it('refetches active queries after a successful mutation unless it opts out', as
   unsubscribe();
 });
 
+it('loads data again when it was still being preloaded during a save', async () => {
+  const preload = Promise.withResolvers<string>();
+  const queryFn = vi.fn(async () => 'po zapisie').mockReturnValueOnce(preload.promise);
+  const options = { queryKey: ['preloaded'], queryFn, staleTime: 30_000 };
+  const preloading = queryClient.query(options);
+
+  await queryClient
+    .getMutationCache()
+    .build(queryClient, { mutationFn: async () => 'ok' })
+    .execute(undefined);
+  preload.resolve('sprzed zapisu');
+
+  await expect(preloading).resolves.toBe('sprzed zapisu');
+  await expect(queryClient.query(options)).resolves.toBe('po zapisie');
+});
+
 it('reports failed actions that have no local error handler', async () => {
   const showError = vi.spyOn(toast, 'error').mockReturnValue('test');
   const mutation = queryClient.getMutationCache().build(queryClient, {
