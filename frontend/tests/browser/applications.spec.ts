@@ -169,7 +169,10 @@ test.describe('application table', () => {
     expect(clearedParams.has('cruiseManager')).toBe(false);
   });
 
-  test('counts that arrive while a filter menu is open keep its search', async ({ page, network }) => {
+  test('counts that arrive while a filter menu is open keep its search and picked options', async ({
+    page,
+    network,
+  }) => {
     const managers = Array.from({ length: 9 }, (_, i) => ({
       ...application().mainManager,
       id: `66666666-6666-4666-8666-66666666666${i}`,
@@ -190,6 +193,8 @@ test.describe('application table', () => {
     await changes['filtered by year'](page);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Filtruj: Kierownik' }).click();
+    const picked = page.getByRole('option', { name: /manager0@/ });
+    await picked.click();
     const search = page.getByRole('combobox', { name: 'Szukaj na liście' });
     await search.pressSequentially('manager8');
     const option = page.getByRole('option', { name: /manager8@/ });
@@ -199,6 +204,8 @@ test.describe('application table', () => {
     await expect(option).toHaveText(/3$/);
     await expect(search).toHaveValue('manager8');
     await expect(search).toBeFocused();
+    await search.clear();
+    await expect(picked).toHaveAttribute('aria-selected', 'true');
   });
 
   test('filter option load failure shows an alert without blocking the table and retries', async ({

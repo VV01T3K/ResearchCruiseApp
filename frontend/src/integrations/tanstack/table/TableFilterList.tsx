@@ -32,17 +32,17 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
   // Snapshot options on open so picking one can't make others vanish mid-selection. A column-supplied
   // list wins over deriving one from loaded rows, and stays live because it can arrive or change while open.
   const [snapshot] = React.useState(() => new Map<string, number>(column.getFacetedUniqueValues()));
-  const [initiallySelected] = React.useState(() => (column.getFilterValue() as string[] | undefined) ?? []);
+  const [everSelected, setEverSelected] = React.useState(() => (column.getFilterValue() as string[] | undefined) ?? []);
   const options = React.useMemo<FilterOption[]>(() => {
     const values = new Map(filterOptions ?? snapshot);
-    for (const value of initiallySelected) {
+    for (const value of everSelected) {
       if (!values.has(value)) values.set(value, 0);
     }
     const entries = [...values];
     const direction = column.columnDef.sortDescFirst ? -1 : 1;
     if (!filterOptions) entries.sort(([a], [b]) => direction * compareFilterOptions(a, b));
     return entries.map(([value, count]) => ({ value, count, label: getFilterOptionLabel?.(value) ?? String(value) }));
-  }, [filterOptions, snapshot, initiallySelected, column, getFilterOptionLabel]);
+  }, [filterOptions, snapshot, everSelected, column, getFilterOptionLabel]);
   const isShortList = !inputType && options.length <= SHORT_LIST_MAX;
   const groups = React.useMemo(() => {
     if (!getFilterOptionGroup) return undefined;
@@ -64,6 +64,7 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
     [options, query]
   );
   function setFilter(values: string[]) {
+    setEverSelected((selected) => [...new Set([...selected, ...values])]);
     column.setFilterValue(values.length ? values : undefined);
   }
 
