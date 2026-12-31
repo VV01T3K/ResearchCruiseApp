@@ -76,7 +76,7 @@ test('A cruise goes from the application to the points for its effects', async (
     await expect(accept).toBeHidden();
     await page.goto('/applications');
     await expect(application.getByText('Zaakceptowane', { exact: true })).toBeVisible();
-    await expect(application.getByText('50 pkt.')).toBeVisible();
+    await expect(application.getByText('50 pkt.', { exact: true })).toBeVisible();
   });
 
   await test.step('The office plans and confirms the cruise', async () => {
@@ -126,6 +126,6 @@ test('A cruise goes from the application to the points for its effects', async (
 
   await test.step('The cruise manager gets the points for the thesis', async () => {
     await page.goto('/cruise-effects');
-    await expect(page.getByRole('row', { name: thesis }).getByText('50 pkt.')).toBeVisible();
+    await expect(page.getByRole('row', { name: thesis }).getByText('50 pkt.', { exact: true })).toBeVisible();
   });
 });

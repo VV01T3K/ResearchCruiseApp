@@ -63,7 +63,7 @@ existed.
 When a scenario fails because the app is wrong, don't change what it expects. Report the problem and mark
 the scenario with `test.fail(title, { annotation: { type: 'issue', description: '<issue URL>' } }, …)`. The
 summary then lists it as a known problem and it does not stop a release. Once the app is fixed, the marked
-scenario fails until the mark is removed.
+scenario fails until the mark is removed. A skipped scenario (`test.skip`) fails the run.
 
 The test can also be started by hand on any branch in **Actions → Full app test → Run workflow**, or
 locally with `vp run -F frontend test:full`.

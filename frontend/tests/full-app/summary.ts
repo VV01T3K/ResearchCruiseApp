@@ -1,7 +1,7 @@
 import { appendFileSync } from 'node:fs';
 import type { FullResult, Reporter, Suite } from '@playwright/test/reporter';
 
-/** Lists the scenarios with their results on the page of the GitHub workflow run. */
+/** Lists the scenarios on the page of the GitHub workflow run, and fails the run when one did not run. */
 export default class Summary implements Reporter {
   #suite?: Suite;
 
@@ -9,13 +9,16 @@ export default class Summary implements Reporter {
     this.#suite = suite;
   }
 
-  onEnd({ status }: FullResult) {
-    if (!process.env.GITHUB_STEP_SUMMARY) return;
-    const scenarios = (this.#suite?.allTests() ?? []).map((test) => {
+  async onEnd(result: FullResult) {
+    const tests = this.#suite?.allTests() ?? [];
+    // Playwright passes a run with skipped tests, but a release needs every scenario to run.
+    const status = tests.some((test) => test.outcome() === 'skipped') ? 'failed' : result.status;
+    if (!process.env.GITHUB_STEP_SUMMARY) return { status };
+    const scenarios = tests.map((test) => {
       const issue = test.annotations.find(({ type }) => type === 'issue')?.description;
       const passed = test.expectedStatus === 'failed' ? `⚠️ known problem: ${issue}` : '✅ passed';
-      const result = { expected: passed, unexpected: '❌ failed', flaky: '❌ failed', skipped: '⚪ not run' };
-      return `| ${test.title} | ${result[test.outcome()]} |`;
+      const label = { expected: passed, unexpected: '❌ failed', flaky: '❌ failed', skipped: '⚪ not run' };
+      return `| ${test.title} | ${label[test.outcome()]} |`;
     });
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
@@ -28,5 +31,6 @@ export default class Summary implements Reporter {
         '',
       ].join('\n')
     );
+    return { status };
   }
 }
