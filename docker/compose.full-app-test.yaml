@@ -1,0 +1,44 @@
+services:
+  db:
+    extends:
+      file: docker-compose.infra.yml
+      service: db
+    container_name: !reset null
+    ports: !reset []
+    volumes: !reset []
+
+  backend:
+    extends:
+      file: docker-compose.dev.yml
+      service: backend
+    container_name: !reset null
+    ports: !reset []
+    environment:
+      - FrontendUrl=http://localhost:${FULL_APP_PORT}
+      - Sentry__Dsn=
+      - Users__2__FirstName=Zastępca
+      - Users__2__LastName=Zastępczy
+      - Users__2__Email=zastepca@test.example
+      - Users__2__Role=CruiseManager
+      - Users__3__FirstName=Armator
+      - Users__3__LastName=Armatorski
+      - Users__3__Email=armator@test.example
+      - Users__3__Role=Shipowner
+      - Users__4__FirstName=Załogant
+      - Users__4__LastName=Pokładowy
+      - Users__4__Email=zaloga@test.example
+      - Users__4__Role=ShipCrew
+      - Users__5__FirstName=Gość
+      - Users__5__LastName=Gościnny
+      - Users__5__Email=gosc@test.example
+      - Users__5__Role=Guest
+
+  frontend:
+    extends:
+      file: docker-compose.dev.yml
+      service: frontend
+    container_name: !reset null
+    environment:
+      - SENTRY_DSN=
+    ports: !override
+      - 127.0.0.1:${FULL_APP_PORT}:8080
