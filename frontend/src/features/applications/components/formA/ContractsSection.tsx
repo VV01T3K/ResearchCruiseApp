@@ -1,4 +1,4 @@
-import { mapContractToValues } from '@/features/applications/schemas/formA.schema';
+import { useLoadHistoricalContract } from '@/features/applications/hooks/useHistoricalContracts';
 import { ColumnDef } from '@/integrations/tanstack/table/features';
 
 import { Accordion } from '@/components/shared/Accordion';
@@ -15,6 +15,8 @@ import { ContractValues, getContractCategoryName } from '@/features/applications
 export function ContractsSection({ context }: { context: FormAViewModel }) {
   const form = useTypedAppFormContext({ defaultValues: formADefaultValues });
   const { isReadonly, initValues } = context;
+
+  const loadHistoricalContract = useLoadHistoricalContract(isReadonly);
 
   function getColumns(): ColumnDef<ContractValues>[] {
     return [
@@ -166,8 +168,10 @@ export function ContractsSection({ context }: { context: FormAViewModel }) {
                     key="historical"
                     options={initValues.historicalContracts.map((contract) => ({
                       label: `${contract.institutionName}, ${contract.institutionUnit}, ${contract.institutionLocalization} - ${contract.description}`,
-                      onSelect: () => {
-                        field.pushValue(mapContractToValues(contract));
+                      onSelect: async () => {
+                        const values = await loadHistoricalContract(contract);
+                        if (!values) return;
+                        field.pushValue(values);
                         field.handleBlur();
                       },
                     }))}

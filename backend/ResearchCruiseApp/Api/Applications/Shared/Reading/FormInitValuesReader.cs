@@ -4,14 +4,12 @@ using ResearchCruiseApp.Api.Applications.Shared;
 using ResearchCruiseApp.Domain;
 using ResearchCruiseApp.Domain.Entities;
 using ResearchCruiseApp.Infrastructure.Identity;
-using ResearchCruiseApp.Infrastructure.Identity.Contracts;
 using ResearchCruiseApp.Infrastructure.Identity.Permissions;
 using ResearchCruiseApp.Infrastructure.Persistence;
 
 namespace ResearchCruiseApp.Api.Applications.Shared;
 
 internal class FormInitValuesReader(
-    IdentityService identityService,
     ContractReader contracts,
     ApplicationDbContext dbContext,
     CurrentUserService currentUserService,
@@ -24,14 +22,11 @@ internal class FormInitValuesReader(
         CancellationToken cancellationToken
     )
     {
-        var users = await identityService.GetAllUsersDtos(cancellationToken);
-        var applications = await GetApplicationsForCurrentUser(cancellationToken);
         var assigned = applicationId is null
             ? null
             : await dbContext
-                .CruiseApplications.Where(
-                    await userPermissionVerifier.GetApplicationVisibilityFilter()
-                )
+                .CruiseApplications.AsNoTracking()
+                .Where(await userPermissionVerifier.GetApplicationVisibilityFilter())
                 .Where(application => application.Id == applicationId && application.FormA != null)
                 .Select(application => new
                 {
@@ -40,20 +35,54 @@ internal class FormInitValuesReader(
                 })
                 .SingleOrDefaultAsync(cancellationToken);
 
+        var cruiseManagerRoleNames = IdentityService.CruiseManagerRoleNames.ToArray();
+        var assignedManagerId = assigned?.CruiseManagerId.ToString();
+        var assignedDeputyId = assigned?.DeputyManagerId.ToString();
+
+        var userRoleRows = await (
+            from user in dbContext.Users.AsNoTracking()
+            join userRole in dbContext.UserRoles.AsNoTracking()
+                on user.Id equals userRole.UserId
+                into userRoles
+            from userRole in userRoles.DefaultIfEmpty()
+            join role in dbContext.Roles.AsNoTracking() on userRole.RoleId equals role.Id into roles
+            from role in roles.DefaultIfEmpty()
+            where
+                (user.Accepted && cruiseManagerRoleNames.Contains(role!.Name!))
+                || user.Id == assignedManagerId
+                || user.Id == assignedDeputyId
+            select new
+            {
+                Option = new UserOption
+                {
+                    Id = Guid.Parse(user.Id),
+                    Email = user.Email ?? string.Empty,
+                    FirstName = user.FirstName,
+                    LastName = user.LastName,
+                },
+                user.Accepted,
+                RoleName = role != null ? role.Name : null,
+            }
+        ).ToListAsync(cancellationToken);
+
+        var applications = await GetApplicationsForCurrentUser(cancellationToken);
+
         var result = await CreatePublicFormA(cancellationToken);
-        result.CruiseManagers = users
-            .Where(user =>
-                (user.Accepted && user.Roles.Any(IdentityService.CruiseManagerRoleNames.Contains))
-                || user.Id == assigned?.CruiseManagerId
+        result.CruiseManagers = userRoleRows
+            .Where(row =>
+                (row.Accepted && cruiseManagerRoleNames.Contains(row.RoleName))
+                || row.Option.Id == assigned?.CruiseManagerId
             )
-            .Select(ToUserOption)
+            .Select(row => row.Option)
+            .DistinctBy(option => option.Id)
             .ToList();
-        result.DeputyManagers = users
-            .Where(user =>
-                (user.Accepted && user.Roles.Contains(RoleName.CruiseManager))
-                || user.Id == assigned?.DeputyManagerId
+        result.DeputyManagers = userRoleRows
+            .Where(row =>
+                (row.Accepted && row.RoleName == RoleName.CruiseManager)
+                || row.Option.Id == assigned?.DeputyManagerId
             )
-            .Select(ToUserOption)
+            .Select(row => row.Option)
+            .DistinctBy(option => option.Id)
             .ToList();
         result.HistoricalResearchTasks = applications
             .SelectMany(application => application.FormA?.FormAResearchTasks ?? [])
@@ -61,7 +90,10 @@ internal class FormInitValuesReader(
             .Distinct()
             .Select(ApplicationMappings.ToResearchTaskFields)
             .ToList();
-        result.HistoricalContracts = await CreateHistoricalContracts(applications);
+        result.HistoricalContracts = await CreateHistoricalContracts(
+            applications,
+            cancellationToken
+        );
         result.HistoricalGuestInstitutions = applications
             .SelectMany(application => application.FormA?.FormAGuestUnits ?? [])
             .Select(unit => unit.GuestUnit.Name)
@@ -88,23 +120,36 @@ internal class FormInitValuesReader(
         if (application.FormA is null)
             return result;
 
-        var manager = await identityService.GetUserDtoById(application.FormA.CruiseManagerId);
-        var deputy = await identityService.GetUserDtoById(application.FormA.DeputyManagerId);
-        result.CruiseManagers = manager is not null ? [ToUserOption(manager)] : [];
-        result.DeputyManagers = deputy is not null ? [ToUserOption(deputy)] : [];
+        var managerId = application.FormA.CruiseManagerId.ToString();
+        var deputyId = application.FormA.DeputyManagerId.ToString();
+        var users = await dbContext
+            .Users.AsNoTracking()
+            .Where(user => user.Id == managerId || user.Id == deputyId)
+            .Select(user => new UserOption
+            {
+                Id = Guid.Parse(user.Id),
+                Email = user.Email ?? string.Empty,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+            })
+            .ToListAsync(cancellationToken);
+
+        result.CruiseManagers = users.FindAll(user => user.Id == application.FormA.CruiseManagerId);
+        result.DeputyManagers = users.FindAll(user => user.Id == application.FormA.DeputyManagerId);
         return result;
     }
 
     public async Task<FormBOptions> CreateFormB(CancellationToken cancellationToken) =>
         new()
         {
-            ShipEquipments = (
-                await dbContext
-                    .ShipEquipments.Where(equipment => equipment.IsActive)
-                    .ToListAsync(cancellationToken)
-            )
-                .Select(ApplicationMappings.ToShipEquipmentOption)
-                .ToList(),
+            ShipEquipments = await dbContext
+                .ShipEquipments.Where(equipment => equipment.IsActive)
+                .Select(equipment => new ShipEquipmentOption
+                {
+                    Id = equipment.Id,
+                    Name = equipment.Name,
+                })
+                .ToListAsync(cancellationToken),
         };
 
     private async Task<FormAOptions> CreatePublicFormA(CancellationToken cancellationToken) =>
@@ -121,19 +166,15 @@ internal class FormInitValuesReader(
             ],
             ShipUsages = FormAValuesConstants.ShipUsages,
             StandardSpubTasks = FormAValuesConstants.StandardSpubTasks,
-            ResearchAreas = (
-                await dbContext
-                    .ResearchAreas.Where(area => area.IsActive)
-                    .ToListAsync(cancellationToken)
-            )
-                .Select(ApplicationMappings.ToResearchAreaOption)
-                .ToList(),
+            ResearchAreas = await dbContext
+                .ResearchAreas.Where(area => area.IsActive)
+                .Select(area => new ResearchAreaOption(area.Id, area.Name))
+                .ToListAsync(cancellationToken),
             CruiseGoals = FormAValuesConstants.CruiseGoals,
-            UgUnits = (
-                await dbContext.UgUnits.Where(unit => unit.IsActive).ToListAsync(cancellationToken)
-            )
-                .Select(ApplicationMappings.ToUgUnitOption)
-                .ToList(),
+            UgUnits = await dbContext
+                .UgUnits.Where(unit => unit.IsActive)
+                .Select(unit => new UgUnitOption { Id = unit.Id, Name = unit.Name })
+                .ToListAsync(cancellationToken),
             HistoricalResearchTasks = [],
             HistoricalContracts = [],
             HistoricalGuestInstitutions = [],
@@ -149,27 +190,70 @@ internal class FormInitValuesReader(
         return userId is null
             ? []
             : await dbContext
-                .CruiseApplications.IncludeFormA()
-                .IncludeFormAContent()
-                .IncludeFormAContractFiles()
+                .CruiseApplications.AsNoTracking()
+                .AsSplitQuery()
+                .IncludeFormA()
+                .Include(application => application.FormA!.FormAResearchTasks)
+                    .ThenInclude(task => task.ResearchTask)
+                .Include(application => application.FormA!.FormAContracts)
+                    .ThenInclude(contract => contract.Contract)
+                .Include(application => application.FormA!.FormAGuestUnits)
+                    .ThenInclude(unit => unit.GuestUnit)
+                .Include(application => application.FormA!.FormASpubTasks)
+                    .ThenInclude(task => task.SpubTask)
                 .Where(application =>
-                    application.FormA!.CruiseManagerId == userId.Value
-                    || application.FormA.DeputyManagerId == userId.Value
+                    application.FormA != null
+                    && (
+                        application.FormA.CruiseManagerId == userId.Value
+                        || application.FormA.DeputyManagerId == userId.Value
+                    )
                 )
                 .ToListAsync(cancellationToken);
     }
 
     private async Task<List<ContractFields>> CreateHistoricalContracts(
-        IEnumerable<CruiseApplication> applications
+        IEnumerable<CruiseApplication> applications,
+        CancellationToken cancellationToken
     )
     {
-        var tasks = applications
+        var used = applications
             .SelectMany(application => application.FormA?.FormAContracts ?? [])
             .Select(contract => contract.Contract)
-            .Distinct()
-            .Select(contracts.Create);
+            .DistinctBy(contract => contract.Id)
+            .ToList();
+        var usedIds = used.Select(contract => contract.Id).ToList();
+        var usedFiles = dbContext.ContractFiles.Where(file => usedIds.Contains(file.ContractId));
+        // SQL Server ignores trailing zero bytes when it compares binary data, so compare the length too.
+        var files = await usedFiles
+            .Select(file => new
+            {
+                file.ContractId,
+                file.FileName,
+                SameContentAs = usedFiles
+                    .Where(other =>
+                        other.FileContent!.Length == file.FileContent!.Length
+                        && other.FileContent == file.FileContent
+                    )
+                    .Min(other => other.Id),
+            })
+            .ToListAsync(cancellationToken);
+        var scans = files.ToLookup(
+            file => file.ContractId,
+            file => $"{file.SameContentAs}:{file.FileName}"
+        );
 
-        return (await Task.WhenAll(tasks)).ToList();
+        return used.DistinctBy(contract =>
+                (
+                    contract.Category,
+                    contract.InstitutionName,
+                    contract.InstitutionUnit,
+                    contract.InstitutionLocalization,
+                    contract.Description,
+                    string.Join('\n', scans[contract.Id].Order())
+                )
+            )
+            .Select(contracts.CreateWithoutScans)
+            .ToList();
     }
 
     private async Task<List<PublicationFields>> GetHistoricalPublications(
@@ -180,22 +264,11 @@ internal class FormInitValuesReader(
         if (userId is null)
             return [];
 
-        return (
-            await dbContext
-                .UserPublications.Include(publication => publication.Publication)
-                .Where(publication => publication.UserId == userId.Value)
-                .ToListAsync(cancellationToken)
-        )
-            .Select(publication => ApplicationMappings.ToPublicationFields(publication.Publication))
-            .ToList();
+        var publications = await dbContext
+            .UserPublications.AsNoTracking()
+            .Where(publication => publication.UserId == userId.Value)
+            .Select(publication => publication.Publication)
+            .ToListAsync(cancellationToken);
+        return publications.ConvertAll(ApplicationMappings.ToPublicationFields);
     }
-
-    private static UserOption ToUserOption(UserDto user) =>
-        new()
-        {
-            Id = user.Id,
-            Email = user.Email,
-            FirstName = user.FirstName,
-            LastName = user.LastName,
-        };
 }

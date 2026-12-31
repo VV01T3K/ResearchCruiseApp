@@ -1,10 +1,12 @@
 import type { CruiseApplicationStatus } from '@/api/generated/schemas';
 import {
   getCreateApplicationMockHandler,
+  getGetApplicationFormAContextMockHandler,
   getGetApplicationFormAMockHandler,
   getGetApplicationFormBMockHandler,
   getGetApplicationFormCMockHandler,
   getGetApplicationMockHandler,
+  getGetHistoricalContractScansMockHandler,
   getRefillApplicationFormBMockHandler,
   getUpdateApplicationFormAMockHandler,
   getUpdateApplicationFormBMockHandler,
@@ -14,7 +16,7 @@ import {
 import { test, expect, applicationForms, dropFile, fail } from './fixtures';
 import { admin, deputyAccount, managerAccount, outsider } from '../data/accounts';
 import { application } from '../data/cruises';
-import { applicationId, formA as formAFields, formB, formC } from '../data/forms';
+import { applicationId, formA as formAFields, formB, formC, formOptions } from '../data/forms';
 
 const formA = `/applications/${applicationId}/formA?mode=edit`;
 const savedForm = (form: string) => `PUT /applications/${applicationId}/${form}`;
@@ -364,6 +366,76 @@ test('form A research areas keep only PDF attachments and link them after saving
     await expect(link).toHaveAttribute('download', file.name);
   }
   await expect(areas.getByRole('button', { name: /^Usuń plik/ })).toHaveCount(0);
+});
+
+test('form A cannot be saved before the scans of a picked contract have loaded', async ({
+  page,
+  network,
+  requests,
+}) => {
+  const contract = {
+    category: 'domestic' as const,
+    institutionName: 'Instytut Morski',
+    institutionUnit: 'Zakład Oceanografii',
+    institutionLocalization: 'Gdynia',
+    description: 'Wspólne pomiary',
+  };
+  const scan = { name: 'umowa.pdf', content: 'JVBERi0=' };
+  const { promise: scansSent, resolve: sendScans } = Promise.withResolvers<void>();
+  network.use(
+    getGetApplicationFormAContextMockHandler({
+      ...formOptions(),
+      historicalContracts: [{ ...contract, id: applicationId, scans: [] }],
+    }),
+    getGetHistoricalContractScansMockHandler(() => scansSent.then(() => [scan])),
+    getUpdateApplicationFormAMockHandler()
+  );
+  await page.goto(formA);
+  const send = page.getByRole('button', { name: 'Wyślij', exact: true });
+  await page.getByRole('combobox', { name: 'Dodaj historyczną umowę' }).click();
+  await page.getByRole('option', { name: /Instytut Morski/ }).click();
+  await expect(send).toBeDisabled();
+  sendScans();
+  await send.click();
+  await expect(page).toHaveURL('/');
+  expect(requests.bodies(savedForm('form-a'))).toEqual([
+    expect.objectContaining({ form: expect.objectContaining({ contracts: [{ ...contract, scans: [scan] }] }) }),
+  ]);
+});
+
+test('leaving form A while a picked contract loads leaves nothing behind for the next form', async ({
+  page,
+  network,
+}) => {
+  network.use(
+    getGetApplicationFormAContextMockHandler({
+      ...formOptions(),
+      historicalContracts: [
+        {
+          id: applicationId,
+          category: 'domestic',
+          institutionName: 'Instytut Morski',
+          institutionUnit: 'Zakład Oceanografii',
+          institutionLocalization: 'Gdynia',
+          description: 'Wspólne pomiary',
+          scans: [],
+        },
+      ],
+    }),
+    getGetHistoricalContractScansMockHandler(() => new Promise(() => {}))
+  );
+  const home = page.getByRole('link', { name: 'Portal rejsów badawczych R/V Oceanograf' });
+  await page.goto(formA);
+  await page.getByRole('combobox', { name: 'Dodaj historyczną umowę' }).click();
+  await page.getByRole('option', { name: /Instytut Morski/ }).click();
+  await home.click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByText(/skan/i)).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Wyślij', exact: true })).toBeEnabled();
+  await home.click();
+  await expect(page).toHaveURL('/');
 });
 
 test('a new application can be created as an incomplete draft with a note', async ({ page, network, requests }) => {

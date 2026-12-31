@@ -231,6 +231,46 @@ public sealed class ContractScanHttpTests(SqlFixture fixture) : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task HistoricalContracts_WhenEqualContractsAreStoredTwice_ListsThemOnce()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new TestApplication(fixture.ConnectionString);
+        var form = await CompleteForm(app);
+        using var client = await TestApplications.Login(app, "owner@example.invalid");
+        var first = new FileContent { Name = "scan.txt", Content = Content(20, false) };
+        var sameSize = new FileContent { Name = "scan.txt", Content = Content(20, false, 'b') };
+        foreach (var scan in new[] { first, sameSize, first, sameSize })
+        {
+            form.Contracts.Clear();
+            form.Contracts.Add(Contract(scan));
+            await CreateDraft(app, client, form);
+        }
+        await app.InDatabase(async db =>
+        {
+            Assert.True(await db.Contracts.CountAsync(ct) > 2);
+            var sizes = db.ContractFiles.Select(file => file.FileContent!.Length);
+            Assert.Single(await sizes.Distinct().ToListAsync(ct));
+        });
+
+        var context = await client.GetFromJsonAsync<FormAOptions>(
+            "/applications/form-a/context",
+            ct
+        );
+
+        Assert.Equal(2, context!.HistoricalContracts.Count);
+        var contents = new List<string>();
+        foreach (var contract in context.HistoricalContracts)
+        {
+            var scans = await client.GetFromJsonAsync<List<FileContent>>(
+                $"/applications/contracts/{contract.Id}/scans",
+                ct
+            );
+            contents.Add(Assert.Single(scans!).Content);
+        }
+        Assert.Equal([first.Content, sameSize.Content], contents.Order(StringComparer.Ordinal));
+    }
+
     private static ContractFields Contract(params FileContent[] scans) =>
         new()
         {
@@ -242,10 +282,10 @@ public sealed class ContractScanHttpTests(SqlFixture fixture) : IAsyncLifetime
             Scans = scans.ToList(),
         };
 
-    private static string Content(int size, bool dataUri)
+    private static string Content(int size, bool dataUri, char fill = 'a')
     {
         var bytes = new byte[size];
-        Array.Fill(bytes, (byte)'a');
+        Array.Fill(bytes, (byte)fill);
         var content = Convert.ToBase64String(bytes);
         return dataUri ? "data:application/octet-stream;base64," + content : content;
     }

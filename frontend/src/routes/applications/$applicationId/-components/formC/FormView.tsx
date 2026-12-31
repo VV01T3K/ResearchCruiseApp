@@ -1,4 +1,6 @@
 import { submitApplicationForm } from '@/integrations/tanstack/form/submitApplicationForm';
+import { useIsFetching } from '@tanstack/react-query';
+import { contractScansFilter } from '@/features/applications/hooks/useHistoricalContracts';
 import { useRef } from 'react';
 import { useReactToPrint } from 'react-to-print';
 
@@ -32,6 +34,7 @@ type Props = {
 };
 export function FormView({ context }: Props) {
   const form = useFormCContext();
+  const isLoadingScans = useIsFetching(contractScansFilter) > 0;
   const componentRef = useRef(null);
 
   const handlePrint = useReactToPrint({ contentRef: componentRef });
@@ -78,7 +81,7 @@ export function FormView({ context }: Props) {
         <ActionsSection
           onSaveDraft={context.onSaveDraft}
           onPrint={handlePrint}
-          disabled={context.actionsDisabled}
+          disabled={context.actionsDisabled || isLoadingScans}
           context={context}
         />
       </form>
