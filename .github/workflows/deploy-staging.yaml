@@ -25,6 +25,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      frontend: ${{ steps.digest.outputs.frontend }}
+      backend: ${{ steps.digest.outputs.backend }}
 
     strategy:
       matrix:
@@ -63,6 +66,7 @@ jobs:
           tags: type=raw,value=staging-candidate
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
@@ -77,6 +81,10 @@ jobs:
             sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,scope=${{ matrix.component }},mode=max
+
+      - name: Save image digest
+        id: digest
+        run: echo "${{ matrix.component }}=${{ steps.build.outputs.digest }}" >> "$GITHUB_OUTPUT"
 
   deploy:
     name: Deploy staging
@@ -103,8 +111,8 @@ jobs:
       - name: Tag images as staging
         run: |
           image=ghcr.io/${GITHUB_REPOSITORY,,}
-          docker buildx imagetools create -t "$image/frontend:staging" "$image/frontend:staging-candidate"
-          docker buildx imagetools create -t "$image/backend:staging" "$image/backend:staging-candidate"
+          docker buildx imagetools create -t "$image/frontend:staging" "$image/frontend@${{ needs.build.outputs.frontend }}"
+          docker buildx imagetools create -t "$image/backend:staging" "$image/backend@${{ needs.build.outputs.backend }}"
 
       - name: Sync configuration and deploy
         env:
