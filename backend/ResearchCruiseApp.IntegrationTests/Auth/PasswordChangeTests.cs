@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ResearchCruiseApp.Api.Users;
 using ResearchCruiseApp.Domain;
@@ -41,10 +42,13 @@ public sealed class PasswordChangeTests(SqlFixture fixture) : IAsyncLifetime
             new("IncorrectPassword1!", replacement),
             new(TestUsers.Password, "weak"),
         ];
+        var reasons = new HashSet<string>();
         foreach (var request in rejected)
         {
             using var denied = await client.PatchAsJsonAsync("/users/me/password", request, ct);
             Assert.Equal(HttpStatusCode.BadRequest, denied.StatusCode);
+            var problem = await denied.Content.ReadFromJsonAsync<ProblemDetails>(ct);
+            Assert.True(reasons.Add(problem!.Detail!), "Each cause needs its own reason.");
             await app.InDatabase(async db =>
             {
                 var stored = await db.Users.SingleAsync(ct);

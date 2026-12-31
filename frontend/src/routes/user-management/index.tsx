@@ -140,20 +140,36 @@ function UserManagementPage() {
           rowSelectionState={selectedUsers}
           setRowSelectionState={setSelectedUsers}
           getRowId={(row) => row.id}
-          buttons={(defaultButtons) => [
-            <Button key="addUser" variant="primary" onClick={() => setModalState({ state: 'newUserModal' })}>
-              Dodaj użytkownika
-            </Button>,
-            <Button
-              key="groupActions"
-              variant="primaryOutline"
-              disabled={!Object.keys(selectedUsers).length}
-              onClick={() => setModalState({ state: 'groupActionsModal' })}
-            >
-              Akcje Grupowe
-            </Button>,
-            ...defaultButtons,
-          ]}
+          buttons={(defaultButtons, table) => {
+            const visibleSelectedUsers = table.getFilteredSelectedRowModel().rows.map((row) => row.original);
+            return [
+              <Button key="addUser" variant="primary" onClick={() => setModalState({ state: 'newUserModal' })}>
+                Dodaj użytkownika
+              </Button>,
+              <Button
+                key="groupActions"
+                variant="primaryOutline"
+                disabled={!visibleSelectedUsers.length}
+                onClick={() => setModalState({ state: 'groupActionsModal' })}
+              >
+                Akcje Grupowe
+              </Button>,
+              <Modal
+                key="groupActionsModal"
+                isOpen={modalState.state === 'groupActionsModal'}
+                onClose={handleModalClose}
+                title="Akcje grupowe"
+              >
+                <GroupActionsSection
+                  selectedUsers={visibleSelectedUsers}
+                  allUsers={usersQuery.data}
+                  allowToRemoveUsers={currentUserRole === Role.Administrator || currentUserRole === Role.ShipOwner}
+                  close={handleModalClose}
+                />
+              </Modal>,
+              ...defaultButtons,
+            ];
+          }}
         />
       </Layout>
 
@@ -163,18 +179,6 @@ function UserManagementPage() {
           allowedRoles={allowedRoles[currentUserRole]}
           close={handleModalClose}
           allowToRemoveUsers={false}
-        />
-      </Modal>
-      <Modal
-        isOpen={modalState.state === 'groupActionsModal' && Object.keys(selectedUsers).length > 0}
-        onClose={handleModalClose}
-        title="Akcje grupowe"
-      >
-        <GroupActionsSection
-          selectedUsers={usersQuery.data.filter((user) => selectedUsers[user.id])}
-          allUsers={usersQuery.data}
-          allowToRemoveUsers={currentUserRole === Role.Administrator || currentUserRole === Role.ShipOwner}
-          close={handleModalClose}
         />
       </Modal>
       <Modal

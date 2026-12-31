@@ -17,9 +17,15 @@ export async function findActiveAssignments(users: UserResponse[]): Promise<User
   }
 }
 
+const consequences = {
+  role: 'Po zmianie roli',
+  deactivate: 'Po cofnięciu akceptacji',
+  delete: 'Po usunięciu konta',
+};
+
 type Props = {
   items: UserAssignments[] | null;
-  action: 'role' | 'deactivate';
+  action: keyof typeof consequences;
   group?: boolean;
 };
 export function AssignmentsWarning({ items, action, group }: Props) {
@@ -75,8 +81,8 @@ export function AssignmentsWarning({ items, action, group }: Props) {
           </div>
         ))}
         <p>
-          {action === 'role' ? 'Po zmianie roli' : 'Po cofnięciu akceptacji'} {several ? 'stracą' : 'straci'} możliwość
-          ich edycji. Formularze B i C może dokończyć zastępca kierownika lub administrator.
+          {consequences[action]} {several ? 'stracą' : 'straci'} możliwość ich edycji. Formularze B i C może dokończyć
+          zastępca kierownika lub administrator.
         </p>
       </div>
     </Alert>

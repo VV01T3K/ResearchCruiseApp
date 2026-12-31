@@ -340,7 +340,7 @@ internal class IdentityService(
         );
 
         if (!identityResult.Succeeded)
-            return Error.InvalidArgument();
+            return identityResult.ToApplicationResult();
 
         user.RefreshToken = null;
         user.RefreshTokenExpiry = null;
