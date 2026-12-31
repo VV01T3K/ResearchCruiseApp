@@ -135,7 +135,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
   return (
     <div>
       {submitError && (
-        <div>
+        <div className="mb-4">
           <Alert variant="danger" onClose={() => setSubmitError(undefined)}>
             <span className="whitespace-pre-line">{submitError}</span>
           </Alert>
