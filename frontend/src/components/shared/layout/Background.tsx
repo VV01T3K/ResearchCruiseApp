@@ -17,8 +17,8 @@ export default function Background() {
           fetchPriority="low"
           onLoad={() => document.getElementById('background-placeholder')?.remove()}
           className={cn(
-            'h-full w-full object-cover transition-[filter,transform] duration-150 ease-out',
-            isHomepage ? 'scale-100 blur-none' : 'scale-105 blur-md'
+            'h-full w-full scale-105 object-cover transition-[filter] duration-150 ease-out',
+            isHomepage ? 'blur-none' : 'blur-md'
           )}
           alt=""
         />
