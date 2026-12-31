@@ -40,23 +40,22 @@ function CruiseEffectsPage() {
     {
       header: 'Lp.',
       cell: ({ row }) => `${row.index + 1}`,
-      size: 56,
+      size: 5,
     },
     {
       header: 'Zadanie',
       accessorFn: (row) => `${getTaskName(row.effect.type)}`,
-      size: 220,
+      size: 20,
     },
     {
       header: 'Szczegóły',
       cell: ({ row }) => <ReadonlyResearchTaskDetails data={row.original.effect} />,
-      size: 520,
     },
     {
       header: 'Punkty',
       accessorFn: (row) => `${row.points} pkt.`,
       cell: ({ row }) => <Badge>{row.original.points} pkt.</Badge>,
-      size: 110,
+      size: 10,
     },
     {
       header: 'Formularz',
@@ -67,7 +66,7 @@ function CruiseEffectsPage() {
           </Link>
         </div>
       ),
-      size: 120,
+      size: 10,
     },
   ];
 
@@ -85,8 +84,6 @@ function CruiseEffectsPage() {
         <Table
           data={effectsQuery.data.items}
           columns={columns}
-          virtualized
-          getRowId={(row) => row.id}
           emptyTableMessage="Nie znaleziono żadnego efektu rejsu"
         />
       </Layout>
