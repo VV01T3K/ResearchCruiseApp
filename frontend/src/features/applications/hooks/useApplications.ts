@@ -8,15 +8,13 @@ type CruiseApplicationsSort = Required<Pick<GetApplicationsParams, 'sortBy' | 'd
 const DEFAULT_SORT: CruiseApplicationsSort = { sortBy: 'number', descending: true };
 const CRUISE_APPLICATIONS_PAGE_SIZE = 20;
 
-export const applicationsInfiniteQueryKeyPrefix = [...getGetApplicationsQueryKey(), 'infinite'] as const;
-
 export function cruiseApplicationsInfiniteQueryOptions(
   filter: CruiseApplicationsFilter = {},
   sort: CruiseApplicationsSort = DEFAULT_SORT
 ) {
   return infiniteQueryOptions({
     // Share the generated invalidation prefix, with a distinct infinite-query cache entry.
-    queryKey: [...applicationsInfiniteQueryKeyPrefix, filter, sort],
+    queryKey: [...getGetApplicationsQueryKey(), 'infinite', filter, sort],
     queryFn: ({ pageParam, signal }) =>
       getApplications(
         {

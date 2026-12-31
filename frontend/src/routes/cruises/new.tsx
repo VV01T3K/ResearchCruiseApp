@@ -19,10 +19,9 @@ import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking'
 import { useLeaveAfterSave } from '@/integrations/tanstack/router/useLeaveAfterSave';
 import { FormView } from '@/features/cruises/components/FormView';
 import { CruiseFormSchema, cruiseFormDefaultValues } from '@/features/cruises/schemas/form.schema';
-import { getGetCruisesQueryKey, useCreateCruise } from '@/api/generated/endpoints/cruises.gen';
+import { useCreateCruise } from '@/api/generated/endpoints/cruises.gen';
 import {
   getGetApplicationsForCruisePlanningSuspenseQueryOptions,
-  getGetApplicationsQueryKey,
   useGetApplicationsForCruisePlanningSuspense,
 } from '@/api/generated/endpoints/applications.gen';
 import { getGetAvailableCruiseManagersSuspenseQueryOptions } from '@/api/generated/endpoints/users.gen';
@@ -55,7 +54,6 @@ function NewCruisePage() {
       meta: {
         handlesError: true,
         onAccepted: saving.onAccepted,
-        invalidates: [getGetCruisesQueryKey(), getGetApplicationsQueryKey()],
         awaitRefetch: false,
       },
     },

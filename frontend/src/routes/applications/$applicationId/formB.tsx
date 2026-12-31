@@ -19,10 +19,8 @@ import {
 import {
   getGetApplicationCruiseSuspenseQueryOptions,
   getGetApplicationQueryKey,
-  getGetApplicationsForCruisePlanningQueryKey,
 } from '@/api/generated/endpoints/applications.gen';
 import { formAQueryOptions, formBQueryOptions } from '@/features/applications/hooks/useApplicationFormQueries';
-import { applicationsInfiniteQueryKeyPrefix } from '@/features/applications/hooks/useApplications';
 import {
   getGetApplicationFormAContextSuspenseQueryOptions,
   getGetApplicationFormBContextSuspenseQueryOptions,
@@ -85,17 +83,11 @@ function FormBPage() {
   });
   const saving = useSaveTracking();
   const applicationQueryKey = getGetApplicationQueryKey(applicationId);
-  const savedFormQueryKeys = [
-    applicationQueryKey,
-    applicationsInfiniteQueryKeyPrefix,
-    getGetApplicationsForCruisePlanningQueryKey(),
-  ];
   const updateMutation = useUpdateApplicationFormB({
     mutation: {
       meta: {
         handlesError: true,
         onAccepted: saving.onAccepted,
-        invalidates: savedFormQueryKeys,
       },
     },
   });
@@ -103,7 +95,6 @@ function FormBPage() {
     mutation: {
       meta: {
         handlesError: true,
-        invalidates: savedFormQueryKeys,
       },
     },
   });

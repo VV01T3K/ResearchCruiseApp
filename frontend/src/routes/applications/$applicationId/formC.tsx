@@ -20,17 +20,13 @@ import {
   getGetApplicationCruiseSuspenseQueryOptions,
   getGetApplicationFormAContextSuspenseQueryOptions,
   getGetApplicationFormBContextSuspenseQueryOptions,
-  getGetApplicationQueryKey,
-  getGetApplicationsForCruisePlanningQueryKey,
   useUpdateApplicationFormC,
 } from '@/api/generated/endpoints/applications.gen';
-import { getGetCurrentUserCruiseEffectsQueryKey } from '@/api/generated/endpoints/users.gen';
 import {
   formAQueryOptions,
   formBQueryOptions,
   formCQueryOptions,
 } from '@/features/applications/hooks/useApplicationFormQueries';
-import { applicationsInfiniteQueryKeyPrefix } from '@/features/applications/hooks/useApplications';
 import { ApiError, getErrorMessage } from '@/api/errors';
 import { ResearchTaskEffectValues } from '@/features/applications/schemas/types/ResearchTaskEffectValues';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
@@ -86,12 +82,6 @@ function FormCPage() {
       meta: {
         handlesError: true,
         onAccepted: saving.onAccepted,
-        invalidates: [
-          getGetApplicationQueryKey(applicationId),
-          applicationsInfiniteQueryKeyPrefix,
-          getGetApplicationsForCruisePlanningQueryKey(),
-          getGetCurrentUserCruiseEffectsQueryKey(),
-        ],
       },
     },
   });

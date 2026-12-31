@@ -11,7 +11,7 @@ import { plural } from '@/lib/plural';
 import type { UserResponse } from '@/api/generated/schemas';
 import { useAcceptUser, useDeactivateUser, useDeleteUser } from '@/api/generated/endpoints/users.gen';
 import { getProblemDetail } from '@/api/errors';
-import { refreshUserQueries } from './refreshUserQueries';
+import { refreshQueries } from '@/integrations/tanstack/query/root-provider';
 import { AssignmentsWarning, findActiveAssignments, type UserAssignments } from './AssignmentsWarning';
 
 type Props = {
@@ -75,7 +75,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
     const failedCount = results.filter((result) => result.status === 'rejected').length;
 
     if (failedCount < selectedUsers.length) {
-      await refreshUserQueries(queryClient, includesOwnAccount);
+      await refreshQueries(queryClient, includesOwnAccount);
     }
 
     if (failedCount === 0) {
@@ -103,7 +103,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
     const failedCount = results.filter((result) => result.status === 'rejected').length;
 
     if (failedCount < usersToAccept.length) {
-      await refreshUserQueries(
+      await refreshQueries(
         queryClient,
         usersToAccept.some((user) => user.id === currentUser?.id)
       );
@@ -141,7 +141,7 @@ export function GroupActionsSection({ selectedUsers, allUsers, allowToRemoveUser
     const failedCount = results.filter((result) => result.status === 'rejected').length;
 
     if (failedCount < usersToUnAccept.length) {
-      await refreshUserQueries(queryClient, includesOwnAccount);
+      await refreshQueries(queryClient, includesOwnAccount);
     }
 
     if (failedCount === 0) {

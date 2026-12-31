@@ -25,7 +25,6 @@ import { navigateToFirstError } from '@/integrations/tanstack/form/errors';
 import { getRoleLabel, Role } from '@/integrations/auth/types';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
 import {
-  getGetCurrentUserQueryKey,
   useAcceptUser,
   useCreateUser,
   useDeactivateUser,
@@ -35,7 +34,7 @@ import {
 } from '@/api/generated/endpoints/users.gen';
 import { useRequestPasswordReset } from '@/api/generated/endpoints/auth.gen';
 import { getProblemDetail } from '@/api/errors';
-import { refreshUserQueries, userQueryKeys } from './refreshUserQueries';
+import { refreshQueries } from '@/integrations/tanstack/query/root-provider';
 import { AssignmentsWarning, findActiveAssignments, type UserAssignments } from './AssignmentsWarning';
 
 const editingRoles: string[] = [Role.Administrator, Role.ShipOwner, Role.CruiseManager];
@@ -97,11 +96,8 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
 
   const [passwordResetSent, setPasswordResetSent] = React.useState(false);
 
-  const ownUserQueryKeys = isOwnAccount ? [...userQueryKeys, getGetCurrentUserQueryKey()] : userQueryKeys;
-
   const addNewUserMutation = useCreateUser({
     mutation: {
-      meta: { invalidates: userQueryKeys },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas dodawania użytkownika')),
     },
   });
@@ -119,19 +115,18 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
   });
   const deleteUserMutation = useDeleteUser({
     mutation: {
-      meta: { invalidates: userQueryKeys },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas usuwania użytkownika')),
     },
   });
   const acceptUserMutation = useAcceptUser({
     mutation: {
-      meta: { invalidates: ownUserQueryKeys },
+      meta: { changesOwnAccount: isOwnAccount },
       onError: (error) => setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas akceptacji użytkownika')),
     },
   });
   const unAcceptUserMutation = useDeactivateUser({
     mutation: {
-      meta: { invalidates: ownUserQueryKeys },
+      meta: { changesOwnAccount: isOwnAccount },
       onError: (error) =>
         setSubmitError(getProblemDetail(error, 'Wystąpił błąd podczas cofania akceptacji użytkownika')),
     },
@@ -189,12 +184,12 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
             await replaceUserRoleMutation.mutateAsync({ userId: user.id, data: { roleName: value.role } });
             mutated = true;
           }
-          await refreshUserQueries(queryClient, isOwnAccount);
+          await refreshQueries(queryClient, isOwnAccount);
           toast.dismiss(loading);
           close();
           toast.success('Zaktualizowano użytkownika');
         } catch (err) {
-          if (mutated) void refreshUserQueries(queryClient, isOwnAccount);
+          if (mutated) void refreshQueries(queryClient, isOwnAccount);
           toast.dismiss(loading);
           console.error(err);
           toast.error('Nie udało się edytować użytkownika. Sprawdź, czy wszystkie pola są wypełnione poprawnie.');

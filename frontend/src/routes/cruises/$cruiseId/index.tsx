@@ -24,17 +24,13 @@ import { currentUserQueryOptions, isInRole } from '@/integrations/tanstack/query
 import { useAppForm } from '@/integrations/tanstack/form/hook';
 import { UnsavedChangesGuard } from '@/integrations/tanstack/router/UnsavedChangesGuard';
 import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking';
-import {
-  getGetApplicationsForCruisePlanningSuspenseQueryOptions,
-  getGetApplicationsQueryKey,
-} from '@/api/generated/endpoints/applications.gen';
+import { getGetApplicationsForCruisePlanningSuspenseQueryOptions } from '@/api/generated/endpoints/applications.gen';
 import { getGetAvailableCruiseManagersSuspenseQueryOptions } from '@/api/generated/endpoints/users.gen';
 import { FormView } from '@/features/cruises/components/FormView';
 import { CruiseFormSchema, type CruiseFormValues, mapCruiseToValues } from '@/features/cruises/schemas/form.schema';
 import {
   getGetCruiseQueryKey,
   getGetCruiseSuspenseQueryOptions,
-  getGetCruisesQueryKey,
   getUpdateCruiseMutationKey,
   useCompleteCruise,
   useConfirmCruise,
@@ -44,8 +40,6 @@ import {
   type UpdateCruiseMutationVariables,
 } from '@/api/generated/endpoints/cruises.gen';
 import type { CruiseResponse } from '@/api/generated/schemas';
-
-const cruiseInvalidationKeys = [getGetCruisesQueryKey(), getGetApplicationsQueryKey()] as const;
 
 export const Route = createFileRoute('/cruises/$cruiseId/')({
   component: CruiseDetailsPage,
@@ -84,21 +78,17 @@ function CruiseDetailsPage() {
   const saving = useSaveTracking();
   const updateCruiseMutation = useUpdateCruise({
     mutation: {
-      meta: { handlesError: true, onAccepted: saving.onAccepted, invalidates: cruiseInvalidationKeys },
+      meta: { handlesError: true, onAccepted: saving.onAccepted },
     },
   });
   const navigate = useNavigate();
   const forgetCruise = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: getGetCruisesQueryKey(), refetchType: 'none' }),
-      queryClient.invalidateQueries({ queryKey: getGetApplicationsQueryKey(), refetchType: 'none' }),
-    ]);
+    await queryClient.invalidateQueries({ refetchType: 'none' });
     await navigate({ to: '/cruises' });
     queryClient.removeQueries({ queryKey: getGetCruiseQueryKey(cruiseId) });
   };
   const refetchOnConflict = {
     mutation: {
-      meta: { invalidates: cruiseInvalidationKeys },
       // Awaited so the action stays pending until the current version is on screen.
       onError: async (error: unknown) => {
         toast.error(getErrorMessage(error, 'Operacja nie powiodła się'));

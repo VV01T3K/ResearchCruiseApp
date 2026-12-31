@@ -21,12 +21,8 @@ import {
   getFormASubmissionSchema,
 } from '@/features/applications/schemas/formA.schema';
 import { formAQueryOptions } from '@/features/applications/hooks/useApplicationFormQueries';
-import { applicationsInfiniteQueryKeyPrefix } from '@/features/applications/hooks/useApplications';
 import {
-  getGetApplicationFormAContextQueryKey,
   getGetApplicationFormAContextSuspenseQueryOptions,
-  getGetApplicationManagersQueryKey,
-  getGetApplicationQueryKey,
   getGetApplicationSuspenseQueryOptions,
   useUpdateApplicationFormA,
 } from '@/api/generated/endpoints/applications.gen';
@@ -40,7 +36,6 @@ import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking'
 import { useLeaveAfterSave } from '@/integrations/tanstack/router/useLeaveAfterSave';
 import { setServerFormErrors } from '@/integrations/tanstack/form/errors';
 import { ApiError, getErrorMessage } from '@/api/errors';
-import { getGetCurrentUserPublicationsQueryKey } from '@/api/generated/endpoints/users.gen';
 
 export const Route = createFileRoute('/applications/$applicationId/formA')({
   component: FormAPage,
@@ -82,13 +77,6 @@ function FormAPage() {
       meta: {
         handlesError: true,
         onAccepted: saving.onAccepted,
-        invalidates: [
-          getGetApplicationQueryKey(applicationId),
-          applicationsInfiniteQueryKeyPrefix,
-          getGetApplicationManagersQueryKey(),
-          getGetApplicationFormAContextQueryKey(),
-          getGetCurrentUserPublicationsQueryKey(),
-        ],
       },
     },
   });

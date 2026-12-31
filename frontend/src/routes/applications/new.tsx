@@ -19,13 +19,10 @@ import {
   getFormASubmissionSchema,
 } from '@/features/applications/schemas/formA.schema';
 import {
-  getGetApplicationFormAContextQueryKey,
   getGetApplicationFormAContextSuspenseQueryOptions,
-  getGetApplicationManagersQueryKey,
   useCreateApplication,
   useGetApplicationFormAContextSuspense,
 } from '@/api/generated/endpoints/applications.gen';
-import { applicationsInfiniteQueryKeyPrefix } from '@/features/applications/hooks/useApplications';
 import { useGetCruiseBlockades } from '@/api/generated/endpoints/cruises.gen';
 import { useCurrentUser } from '@/integrations/tanstack/query/auth';
 import { useAppForm } from '@/integrations/tanstack/form/hook';
@@ -34,7 +31,6 @@ import { useSaveTracking } from '@/integrations/tanstack/router/useSaveTracking'
 import { useLeaveAfterSave } from '@/integrations/tanstack/router/useLeaveAfterSave';
 import { setServerFormErrors } from '@/integrations/tanstack/form/errors';
 import { getErrorMessage } from '@/api/errors';
-import { getGetCurrentUserPublicationsQueryKey } from '@/api/generated/endpoints/users.gen';
 
 export const Route = createFileRoute('/applications/new')({
   component: NewCruiseApplicationPage,
@@ -66,12 +62,6 @@ function NewCruiseApplicationPage() {
       meta: {
         handlesError: true,
         onAccepted: saving.onAccepted,
-        invalidates: [
-          applicationsInfiniteQueryKeyPrefix,
-          getGetApplicationManagersQueryKey(),
-          getGetApplicationFormAContextQueryKey(),
-          getGetCurrentUserPublicationsQueryKey(),
-        ],
         awaitRefetch: false,
       },
     },
