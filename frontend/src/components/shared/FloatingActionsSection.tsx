@@ -4,18 +4,17 @@ type Props = {
   children?: React.ReactNode;
 };
 export function FloatingActionsSection({ children }: Props) {
-  const popoverRef = React.useRef<HTMLDivElement>(null);
+  const barRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    const popover = popoverRef.current;
-    if (!popover) {
+    const bar = barRef.current;
+    if (!bar) {
       return;
     }
-    popover.showPopover();
     const observer = new ResizeObserver(() => {
-      document.documentElement.style.setProperty('--actions-height', `${popover.offsetHeight + 16}px`);
+      document.documentElement.style.setProperty('--actions-height', `${bar.offsetHeight + 16}px`);
     });
-    observer.observe(popover);
+    observer.observe(bar);
     return () => {
       observer.disconnect();
       document.documentElement.style.removeProperty('--actions-height');
@@ -29,10 +28,9 @@ export function FloatingActionsSection({ children }: Props) {
   return (
     <>
       <div
-        ref={popoverRef}
-        popover="manual"
+        ref={barRef}
         data-actions-section
-        className="fixed inset-auto bottom-4 left-1/2 m-0 flex w-fit max-w-full -translate-x-1/2 gap-4 rounded-2xl popup-surface px-6 py-4"
+        className="fixed bottom-4 left-1/2 z-40 m-0 flex w-fit max-w-full -translate-x-1/2 gap-4 overflow-auto rounded-2xl popup-surface px-6 py-4"
       >
         {children}
       </div>
