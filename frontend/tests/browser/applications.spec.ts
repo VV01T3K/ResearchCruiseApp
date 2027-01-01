@@ -164,6 +164,7 @@ test.describe('application table', () => {
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Wyczyść filtry', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Sortuj i filtruj: Nr' })).toBeFocused();
     await expect(page.getByRole('cell', { name: '2026/17', exact: true })).toBeVisible();
     const clearedParams = new URL(page.url()).searchParams;
     expect(clearedParams.has('number')).toBe(false);
