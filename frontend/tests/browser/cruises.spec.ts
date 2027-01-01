@@ -13,11 +13,15 @@ import {
   getRemoveCruiseConfirmationMockHandler,
   getUpdateCruiseMockHandler,
 } from '@/api/generated/mocks/cruises/cruises.msw.gen';
-import { getGetAvailableCruiseManagersMockHandler } from '@/api/generated/mocks/users/users.msw.gen';
-import type { CruiseResponse } from '@/api/generated/schemas';
-import { test, expect, fail } from './fixtures';
+import {
+  getGetAvailableCruiseManagersMockHandler,
+  getGetCurrentUserCruiseEffectsMockHandler,
+} from '@/api/generated/mocks/users/users.msw.gen';
+import type { CruiseEffectResponse, CruiseResponse } from '@/api/generated/schemas';
+import { applicationForms, test, expect, fail } from './fixtures';
 import { admin, deputy, manager, managerAccount, outsider } from '../data/accounts';
 import { cruise } from '../data/cruises';
+import { applicationId } from '../data/forms';
 
 test.use({ account: admin });
 test.beforeEach(({ network }) =>
@@ -973,7 +977,11 @@ test('cruise table filters by part of the number and by Polish month or year', a
 
   await page.getByRole('button', { name: 'Sortuj i filtruj: Numer' }).click();
   await expect(page.getByRole('textbox', { name: 'Numer' })).toBeFocused();
-  await page.keyboard.type('04');
+  // Typing before existing text must not move the caret to the end.
+  await page.keyboard.type('4');
+  await page.keyboard.press('Home');
+  await page.keyboard.type('10');
+  await expect(page.getByRole('textbox', { name: 'Numer' })).toHaveValue('104');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('2026/104');
   await page.getByRole('button', { name: 'Wyczyść filtr', exact: true }).click();
@@ -997,4 +1005,99 @@ test('cruise table filters by part of the number and by Polish month or year', a
   await page.getByRole('combobox').fill('luty 2025');
   await page.getByRole('combobox').press('Enter');
   await expect(rows).toHaveCount(2);
+});
+
+test('going back from a cruise restores the filters, sorting and tab, and a broken address opens the default list', async ({
+  page,
+  network,
+}) => {
+  const cruises = [1, 2, 3].map((n): CruiseResponse => ({
+    ...cruise(),
+    id: `bbbbbbbb-0000-4000-8000-00000000000${n}`,
+    number: `2026/${n}`,
+    mainManager: n === 3 ? { ...manager, id: outsider.id } : manager,
+  }));
+  network.use(getGetCruisesMockHandler(cruises), getGetCruiseMockHandler(cruises[0]));
+  const numbers = page.locator('tbody tr td:first-child');
+  await page.clock.setFixedTime('2026-06-10T12:00:00Z');
+  await page.goto(
+    '/cruises?tab=map&sortBy=nope&descending=7&status=%5B%22old%22%5D&startDate=%5B%222026-13%22%5D&title=5'
+  );
+  await expect(numbers).toHaveText(['2026/3', '2026/2', '2026/1']);
+
+  await page.getByRole('button', { name: 'Sortuj i filtruj: Numer' }).click();
+  await page.getByRole('button', { name: 'Sortuj rosnąco' }).click();
+  await page.getByRole('button', { name: 'Sortuj i filtruj: Kierownik główny' }).click();
+  await page.getByRole('dialog').locator('label').filter({ hasText: /2$/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(numbers).toHaveText(['2026/1', '2026/2']);
+  expect(page.url()).not.toContain(manager.lastName);
+
+  await page.getByRole('link', { name: 'Szczegóły' }).first().click();
+  await expect(page.getByRole('heading', { name: /Szczegóły rejsu/ })).toBeVisible();
+  await page.goBack();
+  await expect(numbers).toHaveText(['2026/1', '2026/2']);
+
+  await page.getByRole('tab', { name: 'Kalendarz' }).click();
+  await expect(page.locator('[data-calendar-day-tile]').first()).toBeVisible();
+  await page
+    .getByRole('link', { name: `Rejs ${cruises[0].title}` })
+    .first()
+    .click();
+  await expect(page.getByRole('heading', { name: /Szczegóły rejsu/ })).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('[data-calendar-day-tile]').first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Lista rejsów' }).click();
+  await expect(numbers).toHaveText(['2026/1', '2026/2']);
+});
+
+test('cruise effects keep their filters and sorting after opening Form C', async ({ page, network }) => {
+  const effect = (type: string, author: string, points: string): CruiseEffectResponse => ({
+    id: crypto.randomUUID(),
+    userId: admin.id,
+    cruiseApplicationId: applicationId,
+    points,
+    effect: {
+      type,
+      author,
+      title: 'Praca',
+      magazine: null,
+      institution: null,
+      date: null,
+      startDate: null,
+      endDate: null,
+      financingAmount: null,
+      financingApproved: null,
+      description: null,
+      securedAmount: null,
+      ministerialPoints: null,
+      done: 'true',
+      publicationMinisterialPoints: null,
+      managerConditionMet: 'true',
+      deputyConditionMet: 'false',
+    },
+  });
+  network.use(
+    getGetCurrentUserCruiseEffectsMockHandler({
+      skippedCount: 0,
+      items: [effect('0', 'Ewa', '100'), effect('1', 'Jan', '15'), effect('0', 'Ola', '20')],
+    }),
+    ...applicationForms()
+  );
+  const points = page.locator('tbody tr td:nth-child(4)');
+  await page.goto('/cruise-effects?task=%5B%2299%22%5D&points=many&sortBy=nope&descending=true');
+  await expect(points).toHaveText(['100 pkt.', '15 pkt.', '20 pkt.']);
+
+  await page.getByRole('button', { name: 'Sortuj i filtruj: Punkty' }).click();
+  await page.getByRole('button', { name: 'Sortuj rosnąco' }).click();
+  await page.getByRole('button', { name: 'Sortuj i filtruj: Zadanie' }).click();
+  await page.getByRole('checkbox', { name: 'Praca licencjacka' }).click();
+  await page.keyboard.press('Escape');
+  await expect(points).toHaveText(['20 pkt.', '100 pkt.']);
+
+  await page.getByRole('link', { name: 'Formularz C' }).first().click();
+  await expect(page).toHaveURL(/formC/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(points).toHaveText(['20 pkt.', '100 pkt.']);
 });
