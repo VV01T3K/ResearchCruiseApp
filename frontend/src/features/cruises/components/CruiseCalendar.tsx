@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowsOutCardinalIcon } from '@phosphor-icons/react';
+import { PencilSimpleIcon } from '@phosphor-icons/react';
 
 import { Button } from '@/components/shared/Button';
 import { Guard } from '@/components/shared/Guard';
@@ -112,8 +112,8 @@ export function CruiseCalendar({ cruises }: Props) {
                 'Gotowe'
               ) : (
                 <>
-                  <ArrowsOutCardinalIcon className="h-5 w-5" />
-                  Zmień terminy
+                  <PencilSimpleIcon className="h-5 w-5" />
+                  Edytuj kalendarz
                 </>
               )}
             </Button>

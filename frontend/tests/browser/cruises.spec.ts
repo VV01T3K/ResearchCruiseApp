@@ -830,7 +830,7 @@ test('a dragged cruise stays under the pointer when the page is scrolled', async
   await page.clock.setFixedTime('2026-06-10T12:00:00Z');
   await page.goto('/cruises');
   await page.getByRole('tab', { name: 'Kalendarz' }).click();
-  await page.getByRole('button', { name: 'Zmień terminy' }).click();
+  await page.getByRole('button', { name: 'Edytuj kalendarz' }).click();
   await page
     .getByRole('button', { name: `Rejs ${confirmed().title}` })
     .first()
@@ -865,7 +865,7 @@ test('calendar edit mode lets a confirmed cruise be dragged, but not an ended on
   await page.clock.setFixedTime('2026-06-10T12:00:00Z');
   await page.goto('/cruises');
   await page.getByRole('tab', { name: 'Kalendarz' }).click();
-  await page.getByRole('button', { name: 'Zmień terminy' }).click();
+  await page.getByRole('button', { name: 'Edytuj kalendarz' }).click();
 
   await expect(page.getByRole('button', { name: `Rejs ${confirmed().title}` }).first()).toHaveAttribute(
     'aria-roledescription',
@@ -902,7 +902,7 @@ test('calendar edit mode lets a confirmed cruise be dragged, but not an ended on
   await page.getByRole('button', { name: 'Gotowe' }).click();
   await expect(page.getByRole('link', { name: 'Rejs Zakończony' })).toHaveAttribute('href', `/cruises/${ended.id}`);
 
-  await page.getByRole('button', { name: 'Zmień terminy' }).click();
+  await page.getByRole('button', { name: 'Edytuj kalendarz' }).click();
   await locked.click({ force: true });
   await expect(page.getByRole('button', { name: 'Gotowe' })).toBeVisible();
   network.use(getGetCruiseMockHandler(ended), getGetAvailableCruiseManagersMockHandler([admin]));
@@ -936,7 +936,7 @@ test.describe(() => {
     await expect(page.getByRole('columnheader', { name: 'Zgłoszenia' })).toHaveCount(0);
     await page.getByRole('tab', { name: 'Kalendarz' }).click();
     await expect(page.getByRole('button', { name: 'Bieżący miesiąc' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Zmień terminy' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Edytuj kalendarz' })).toHaveCount(0);
 
     await page.goto('/cruises/new?blockade=true');
     await expect(page).toHaveURL('/');
