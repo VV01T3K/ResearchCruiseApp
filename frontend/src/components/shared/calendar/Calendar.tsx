@@ -1,4 +1,4 @@
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { CalendarDotIcon } from '@phosphor-icons/react';
 import {
   DndContext,
   DragOverlay,
@@ -17,16 +17,15 @@ import React from 'react';
 
 import { Button } from '@/components/shared/Button';
 import { CalendarTile } from '@/components/shared/calendar/CalendarTile';
-import { MonthPickerPopover } from '@/components/shared/inputs/dates/MonthPickerPopover';
-import { dateToUtcDay, getDaysInMonth, months, weekDays } from '@/lib/calendarUtils';
+import { dateToUtcDay, getDaysInMonth, getLastUtcDay, weekDays } from '@/lib/calendarUtils';
 import { useNow } from '@/lib/dateUtils';
 import { cn } from '@/lib/utils';
-import type { CalendarEvent, CalendarEventWithRow, CalendarEventDropPayload } from './calendarTypes';
+import type { CalendarEvent, CalendarEventWithRow, CalendarEventDropPayload, CalendarMonth } from './calendarTypes';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMPTY_EVENTS: CalendarEventWithRow[] = [];
 
-function buildEventsByDay(
+export function buildEventsByDay(
   events: CalendarEvent[],
   displayedStartDayUtc: number | undefined,
   displayedEndDayUtc: number | undefined
@@ -36,12 +35,12 @@ function buildEventsByDay(
     return eventsByDay;
   }
 
-  const visible: Array<{ event: CalendarEvent; startUtcDay: number; endUtcDay: number }> = [];
+  const visible: Array<{ event: CalendarEvent; startUtcDay: number; lastUtcDay: number }> = [];
   for (const event of events) {
     const startUtcDay = dateToUtcDay(event.start);
-    const endUtcDay = dateToUtcDay(event.end);
-    if (startUtcDay <= displayedEndDayUtc && endUtcDay >= displayedStartDayUtc) {
-      visible.push({ event, startUtcDay, endUtcDay });
+    const lastUtcDay = getLastUtcDay(event.end);
+    if (startUtcDay <= displayedEndDayUtc && lastUtcDay >= displayedStartDayUtc) {
+      visible.push({ event, startUtcDay, lastUtcDay });
     }
   }
 
@@ -53,12 +52,11 @@ function buildEventsByDay(
     while (row < rowEndDays.length && item.startUtcDay <= rowEndDays[row]) {
       row++;
     }
-    rowEndDays[row] = item.endUtcDay;
+    rowEndDays[row] = item.lastUtcDay;
 
     const eventWithRow: CalendarEventWithRow = { ...item.event, row };
-    const endAtMidnight = item.event.end.getHours() === 0 && item.event.end.getMinutes() === 0;
     const firstDay = Math.max(item.startUtcDay, displayedStartDayUtc);
-    const lastDay = Math.min(endAtMidnight ? item.endUtcDay - DAY_MS : item.endUtcDay, displayedEndDayUtc);
+    const lastDay = Math.min(item.lastUtcDay, displayedEndDayUtc);
     for (let day = firstDay; day <= lastDay; day += DAY_MS) {
       let bucket = eventsByDay.get(day);
       if (!bucket) {
@@ -88,10 +86,11 @@ const pointerWithinDayOrGap: CollisionDetection = (args) => {
 
 type Props = {
   events: CalendarEvent[];
-  buttons?: (predefinedButtons: React.ReactNode[]) => React.ReactNode[];
+  renderMonthPicker: (value: CalendarMonth, onChange: (month: CalendarMonth) => void) => React.ReactNode;
+  actions?: React.ReactNode;
   onEventDrop?: (payload: CalendarEventDropPayload) => Promise<void> | void;
 };
-export function Calendar({ events, buttons, onEventDrop }: Props) {
+export function Calendar({ events, renderMonthPicker, actions, onEventDrop }: Props) {
   const DRAG_CURSOR_Y_NUDGE = 4;
   const [currentMonth, setCurrentMonth] = React.useState(() => {
     const now = new Date();
@@ -109,13 +108,10 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     { eventId: string; nextStartMs: number; nextEndMs: number } | undefined
   >(undefined);
   const [activeDragOverlay, setActiveDragOverlay] = React.useState<
-    { title: string; color?: string; spanDays: number; anchorOffset: number } | undefined
+    { title: string; color?: string; spanDays: number; anchorOffset: number; weekTops: number[] } | undefined
   >(undefined);
   const calendarRef = React.useRef<HTMLDivElement>(null);
   const [tileWidth, setTileWidth] = React.useState(0);
-  const [dragBlockHeight, setDragBlockHeight] = React.useState(32);
-  const [dragBlockRowGap, setDragBlockRowGap] = React.useState(4);
-  const [dragWeekRowStep, setDragWeekRowStep] = React.useState(120);
 
   const updateTileWidth = React.useCallback(() => {
     const calendarElement = calendarRef.current;
@@ -127,28 +123,6 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     const dayPitch = dayTiles.length > 1 ? dayTiles[1].offsetLeft - dayTiles[0].offsetLeft : 0;
     if (dayPitch > 0) {
       setTileWidth(dayPitch);
-    }
-
-    const eventBlock = calendarElement.querySelector<HTMLElement>('[data-calendar-event-block]');
-    if (eventBlock) {
-      setDragBlockHeight(eventBlock.getBoundingClientRect().height);
-    }
-
-    const eventRows = calendarElement.querySelector<HTMLElement>('[data-calendar-event-rows]');
-    if (eventRows) {
-      const rowGap = Number.parseFloat(window.getComputedStyle(eventRows).rowGap || '0');
-      if (Number.isFinite(rowGap)) {
-        setDragBlockRowGap(rowGap);
-      }
-    }
-
-    if (dayTiles.length > 7) {
-      const firstRowTop = dayTiles[0].getBoundingClientRect().top;
-      const secondRowTop = dayTiles[7].getBoundingClientRect().top;
-      const weekStep = secondRowTop - firstRowTop;
-      if (Number.isFinite(weekStep) && weekStep > 0) {
-        setDragWeekRowStep(weekStep);
-      }
     }
   }, []);
 
@@ -174,9 +148,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
 
   function getVisibleSpanDays(calendarEvent: CalendarEvent): number {
     const startDayUtc = dateToUtcDay(calendarEvent.start);
-    const endAtMidnight = calendarEvent.end.getHours() === 0 && calendarEvent.end.getMinutes() === 0;
-    const endDayUtc = dateToUtcDay(calendarEvent.end) - (endAtMidnight ? DAY_MS : 0);
-    return Math.max(1, Math.floor((endDayUtc - startDayUtc) / DAY_MS) + 1);
+    return Math.max(1, Math.floor((getLastUtcDay(calendarEvent.end) - startDayUtc) / DAY_MS) + 1);
   }
 
   function buildDropPreview(activeEventId: string, sourceDayUtc: number, targetDayUtc: number): number[] {
@@ -263,6 +235,9 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     const startDayUtc = dateToUtcDay(draggedEvent.start);
     const anchorOffset = Math.floor((sourceDayUtc - startDayUtc) / DAY_MS);
 
+    const dayTiles = calendarRef.current?.querySelectorAll<HTMLElement>('[data-calendar-day-tile]') ?? [];
+    const weekTops = Array.from(dayTiles, (tile) => tile.offsetTop).filter((_, index) => index % 7 === 0);
+
     setActiveDragEventId(eventId);
     setPendingDrop(undefined);
     setActiveDragOverlay({
@@ -270,6 +245,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
       color: draggedEvent.color,
       spanDays: getVisibleSpanDays(draggedEvent),
       anchorOffset,
+      weekTops,
     });
     setDropPreviewDays(buildDropPreview(eventId, sourceDayUtc, sourceDayUtc));
   }
@@ -422,6 +398,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
       visibleStartDayUtc,
       visibleSpanDays,
       hiddenLeadingDays,
+      firstWeek: Math.floor((visibleStartDayUtc - displayedStartDayUtc) / (7 * DAY_MS)),
     };
   }, [activeDragOverlay, displayedEndDayUtc, displayedStartDayUtc, dropPreviewDays]);
 
@@ -445,56 +422,26 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
     overlaySegments.length > 0 ? getOverlayAnchorPosition(overlaySegments, visibleAnchorOffset) : { row: 0, column: 0 };
 
   const overlayDrawLeft = -(overlayAnchor.column * tileWidth);
-  const overlayDrawTop = DRAG_CURSOR_Y_NUDGE - overlayAnchor.row * dragWeekRowStep;
-
-  const defaultButtons = [
-    <Button
-      key="today"
-      onClick={() => setCurrentMonth({ month: new Date().getMonth(), year: new Date().getFullYear() })}
-    >
-      Wróć do obecnego miesiąca
-    </Button>,
-  ];
-
-  function handleMonthChange(delta: 1 | -1) {
-    const newYear = currentMonth.year;
-    const newMonth = currentMonth.month + delta;
-    if (newMonth < 0) {
-      setCurrentMonth({ month: 11, year: newYear - 1 });
-      return;
-    }
-    if (newMonth > 11) {
-      setCurrentMonth({ month: 0, year: newYear + 1 });
-      return;
-    }
-    setCurrentMonth({ month: newMonth, year: newYear });
-  }
+  const overlayWeekTops = activeDragOverlay?.weekTops.slice(overlayVisibleWindow?.firstWeek) ?? [];
 
   return (
-    <div ref={calendarRef} className="flex flex-col gap-4 p-4">
-      <div className="flex w-full items-center justify-center">
-        <Button variant="plain" title="Poprzedni miesiąc" onClick={() => handleMonthChange(-1)}>
-          <CaretLeftIcon className="h-8 w-8" />
+    <div ref={calendarRef} className="flex grow flex-col gap-3.5 p-4 md:px-0 md:pb-0">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
+        <Button
+          variant="primaryOutline"
+          className="justify-self-start"
+          onClick={() => setCurrentMonth({ month: new Date().getMonth(), year: new Date().getFullYear() })}
+        >
+          <CalendarDotIcon className="h-5 w-5" />
+          Bieżący miesiąc
         </Button>
-        <MonthPickerPopover
-          value={currentMonth}
-          onChange={setCurrentMonth}
-          renderDate={({ month, year }) => (
-            <div className="w-50 text-center text-2xl">
-              {months[month]} {year}
-            </div>
-          )}
-        />
-
-        <Button variant="plain" title="Następny miesiąc" onClick={() => handleMonthChange(1)}>
-          <CaretRightIcon className="h-8 w-8" />
-        </Button>
+        {renderMonthPicker(currentMonth, setCurrentMonth)}
+        {actions}
       </div>
-      <div className="my-4 flex flex-wrap justify-end gap-4">{buttons?.(defaultButtons) ?? defaultButtons}</div>
       <div
         key={monthIndex}
         className={cn(
-          'transition-[opacity,translate] duration-200 ease-out starting:opacity-60',
+          'flex grow flex-col transition-[opacity,translate] duration-200 ease-out starting:opacity-60',
           shownMonth.forward ? 'starting:translate-x-2.5' : 'starting:-translate-x-2.5'
         )}
       >
@@ -506,7 +453,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
           onDragCancel={handleDragCancel}
           onDragEnd={(event) => void handleDragEnd(event)}
         >
-          <div className="grid grid-cols-7 gap-1">
+          <div className="grid grow grid-cols-7 grid-rows-[min-content] gap-1">
             {weekDays.map((day) => (
               <div key={day} className="truncate text-center">
                 {day}
@@ -534,25 +481,23 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
                 className="pointer-events-none"
                 style={{
                   marginLeft: overlayDrawLeft,
-                  marginTop: overlayDrawTop,
+                  marginTop: DRAG_CURSOR_Y_NUDGE,
                 }}
               >
-                <div
-                  className="flex flex-col"
-                  style={{ gap: Math.max(dragBlockRowGap, dragWeekRowStep - dragBlockHeight) }}
-                >
+                <div className="grid">
                   {overlaySegments.map((segment, index) => (
                     <div
                       key={`${activeDragOverlay.title}-${index}`}
                       className={cn(
                         activeDragOverlay.color ? 'bg-[var(--color)]' : 'bg-primary',
-                        'h-8 rounded-lg p-2 text-sm text-inverse-foreground opacity-80 shadow-md'
+                        'relative col-start-1 row-start-1 h-8 rounded-lg p-2 text-sm text-inverse-foreground opacity-80 shadow-md'
                       )}
                       style={
                         {
                           '--color': activeDragOverlay.color,
                           width: Math.max(40, segment.length * tileWidth - 20),
                           marginLeft: segment.startColumn * tileWidth,
+                          top: overlayWeekTops[index] - overlayWeekTops[overlayAnchor.row],
                         } as React.CSSProperties
                       }
                     >

@@ -8,6 +8,8 @@ export type CalendarEvent = {
   dragLockedReason?: string;
 };
 
+export type CalendarMonth = { month: number; year: number };
+
 export type CalendarEventWithRow = CalendarEvent & { row: number };
 
 export type CalendarEventDropPayload = {

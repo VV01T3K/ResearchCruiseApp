@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import MockDate from 'mockdate';
 
-import { Button } from '@/components/shared/Button';
 import { Calendar } from '@/components/shared/calendar/Calendar';
+import { CruiseMonthPicker } from '@/features/cruises/components/CruiseMonthPicker';
 
 const meta = {
   component: Calendar,
   args: {
+    renderMonthPicker: (value, onChange) => <CruiseMonthPicker cruises={[]} value={value} onChange={onChange} />,
     events: [
       {
         title: 'Event 1',
@@ -35,12 +36,6 @@ export const Default: Story = {};
 
 export const TodayOnSunday: Story = {
   beforeEach: () => MockDate.set('2026-01-18T12:00:00Z'),
-};
-
-export const WithButtons: Story = {
-  args: {
-    buttons: (prev) => [<Button key="custom">Custom button</Button>, ...prev],
-  },
 };
 
 export const WithLink: Story = {

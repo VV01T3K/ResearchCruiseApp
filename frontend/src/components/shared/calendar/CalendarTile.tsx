@@ -6,7 +6,7 @@ import React, { Fragment } from 'react';
 
 import { Link } from '@/components/shared/Link';
 import { toast } from '@/components/shared/layout/toast';
-import { dateToUtcDay } from '@/lib/calendarUtils';
+import { dateToUtcDay, getLastUtcDay } from '@/lib/calendarUtils';
 import { cn } from '@/lib/utils';
 import type { CalendarEventWithRow } from './calendarTypes';
 
@@ -28,7 +28,6 @@ function CalendarEventTiles({
 }: CalendarEventTilesProps) {
   const navigate = useNavigate();
   const dayUtc = dateToUtcDay(date);
-  const nextDayUtc = dayUtc + DAY_MS;
   const rowCount = Math.max(0, ...eventsWithRows.map((event) => event.row + 1));
 
   const eventTiles = [];
@@ -37,12 +36,9 @@ function CalendarEventTiles({
     if (eventsInRow.length === 1) {
       const event = eventsInRow[0];
       const eventStartUtc = dateToUtcDay(event.start);
-      const eventEndUtc = dateToUtcDay(event.end);
+      const eventLastUtc = getLastUtcDay(event.end);
       const start = date.getDay() === 1 || eventStartUtc === dayUtc;
-      const end =
-        date.getDay() === 0 ||
-        eventEndUtc === dayUtc ||
-        (eventEndUtc === nextDayUtc && event.end.getHours() === 0 && event.end.getMinutes() === 0);
+      const end = date.getDay() === 0 || eventLastUtc === dayUtc;
 
       const isDraggable = enableDragAndDrop && !event.dragLockedReason;
       const isLocked = enableDragAndDrop && !!event.dragLockedReason;
@@ -56,7 +52,7 @@ function CalendarEventTiles({
       );
 
       const daysInWeek = 8 - (date.getDay() === 0 ? 7 : date.getDay());
-      const daysLeft = (eventEndUtc - dayUtc) / DAY_MS + 1;
+      const daysLeft = (eventLastUtc - dayUtc) / DAY_MS + 1;
       const visibleDays = Math.min(daysInWeek, daysLeft);
       const width = visibleDays * tileWidth - 20;
       const textComponent = (
@@ -76,7 +72,6 @@ function CalendarEventTiles({
 
       const innerComponent = (
         <div
-          data-calendar-event-block
           style={{ '--color': event.color } as React.CSSProperties}
           className={className}
           onDoubleClick={enableDragAndDrop && event.link ? () => void navigate({ href: event.link }) : undefined}
@@ -232,11 +227,11 @@ export function CalendarTile({
         enableDragAndDrop && isDropPreview
           ? 'ring-2 ring-primary-300 bg-primary-50'
           : [
-              !isCurrentMonth ? 'bg-surface-subtle' : '',
+              isCurrentMonth ? 'bg-surface' : 'bg-surface-subtle',
               isToday ? 'bg-primary-100! border-primary!' : '',
               'hover:bg-surface-subtle',
             ],
-        'mb-3 h-full min-h-30 rounded-xl border border-border transition-colors duration-150 ease-out'
+        'min-h-21.5 rounded-xl border border-border pb-3 transition-colors duration-150 ease-out'
       )}
     >
       <div className="gap-1 p-2">
@@ -253,7 +248,7 @@ export function CalendarTile({
           </span>
         </div>
       </div>
-      <div data-calendar-event-rows className="-m-2 mt-2 grid grid-cols-1 gap-1">
+      <div className="-m-2 mt-2 grid grid-cols-1 gap-1">
         <CalendarEventTiles
           date={date}
           eventsWithRows={eventsWithRows}

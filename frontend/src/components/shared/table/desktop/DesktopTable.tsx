@@ -1,4 +1,5 @@
 import { FlexRender } from '@tanstack/react-table';
+import { useRef } from 'react';
 
 import { hasErrors } from '@/components/inputs/invalidInput';
 import { RequiredAsterisk } from '@/components/shared/inputs/parts/InputLabel';
@@ -22,6 +23,8 @@ export function DesktopTable<T extends object>({
 }: TableProps<T>) {
   const defaultButtons: React.ReactNode[] = [<TableClearFiltersButton key="clearFiltersBtn" table={table} />];
   const allButtons = buttons ? buttons(defaultButtons, table) : defaultButtons;
+  const hasOwnButtons = allButtons.some((button) => !defaultButtons.includes(button));
+  const headerRef = useRef<HTMLTableSectionElement>(null);
   const rows = table.getRowModel().rows;
   const hiddenByFilters = table.options.manualFiltering
     ? table.atoms.columnFilters.get().length > 0
@@ -30,7 +33,17 @@ export function DesktopTable<T extends object>({
 
   return (
     <div className={cn('mt-2 pt-2', className)} data-toolbarless-table={allButtons.length === 0 || undefined}>
-      {allButtons.length > 0 && (
+      {allButtons.length > 0 && !hasOwnButtons && (
+        <div className="mb-1.5 flex min-h-8.5 items-center gap-4">
+          <TableActiveFilters table={table} />
+          <TableClearFiltersButton
+            table={table}
+            compact
+            onClear={() => headerRef.current?.querySelector('button')?.focus()}
+          />
+        </div>
+      )}
+      {hasOwnButtons && (
         <div className="mb-4 flex flex-wrap items-center justify-end gap-4">
           <TableActiveFilters table={table} />
           {allButtons}
@@ -49,7 +62,7 @@ export function DesktopTable<T extends object>({
               />
             ))}
           </colgroup>
-          <thead>
+          <thead ref={headerRef}>
             {table.getHeaderGroups().map((headerGroup) => {
               return (
                 <tr key={headerGroup.id}>
