@@ -280,7 +280,7 @@ public sealed class PublicationScoringTests(SqlFixture fixture) : IAsyncLifetime
         Guid id = default;
         await app.InDatabase(async db => id = (await db.Publications.SingleAsync(ct)).Id);
         Task<HttpResponseMessage> Delete() =>
-            client.DeleteAsync($"/users/me/publications/{id}", ct);
+            DeletePublications(client, JsonContent.Create(new[] { id }), ct);
 
         gate.Hold(db =>
             db.ChangeTracker.Entries<UserPublication>()
@@ -293,10 +293,108 @@ public sealed class PublicationScoringTests(SqlFixture fixture) : IAsyncLifetime
         using (second)
             Assert.Contains(
                 second.StatusCode,
-                new[] { HttpStatusCode.NotFound, HttpStatusCode.Conflict }
+                new[] { HttpStatusCode.NoContent, HttpStatusCode.Conflict }
             );
         await app.InDatabase(async db => Assert.Equal(0, await db.Publications.CountAsync(ct)));
     }
+
+    [Fact]
+    public async Task PublicationDelete_DeletesOnlyGivenOwnPublicationsAndKeepsThoseUsedElsewhere()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = new TestApplication(fixture.ConnectionString);
+        var owner = await TestUsers.Create(app, "owner@example.invalid", RoleName.CruiseManager);
+        var other = await TestUsers.Create(app, "other@example.invalid", RoleName.CruiseManager);
+        using var client = await TestApplications.Login(app, owner.Email!);
+        var form = FormAccessTests.Draft(Guid.Parse(owner.Id));
+        form.Publications.Add(
+            new PublicationFields
+            {
+                Category = "subject",
+                Title = "InForm",
+                MinisterialPoints = "",
+            }
+        );
+        using var created = await client.PostAsJsonAsync(
+            "/applications",
+            new FormAWriteRequest { Form = form, Draft = true },
+            ct
+        );
+        created.EnsureSuccessStatusCode();
+        var ids = new Dictionary<string, Guid>();
+        await app.InDatabase(async db =>
+        {
+            foreach (
+                var (title, users) in new[]
+                {
+                    ("Unused", new[] { owner }),
+                    ("NotGiven", new[] { owner }),
+                    ("Shared", new[] { owner, other }),
+                    ("Foreign", new[] { other }),
+                }
+            )
+            {
+                var publication = ImportedPublication(title).ToEntity();
+                foreach (var user in users)
+                    publication.UserPublications.Add(
+                        new UserPublication { UserId = Guid.Parse(user.Id) }
+                    );
+                db.Publications.Add(publication);
+            }
+            await db.SaveChangesAsync(ct);
+            ids = await db.Publications.ToDictionaryAsync(row => row.Title!, row => row.Id, ct);
+        });
+
+        async Task AssertRemaining(string[] owned, string[] stored) =>
+            await app.InDatabase(async db =>
+            {
+                Assert.Equal(
+                    owned,
+                    await db
+                        .UserPublications.Where(row => row.UserId == Guid.Parse(owner.Id))
+                        .Select(row => row.Publication.Title!)
+                        .Order()
+                        .ToArrayAsync(ct)
+                );
+                Assert.Equal(
+                    stored,
+                    await db.Publications.Select(row => row.Title!).Order().ToArrayAsync(ct)
+                );
+            });
+
+        using var withoutIds = await DeletePublications(client, null, ct);
+        Assert.False(withoutIds.IsSuccessStatusCode);
+        using var emptyIds = await DeletePublications(
+            client,
+            JsonContent.Create(Array.Empty<Guid>()),
+            ct
+        );
+        Assert.Equal(HttpStatusCode.NoContent, emptyIds.StatusCode);
+        await AssertRemaining(
+            ["InForm", "NotGiven", "Shared", "Unused"],
+            ["Foreign", "InForm", "NotGiven", "Shared", "Unused"]
+        );
+
+        using var deleted = await DeletePublications(
+            client,
+            JsonContent.Create(
+                new[] { ids["Unused"], ids["Shared"], ids["InForm"], ids["Foreign"] }
+            ),
+            ct
+        );
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        await AssertRemaining(["NotGiven"], ["Foreign", "InForm", "NotGiven", "Shared"]);
+    }
+
+    private static Task<HttpResponseMessage> DeletePublications(
+        HttpClient client,
+        HttpContent? body,
+        CancellationToken ct
+    ) =>
+        client.SendAsync(
+            new HttpRequestMessage(HttpMethod.Delete, "/users/me/publications") { Content = body },
+            ct
+        );
 
     private const string ImportRoute = "/users/me/publications/import";
 

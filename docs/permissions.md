@@ -70,11 +70,11 @@ only on users who have one of them.
 
 ## Own account
 
-| Action                                 | Admin | Shipowner | Cruise manager | Ship crew | Guest | Endpoint                                                               |
-| -------------------------------------- | :---: | :-------: | :------------: | :-------: | :---: | ---------------------------------------------------------------------- |
-| Profile, change password               |  ✅   |    ✅     |       ✅       |    ✅     |  ✅   | `GET /users/me`, `PATCH /users/me/password`                            |
-| Own cruise effects                     |  ✅   |    ✅     |       ✅       |    ✅     |  ❌   | `GET /users/me/cruise-effects`                                         |
-| Own publications: view, import, delete |  ✅   |    ✅     |       ✅       |    ❌     |  ❌   | `/users/me/publications`, `/publications/import`, `/publications/{id}` |
+| Action                                 | Admin | Shipowner | Cruise manager | Ship crew | Guest | Endpoint                                         |
+| -------------------------------------- | :---: | :-------: | :------------: | :-------: | :---: | ------------------------------------------------ |
+| Profile, change password               |  ✅   |    ✅     |       ✅       |    ✅     |  ✅   | `GET /users/me`, `PATCH /users/me/password`      |
+| Own cruise effects                     |  ✅   |    ✅     |       ✅       |    ✅     |  ❌   | `GET /users/me/cruise-effects`                   |
+| Own publications: view, import, delete |  ✅   |    ✅     |       ✅       |    ❌     |  ❌   | `/users/me/publications`, `/publications/import` |
 
 Registration, email confirmation, password reset, sign-in, refresh and sign-out under `/auth` need
 no account. Registering creates a cruise manager account that an administrator or shipowner has to

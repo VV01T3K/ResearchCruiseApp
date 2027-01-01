@@ -89,8 +89,8 @@ export const getGetCurrentUserPublicationsMockHandler = (overrideResponse?: Publ
   }, options)
 }
 
-export const getDeleteAllCurrentUserPublicationsMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete('*/api/users/me/publications', async (info: Parameters<HttpResponseResolver>[0]) => {
+export const getDeleteCurrentUserPublicationsMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, string[]>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<PathParams, string[]>('*/api/users/me/publications', async (info: Parameters<HttpResponseResolver<PathParams, string[]>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -107,16 +107,6 @@ export const getImportCurrentUserPublicationsMockHandler = (overrideResponse?: I
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getImportCurrentUserPublicationsResponseMock(),
       { status: 200
-      })
-  }, options)
-}
-
-export const getDeleteCurrentUserPublicationMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ publicationId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ publicationId: string }>('*/api/users/me/publications/:publicationId', async (info: Parameters<HttpResponseResolver<{ publicationId: string }>>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
-
-    return new HttpResponse(null,
-      { status: 204
       })
   }, options)
 }
@@ -241,9 +231,8 @@ export const getUsersMock = () => [
   getChangeCurrentUserPasswordMockHandler(),
   getGetCurrentUserCruiseEffectsMockHandler(),
   getGetCurrentUserPublicationsMockHandler(),
-  getDeleteAllCurrentUserPublicationsMockHandler(),
+  getDeleteCurrentUserPublicationsMockHandler(),
   getImportCurrentUserPublicationsMockHandler(),
-  getDeleteCurrentUserPublicationMockHandler(),
   getGetUsersMockHandler(),
   getCreateUserMockHandler(),
   getGetAvailableCruiseManagersMockHandler(),

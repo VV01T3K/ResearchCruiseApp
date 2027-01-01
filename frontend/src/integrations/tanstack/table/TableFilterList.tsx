@@ -1,7 +1,11 @@
 import { Combobox } from '@base-ui/react/combobox';
 import { Subscribe } from '@tanstack/react-table';
 import { Header } from '@/integrations/tanstack/table/features';
-import { compareFilterOptions, getColumnTitle } from '@/integrations/tanstack/table/filterOptions';
+import {
+  compareFilterOptions,
+  getColumnTitle,
+  getFilterOptionLabel,
+} from '@/integrations/tanstack/table/filterOptions';
 import { CheckIcon, MagnifyingGlassIcon, MinusIcon } from '@phosphor-icons/react';
 import React from 'react';
 
@@ -20,12 +24,7 @@ type Props<TData extends object, TValue> = {
 };
 export function TableFilterList<TData extends object, TValue>({ header, inputRef }: Props<TData, TValue>) {
   const { column } = header;
-  const {
-    filterInputType: inputType,
-    filterOptions,
-    getFilterOptionLabel,
-    getFilterOptionGroup,
-  } = column.columnDef.meta ?? {};
+  const { filterInputType: inputType, filterOptions, getFilterOptionGroup } = column.columnDef.meta ?? {};
   const [search, setSearch] = React.useState(() =>
     inputType ? ((column.getFilterValue() as string[] | undefined)?.[0] ?? '') : ''
   );
@@ -42,10 +41,10 @@ export function TableFilterList<TData extends object, TValue>({ header, inputRef
     }
     const entries = [...values];
     const direction = column.columnDef.sortDescFirst ? -1 : 1;
-    const getSortKey = getFilterOptionGroup ? String : (getFilterOptionLabel ?? ((value: string) => value));
+    const getSortKey = (value: string) => (getFilterOptionGroup ? value : getFilterOptionLabel(column, value));
     if (!filterOptions) entries.sort(([a], [b]) => direction * compareFilterOptions(getSortKey(a), getSortKey(b)));
-    return entries.map(([value, count]) => ({ value, count, label: getFilterOptionLabel?.(value) ?? String(value) }));
-  }, [filterOptions, snapshot, everSelected, column, getFilterOptionLabel, getFilterOptionGroup]);
+    return entries.map(([value, count]) => ({ value, count, label: getFilterOptionLabel(column, value) }));
+  }, [filterOptions, snapshot, everSelected, column, getFilterOptionGroup]);
   const isShortList = !inputType && options.length <= SHORT_LIST_MAX;
   const groups = React.useMemo(() => {
     if (!getFilterOptionGroup) return undefined;
