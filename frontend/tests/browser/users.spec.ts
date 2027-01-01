@@ -470,7 +470,7 @@ test('table sorting, filtering and selection work', async ({ page, network }) =>
   await header.uncheck();
   await expect(selection).not.toBeChecked();
 
-  const emailColumn = page.getByRole('columnheader', { name: /^Email/ });
+  const emailColumn = page.getByRole('columnheader', { name: /^E-mail/ });
   await expect(emailColumn).toHaveAttribute('aria-sort', 'none');
   const emailMenu = page.getByRole('button', { name: 'Sortuj i filtruj: E-mail' });
   await emailMenu.click();
