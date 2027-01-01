@@ -1,5 +1,5 @@
 import { Popover } from '@base-ui/react/popover';
-import { CaretDownIcon, CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { CalendarDotIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import React from 'react';
 
 import type { CruiseResponse } from '@/api/generated/schemas';
@@ -100,31 +100,29 @@ function MonthMenu({
         {months.map((name, month) => {
           const count = counts.get(year * 12 + month);
           const isViewed = year === value.year && month === value.month;
+          const isCurrent = year * 12 + month === currentMonth;
           return (
             <button
               key={name}
               type="button"
               aria-current={isViewed || undefined}
               className={cn(
-                'flex h-13 cursor-pointer flex-col rounded-lg px-2 py-1.5 text-left text-sm inset-ring inset-ring-border-muted hover:bg-primary-50 focus-visible:outline-hidden',
+                'relative flex h-13 cursor-pointer flex-col rounded-lg px-2 py-1.5 text-left text-sm inset-ring inset-ring-border-muted hover:bg-primary-50 focus-visible:outline-hidden',
                 count === undefined && 'text-muted-foreground',
-                isViewed && 'font-bold text-primary inset-ring-2 inset-ring-primary'
+                isViewed && 'bg-primary-100 text-primary inset-ring-0 hover:bg-primary-100'
               )}
               onClick={() => onSelect({ month, year })}
             >
-              <span className="flex items-center gap-1">
+              <span className={cn(isViewed && 'font-bold', isCurrent && 'text-primary')}>
                 {name}
-                {year * 12 + month === currentMonth && (
-                  <span className="size-1.5 rounded-full bg-primary">
-                    <span className="sr-only">(bieżący miesiąc)</span>
-                  </span>
-                )}
+                {isCurrent && <span className="sr-only"> (bieżący miesiąc)</span>}
               </span>
               {!!count && (
-                <span className="text-xs text-muted-foreground">
+                <span className={cn('text-xs', !isViewed && 'text-muted-foreground')}>
                   {count} {plural(count, 'rejs', 'rejsy', 'rejsów')}
                 </span>
               )}
+              {isCurrent && <CalendarDotIcon aria-hidden className="absolute right-2 bottom-2.5 size-4 text-primary" />}
             </button>
           );
         })}
