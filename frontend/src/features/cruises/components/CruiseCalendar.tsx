@@ -1,5 +1,6 @@
 import React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { ArrowsOutCardinalIcon } from '@phosphor-icons/react';
 
 import { Button } from '@/components/shared/Button';
 import { Guard } from '@/components/shared/Guard';
@@ -9,13 +10,13 @@ import { Calendar } from '@/components/shared/calendar/Calendar';
 import { getGetCruisesQueryKey, useUpdateCruise } from '@/api/generated/endpoints/cruises.gen';
 import type { CruiseResponse } from '@/api/generated/schemas';
 import { getPersonName, isUnassignedPerson } from '@/lib/applications/person';
+import { CruiseMonthPicker } from '@/features/cruises/components/CruiseMonthPicker';
 import { CruiseFormSchema, mapCruiseToValues } from '@/features/cruises/schemas/form.schema';
 
 type Props = {
   cruises: CruiseResponse[];
-  buttons: React.ReactNode[];
 };
-export function CruiseCalendar({ cruises, buttons }: Props) {
+export function CruiseCalendar({ cruises }: Props) {
   const queryClient = useQueryClient();
   const updateCruiseByIdMutation = useUpdateCruise({
     mutation: {
@@ -90,18 +91,35 @@ export function CruiseCalendar({ cruises, buttons }: Props) {
   return (
     <Calendar
       events={events}
-      buttons={(predefinedButtons) => [
-        <Guard key="calendar-edit-mode" allowedRoles={[Role.ShipOwner, Role.Administrator]}>
-          <Button
-            variant={isCalendarEditMode ? 'primary' : 'primaryOutline'}
-            onClick={() => setIsCalendarEditMode((prev) => !prev)}
-          >
-            {isCalendarEditMode ? 'Wyłącz tryb edycji kalendarza' : 'Włącz tryb edycji kalendarza'}
-          </Button>
-        </Guard>,
-        buttons,
-        ...predefinedButtons,
-      ]}
+      renderMonthPicker={(value, onChange) => <CruiseMonthPicker cruises={cruises} value={value} onChange={onChange} />}
+      actions={
+        <Guard allowedRoles={[Role.ShipOwner, Role.Administrator]}>
+          <div className="flex items-center justify-end gap-4">
+            <div role="status" className="text-right text-sm text-muted-foreground">
+              {isCalendarEditMode && (
+                <>
+                  <p>Przeciągnij rejs lub blokadę na nowy termin.</p>
+                  <p>Zmiany zapisują się od razu.</p>
+                </>
+              )}
+            </div>
+            <Button
+              variant={isCalendarEditMode ? 'primary' : 'primaryOutline'}
+              className="h-11.5 shrink-0"
+              onClick={() => setIsCalendarEditMode((prev) => !prev)}
+            >
+              {isCalendarEditMode ? (
+                'Gotowe'
+              ) : (
+                <>
+                  <ArrowsOutCardinalIcon className="h-5 w-5" />
+                  Zmień terminy
+                </>
+              )}
+            </Button>
+          </div>
+        </Guard>
+      }
       onEventDrop={isCalendarEditMode ? handleCruiseDrop : undefined}
     />
   );

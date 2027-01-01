@@ -94,6 +94,7 @@ const variants = {
 
   primaryOutline:
     'bg-surface hover:bg-primary active:bg-primary-900 text-primary hover:text-inverse-foreground border border-primary disabled:border-border',
+  primaryQuiet: 'text-primary hover:bg-primary-50 active:bg-primary-100',
   successOutline:
     'bg-surface hover:bg-success active:bg-success-800 text-success hover:text-inverse-foreground border border-success disabled:border-border',
   dangerOutline:

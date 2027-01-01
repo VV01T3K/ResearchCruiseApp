@@ -56,7 +56,8 @@ function CalendarEventTiles({
       );
 
       const daysInWeek = 8 - (date.getDay() === 0 ? 7 : date.getDay());
-      const daysLeft = (eventEndUtc - dayUtc) / DAY_MS + 1;
+      const endsAtMidnight = event.end.getHours() === 0 && event.end.getMinutes() === 0;
+      const daysLeft = (eventEndUtc - dayUtc) / DAY_MS + (endsAtMidnight ? 0 : 1);
       const visibleDays = Math.min(daysInWeek, daysLeft);
       const width = visibleDays * tileWidth - 20;
       const textComponent = (
@@ -93,6 +94,12 @@ function CalendarEventTiles({
             focusable={start}
           >
             {innerComponent}
+            {start && (
+              <div
+                className="pointer-events-none absolute top-0 left-3 h-8 rounded-lg outline-2 outline-offset-2 outline-primary outline-dashed group-focus-visible:hidden"
+                style={{ width: visibleDays * tileWidth - 14 }}
+              />
+            )}
             {focusRing}
           </DraggableCalendarEvent>
         ) : (
@@ -231,11 +238,11 @@ export function CalendarTile({
         enableDragAndDrop && isDropPreview
           ? 'ring-2 ring-primary-300 bg-primary-50'
           : [
-              !isCurrentMonth ? 'bg-surface-subtle' : '',
+              isCurrentMonth ? 'bg-surface' : 'bg-surface-subtle',
               isToday ? 'bg-primary-100! border-primary!' : '',
               'hover:bg-surface-subtle',
             ],
-        'mb-3 h-full min-h-30 rounded-xl border border-border transition-colors duration-150 ease-out'
+        'min-h-21.5 rounded-xl border border-border pb-3 transition-colors duration-150 ease-out'
       )}
     >
       <div className="gap-1 p-2">
@@ -252,7 +259,7 @@ export function CalendarTile({
           </span>
         </div>
       </div>
-      <div className="-m-2 mt-2 grid grid-cols-1 gap-1">
+      <div className="-m-2 mt-2 grid grid-cols-1 gap-2">
         <CalendarEventTiles
           date={date}
           eventsWithRows={eventsWithRows}

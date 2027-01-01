@@ -826,21 +826,21 @@ test('the calendar opens after a release has replaced its file', async ({ page, 
 
 test('a dragged cruise stays under the pointer when the page is scrolled', async ({ page, network }) => {
   network.use(getGetCruisesMockHandler([{ ...confirmed(), startDate: '2026-06-10', endDate: '2026-06-11' }]));
-  await page.setViewportSize({ width: 1380, height: 900 });
+  await page.setViewportSize({ width: 1380, height: 600 });
   await page.clock.setFixedTime('2026-06-10T12:00:00Z');
   await page.goto('/cruises');
   await page.getByRole('tab', { name: 'Kalendarz' }).click();
-  await page.getByRole('button', { name: 'Włącz tryb edycji kalendarza' }).click();
+  await page.getByRole('button', { name: 'Zmień terminy' }).click();
   await page
     .getByRole('button', { name: `Rejs ${confirmed().title}` })
     .first()
     .hover();
   await page.mouse.down();
-  await page.mouse.move(700, 600, { steps: 8 });
+  await page.mouse.move(700, 400, { steps: 8 });
   const preview = page.locator('[data-calendar-drag-preview]');
   const distance = async () => {
     const box = (await preview.boundingBox())!;
-    return Math.abs(box.y + box.height / 2 - 600);
+    return Math.abs(box.y + box.height / 2 - 400);
   };
   await expect.poll(distance).toBeLessThan(10);
   await page.evaluate(() => window.scrollTo(0, 120));
@@ -865,7 +865,7 @@ test('calendar edit mode lets a confirmed cruise be dragged, but not an ended on
   await page.clock.setFixedTime('2026-06-10T12:00:00Z');
   await page.goto('/cruises');
   await page.getByRole('tab', { name: 'Kalendarz' }).click();
-  await page.getByRole('button', { name: 'Włącz tryb edycji kalendarza' }).click();
+  await page.getByRole('button', { name: 'Zmień terminy' }).click();
 
   await expect(page.getByRole('button', { name: `Rejs ${confirmed().title}` }).first()).toHaveAttribute(
     'aria-roledescription',
@@ -899,12 +899,12 @@ test('calendar edit mode lets a confirmed cruise be dragged, but not an ended on
 
   // dnd-kit swallows clicks until its 50 ms post-drop timer runs; a later page timer fires after it.
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
-  await page.getByRole('button', { name: 'Wyłącz tryb edycji kalendarza' }).click();
+  await page.getByRole('button', { name: 'Gotowe' }).click();
   await expect(page.getByRole('link', { name: 'Rejs Zakończony' })).toHaveAttribute('href', `/cruises/${ended.id}`);
 
-  await page.getByRole('button', { name: 'Włącz tryb edycji kalendarza' }).click();
+  await page.getByRole('button', { name: 'Zmień terminy' }).click();
   await locked.click({ force: true });
-  await expect(page.getByRole('button', { name: 'Wyłącz tryb edycji kalendarza' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gotowe' })).toBeVisible();
   network.use(getGetCruiseMockHandler(ended), getGetAvailableCruiseManagersMockHandler([admin]));
   await locked.dblclick({ force: true });
   await expect(page).toHaveURL(`/cruises/${ended.id}`);
@@ -935,8 +935,8 @@ test.describe(() => {
     await expect(page.getByRole('cell', { name: cruise().number, exact: true })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Zgłoszenia' })).toHaveCount(0);
     await page.getByRole('tab', { name: 'Kalendarz' }).click();
-    await expect(page.getByRole('button', { name: 'Wróć do obecnego miesiąca' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Włącz tryb edycji kalendarza' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Bieżący miesiąc' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Zmień terminy' })).toHaveCount(0);
 
     await page.goto('/cruises/new?blockade=true');
     await expect(page).toHaveURL('/');
@@ -973,7 +973,7 @@ test('cruise table filters by part of the number and by Polish month or year', a
   await expect(rows).toHaveCount(8);
   await page.getByRole('tab', { name: 'Lista rejsów' }).focus();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Dodaj rejsy automatycznie' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Eksport' })).toBeFocused();
 
   await page.getByRole('button', { name: 'Sortuj i filtruj: Numer' }).click();
   await expect(page.getByRole('textbox', { name: 'Numer' })).toBeFocused();

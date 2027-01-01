@@ -34,21 +34,12 @@ function getWideTableSnapshot() {
 type Props = {
   cruises: CruiseResponse[];
   deleteCruise: (cruise: CruiseResponse) => void;
-  buttons: React.ReactNode[];
   columnFilters: ColumnFiltersState;
   setColumnFilters: OnChangeFn<ColumnFiltersState>;
   sorting: SortingState;
   setSorting: OnChangeFn<SortingState>;
 };
-export function TableView({
-  cruises,
-  deleteCruise,
-  buttons,
-  columnFilters,
-  setColumnFilters,
-  sorting,
-  setSorting,
-}: Props) {
+export function TableView({ cruises, deleteCruise, columnFilters, setColumnFilters, sorting, setSorting }: Props) {
   const currentUser = useCurrentUser();
   const isWide = useSyncExternalStore(subscribeWideTable, getWideTableSnapshot);
   const managerNames = new Map(
@@ -169,7 +160,6 @@ export function TableView({
       columns={columns}
       data={cruises}
       virtualized
-      buttons={(predefinedButtons) => buttons.concat(predefinedButtons)}
       columnFiltersState={columnFilters}
       setColumnFiltersState={setColumnFilters}
       sortingState={sorting}

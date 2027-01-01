@@ -1,4 +1,4 @@
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { CalendarDotIcon } from '@phosphor-icons/react';
 import {
   DndContext,
   DragOverlay,
@@ -17,11 +17,10 @@ import React from 'react';
 
 import { Button } from '@/components/shared/Button';
 import { CalendarTile } from '@/components/shared/calendar/CalendarTile';
-import { MonthPickerPopover } from '@/components/shared/inputs/dates/MonthPickerPopover';
-import { dateToUtcDay, getDaysInMonth, months, weekDays } from '@/lib/calendarUtils';
+import { dateToUtcDay, getDaysInMonth, weekDays } from '@/lib/calendarUtils';
 import { useNow } from '@/lib/dateUtils';
 import { cn } from '@/lib/utils';
-import type { CalendarEvent, CalendarEventWithRow, CalendarEventDropPayload } from './calendarTypes';
+import type { CalendarEvent, CalendarEventWithRow, CalendarEventDropPayload, CalendarMonth } from './calendarTypes';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMPTY_EVENTS: CalendarEventWithRow[] = [];
@@ -88,10 +87,11 @@ const pointerWithinDayOrGap: CollisionDetection = (args) => {
 
 type Props = {
   events: CalendarEvent[];
-  buttons?: (predefinedButtons: React.ReactNode[]) => React.ReactNode[];
+  renderMonthPicker: (value: CalendarMonth, onChange: (month: CalendarMonth) => void) => React.ReactNode;
+  actions?: React.ReactNode;
   onEventDrop?: (payload: CalendarEventDropPayload) => Promise<void> | void;
 };
-export function Calendar({ events, buttons, onEventDrop }: Props) {
+export function Calendar({ events, renderMonthPicker, actions, onEventDrop }: Props) {
   const DRAG_CURSOR_Y_NUDGE = 4;
   const [currentMonth, setCurrentMonth] = React.useState(() => {
     const now = new Date();
@@ -427,54 +427,24 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
   const overlayDrawLeft = -(overlayAnchor.column * tileWidth);
   const overlayWeekTops = activeDragOverlay?.weekTops.slice(overlayVisibleWindow?.firstWeek) ?? [];
 
-  const defaultButtons = [
-    <Button
-      key="today"
-      onClick={() => setCurrentMonth({ month: new Date().getMonth(), year: new Date().getFullYear() })}
-    >
-      Wróć do obecnego miesiąca
-    </Button>,
-  ];
-
-  function handleMonthChange(delta: 1 | -1) {
-    const newYear = currentMonth.year;
-    const newMonth = currentMonth.month + delta;
-    if (newMonth < 0) {
-      setCurrentMonth({ month: 11, year: newYear - 1 });
-      return;
-    }
-    if (newMonth > 11) {
-      setCurrentMonth({ month: 0, year: newYear + 1 });
-      return;
-    }
-    setCurrentMonth({ month: newMonth, year: newYear });
-  }
-
   return (
-    <div ref={calendarRef} className="flex flex-col gap-4 p-4">
-      <div className="flex w-full items-center justify-center">
-        <Button variant="plain" title="Poprzedni miesiąc" onClick={() => handleMonthChange(-1)}>
-          <CaretLeftIcon className="h-8 w-8" />
+    <div ref={calendarRef} className="flex grow flex-col gap-3.5 p-4 md:px-0 md:pb-0">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
+        <Button
+          variant="primaryOutline"
+          className="justify-self-start"
+          onClick={() => setCurrentMonth({ month: new Date().getMonth(), year: new Date().getFullYear() })}
+        >
+          <CalendarDotIcon className="h-5 w-5" />
+          Bieżący miesiąc
         </Button>
-        <MonthPickerPopover
-          value={currentMonth}
-          onChange={setCurrentMonth}
-          renderDate={({ month, year }) => (
-            <div className="w-50 text-center text-2xl">
-              {months[month]} {year}
-            </div>
-          )}
-        />
-
-        <Button variant="plain" title="Następny miesiąc" onClick={() => handleMonthChange(1)}>
-          <CaretRightIcon className="h-8 w-8" />
-        </Button>
+        {renderMonthPicker(currentMonth, setCurrentMonth)}
+        {actions}
       </div>
-      <div className="my-4 flex flex-wrap justify-end gap-4">{buttons?.(defaultButtons) ?? defaultButtons}</div>
       <div
         key={monthIndex}
         className={cn(
-          'transition-[opacity,translate] duration-200 ease-out starting:opacity-60',
+          'flex grow flex-col transition-[opacity,translate] duration-200 ease-out starting:opacity-60',
           shownMonth.forward ? 'starting:translate-x-2.5' : 'starting:-translate-x-2.5'
         )}
       >
@@ -486,7 +456,7 @@ export function Calendar({ events, buttons, onEventDrop }: Props) {
           onDragCancel={handleDragCancel}
           onDragEnd={(event) => void handleDragEnd(event)}
         >
-          <div className="grid grid-cols-7 gap-1">
+          <div className="grid grow grid-cols-7 grid-rows-[min-content] gap-1">
             {weekDays.map((day) => (
               <div key={day} className="truncate text-center">
                 {day}
