@@ -94,12 +94,6 @@ function CalendarEventTiles({
             focusable={start}
           >
             {innerComponent}
-            {start && (
-              <div
-                className="pointer-events-none absolute top-0 left-3 h-8 rounded-lg outline-2 outline-offset-2 outline-primary outline-dashed group-focus-visible:hidden"
-                style={{ width: visibleDays * tileWidth - 14 }}
-              />
-            )}
             {focusRing}
           </DraggableCalendarEvent>
         ) : (
@@ -259,7 +253,7 @@ export function CalendarTile({
           </span>
         </div>
       </div>
-      <div className="-m-2 mt-2 grid grid-cols-1 gap-2">
+      <div className="-m-2 mt-2 grid grid-cols-1 gap-1">
         <CalendarEventTiles
           date={date}
           eventsWithRows={eventsWithRows}
