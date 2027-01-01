@@ -74,7 +74,7 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
 
     return z
       .object({
-        email: z.email('Niepoprawny adres email'),
+        email: z.email('Niepoprawny adres e-mail'),
         firstName: z.string().nonempty('Imię nie może być puste'),
         lastName: z.string().nonempty('Nazwisko nie może być puste'),
         role: z.enum(Role, { error: 'Rola nie może być pusta' }),
@@ -340,13 +340,13 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
         {editMode && (
           <div className="flex flex-wrap gap-x-6 gap-y-1">
             <span className="flex items-center gap-2">
-              Stan Emaila:
+              Stan e-maila:
               <Badge variant={user.emailConfirmed ? 'success' : 'danger'}>
                 {user.emailConfirmed ? 'Zweryfikowany' : 'Niezweryfikowany'}
               </Badge>
             </span>
             <span className="flex items-center gap-2">
-              Stan Konta:
+              Stan konta:
               <Badge variant={user.accepted ? 'success' : 'danger'}>
                 {user.accepted ? 'Zaakceptowane' : 'Niezaakceptowane'}
               </Badge>
@@ -363,7 +363,7 @@ export function EditForm({ user, allUsers, allowedRoles, allowToRemoveUsers, clo
         </form.AppField>
 
         <form.AppField name="email">
-          {(field) => <field.TextField label="Email" placeholder="jan.kowalski@example.com" type="email" />}
+          {(field) => <field.TextField label="E-mail" placeholder="jan.kowalski@example.com" type="email" />}
         </form.AppField>
 
         <form.AppField name="role" listeners={{ onChange: () => setAssignmentWarning(undefined) }}>

@@ -36,7 +36,7 @@ export function DetailsView() {
       { applicationId: application.id, data: { accept: true, revision: application.revision } },
       {
         onSuccess: () => {
-          toast.success('Formularz został zaakceptowany');
+          toast.success('Zgłoszenie zostało zaakceptowane');
         },
       }
     );
@@ -47,7 +47,7 @@ export function DetailsView() {
       { applicationId: application.id, data: { accept: false, revision: application.revision } },
       {
         onSuccess: () => {
-          toast.success('Formularz został odrzucony');
+          toast.success('Zgłoszenie zostało odrzucone');
         },
         onSettled: () => setIsRejecting(false),
       }
@@ -76,7 +76,7 @@ export function DetailsView() {
         onConfirm={rejectApplication}
         onClose={() => setIsRejecting(false)}
       >
-        Po odrzuceniu wymagane będzie ponowne złożenie wniosku.
+        Po odrzuceniu wymagane będzie ponowne złożenie zgłoszenia.
       </ConfirmationModal>
     </>
   );

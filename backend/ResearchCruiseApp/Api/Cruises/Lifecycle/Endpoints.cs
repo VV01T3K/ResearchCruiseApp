@@ -90,7 +90,7 @@ public static class LifecycleEndpoints
         if (missingFormA is not null)
         {
             return Error
-                .ServerError($"Zgłoszenie {missingFormA.Id} nie zawiera Formularza A.")
+                .ServerError($"Zgłoszenie {missingFormA.Id} nie zawiera formularza A.")
                 .ToProblemHttpResult();
         }
 
@@ -138,7 +138,7 @@ public static class LifecycleEndpoints
         {
             return Error
                 .InvalidArgument(
-                    "Nie można cofnąć statusu rejsu, ponieważ co najmniej jedno zgłoszenie ma już złożony Formularz C."
+                    "Nie można cofnąć statusu rejsu, ponieważ co najmniej jedno zgłoszenie ma już złożony formularz C."
                 )
                 .ToProblemHttpResult();
         }
@@ -171,7 +171,7 @@ public static class LifecycleEndpoints
         if (result == CruiseLifecycleResult.NotConfirmed)
             return Error.InvalidArgument("Rejs nie został potwierdzony").ToProblemHttpResult();
         if (result == CruiseLifecycleResult.NotCompletable)
-            return Error.InvalidArgument("Rejs nie został potwierdzoy").ToProblemHttpResult();
+            return Error.InvalidArgument("Rejs nie został potwierdzony").ToProblemHttpResult();
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();

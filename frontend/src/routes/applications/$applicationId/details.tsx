@@ -26,7 +26,7 @@ export const Route = createFileRoute('/applications/$applicationId/details')({
 
 function DetailsPage() {
   return (
-    <Layout title="Szczegóły Zgłoszenia">
+    <Layout title="Szczegóły zgłoszenia">
       <DetailsView />
     </Layout>
   );

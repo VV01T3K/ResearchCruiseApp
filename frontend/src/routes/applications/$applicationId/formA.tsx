@@ -170,7 +170,7 @@ function FormAPage() {
       <UnsavedChangesGuard form={form} disabled={!editMode} recoveryKey={`${applicationId}/formA`} saving={saving} />
 
       <Modal
-        title="Zapisz wersję roboczą Formularza A"
+        title="Zapisz wersję roboczą formularza A"
         isOpen={isSaveDraftModalOpen}
         onClose={() => setIsSaveDraftModalOpen(false)}
       >

@@ -23,7 +23,7 @@ public sealed class FormBWriteRequestValidator : AbstractValidator<FormBWriteReq
                 RuleForEach(request => request.Form.Permissions)
                     .Must(permissionFields => permissionFields.Scan is not null)
                     .WithMessage(
-                        "Na etapie Formularza B wymagane jest przesłanie skanów pozwoleń."
+                        "Na etapie formularza B wymagane jest przesłanie skanów pozwoleń."
                     );
 
                 RuleForEach(request => request.Form.Permissions)

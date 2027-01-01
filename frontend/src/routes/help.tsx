@@ -60,13 +60,13 @@ function HelpPage() {
   return (
     <Layout
       title="Pomoc"
-      description="W razie problemów z aplikacją prosimy o kontakt przez maile lub formularz po lewej stronie."
+      description="W razie problemów z aplikacją prosimy o kontakt przez e-mail lub formularz po lewej stronie."
     >
       <div className="mt-8 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <h2 className="text-center text-xl font-semibold">Obsługa problemów związanych z aplikacją</h2>
           <p className="mt-4 text-center">
-            W razie problemów związanych z aplikacją prosimy o maila na adres{' '}
+            W razie problemów związanych z aplikacją prosimy o e-mail na adres{' '}
             <Anchor href="mailto:rejsy.help@ug.edu.pl">rejsy.help@ug.edu.pl</Anchor>.
           </p>
           <form className="flex flex-col space-y-4 p-4" onSubmit={handleSubmit}>
@@ -78,7 +78,7 @@ function HelpPage() {
 
             <div className="mt-8">
               <Button type="submit" className="w-full">
-                Otwórz maila z tytułem i wiadomością
+                Otwórz e-mail z tytułem i wiadomością
               </Button>
             </div>
           </form>
@@ -95,7 +95,7 @@ function HelpPage() {
           <CompanyInfoCard icon={<GlobeHemisphereWestIcon />} title="Strona WWW">
             <Anchor href="https://oceanograf.ug.edu.pl">https://oceanograf.ug.edu.pl</Anchor>
           </CompanyInfoCard>
-          <CompanyInfoCard icon={<EnvelopeSimpleIcon />} title="Email">
+          <CompanyInfoCard icon={<EnvelopeSimpleIcon />} title="E-mail">
             <Anchor href="mailto:office.oceanograf@ug.edu.pl">office.oceanograf@ug.edu.pl</Anchor>
           </CompanyInfoCard>
           <CompanyInfoCard icon={<BrowsersIcon />} title="Wersja aplikacji">

@@ -162,7 +162,7 @@ export function ContractsSection({ context }: { context: FormAViewModel }) {
                     variant="primary"
                     disabled={isReadonly}
                   >
-                    Dodaj nowy kontrakt
+                    Dodaj nową umowę
                   </AddMenuButton>,
                   <AddMenuButton
                     key="historical"

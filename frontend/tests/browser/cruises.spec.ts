@@ -56,7 +56,7 @@ test('cruise deletion requires confirmation and removes the row after saving', a
   expect(requests.bodies(`DELETE /cruises/${item.id}`)).toHaveLength(0);
 
   await row.getByRole('button', { name: 'Usuń', exact: true }).click();
-  await dialog.getByRole('button', { name: `Usuń rejs nr. ${item.number}` }).click();
+  await dialog.getByRole('button', { name: `Usuń rejs nr ${item.number}` }).click();
   await expect(row).toHaveCount(0);
   expect(requests.bodies(`DELETE /cruises/${item.id}`)).toHaveLength(1);
 });
@@ -80,7 +80,7 @@ test('deleting a cruise changed meanwhile closes the pop-up and reloads the list
   );
   await page.goto('/cruises');
   // The error toast is a dialog too, so find the modal by its title.
-  const dialog = page.getByRole('dialog', { name: `Czy na pewno chcesz usunąć rejs nr. ${item.number}?` });
+  const dialog = page.getByRole('dialog', { name: `Czy na pewno chcesz usunąć rejs nr ${item.number}?` });
   const remove = async () => {
     await page.getByRole('button', { name: 'Usuń', exact: true }).click();
     await dialog.getByRole('button', { name: /^Usuń/ }).click();
@@ -590,24 +590,24 @@ test('a cruise is confirmed, completed and reverted step by step, offering the a
     for (const action of absent) await expect(button(action)).toHaveCount(0);
   };
 
-  await expectStatus('Nowy', ['Edytuj', 'Zatwierdź rejs', 'Usuń rejs'], ['Zakończ rejs', 'Cofnij status']);
-  await button('Zatwierdź rejs').click();
-  await dialog.getByRole('button', { name: `Potwierdź rejs nr. ${item.number}` }).click();
-  await expectStatus('Potwierdzony', ['Edytuj', 'Zakończ rejs', 'Cofnij status', 'Usuń rejs'], ['Zatwierdź rejs']);
+  await expectStatus('Nowy', ['Edytuj', 'Potwierdź rejs', 'Usuń rejs'], ['Zakończ rejs', 'Cofnij status']);
+  await button('Potwierdź rejs').click();
+  await dialog.getByRole('button', { name: `Potwierdź rejs nr ${item.number}` }).click();
+  await expectStatus('Potwierdzony', ['Edytuj', 'Zakończ rejs', 'Cofnij status', 'Usuń rejs'], ['Potwierdź rejs']);
 
   await button('Zakończ rejs').click();
-  await dialog.getByRole('button', { name: `Oznacz rejs nr. ${item.number} jako zakończony` }).click();
+  await dialog.getByRole('button', { name: `Oznacz rejs nr ${item.number} jako zakończony` }).click();
   await expectStatus('Zakończony', ['Cofnij status'], ['Edytuj', 'Zakończ rejs', 'Usuń rejs']);
 
   await button('Cofnij status').click();
   await expect(dialog).toContainText('z "Zakończony" na "Potwierdzony"');
-  await dialog.getByRole('button', { name: `Cofnij status rejsu nr. ${item.number}` }).click();
+  await dialog.getByRole('button', { name: `Cofnij status rejsu nr ${item.number}` }).click();
   await expectStatus('Potwierdzony', ['Zakończ rejs'], []);
 
   await button('Cofnij status').click();
   await expect(dialog).toContainText('z "Potwierdzony" na "Nowy"');
-  await dialog.getByRole('button', { name: `Cofnij status rejsu nr. ${item.number}` }).click();
-  await expectStatus('Nowy', ['Zatwierdź rejs'], ['Cofnij status']);
+  await dialog.getByRole('button', { name: `Cofnij status rejsu nr ${item.number}` }).click();
+  await expectStatus('Nowy', ['Potwierdź rejs'], ['Cofnij status']);
 
   const sent = (route: string) => requests.bodies(route.replace('{id}', item.id)).length;
   expect([
@@ -618,7 +618,7 @@ test('a cruise is confirmed, completed and reverted step by step, offering the a
 
   const fetches = requests.queries(`GET /cruises/${item.id}`).length;
   await button('Usuń rejs').click();
-  await dialog.getByRole('button', { name: `Usuń rejs nr. ${item.number}` }).click();
+  await dialog.getByRole('button', { name: `Usuń rejs nr ${item.number}` }).click();
   await expect(page.getByRole('heading', { name: 'Rejsy' })).toBeVisible();
   await expect(page.getByText('Rejs został usunięty.')).toBeVisible();
   expect(requests.queries(`DELETE /cruises/${item.id}`)).toHaveLength(1);
@@ -640,12 +640,12 @@ test('a status change stays pending until the refreshed cruise arrives', async (
     })
   );
   await page.goto(`/cruises/${item.id}`);
-  await page.getByRole('button', { name: 'Zatwierdź rejs', exact: true }).click();
+  await page.getByRole('button', { name: 'Potwierdź rejs', exact: true }).click();
   const dialog = page.getByRole('dialog');
   const refetch = page.waitForRequest((request) => request.method() === 'GET' && request.url().endsWith(item.id));
-  await dialog.getByRole('button', { name: `Potwierdź rejs nr. ${item.number}` }).click();
+  await dialog.getByRole('button', { name: `Potwierdź rejs nr ${item.number}` }).click();
   await refetch;
-  await expect(dialog.getByRole('button', { name: `Potwierdź rejs nr. ${item.number}` })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: `Potwierdź rejs nr ${item.number}` })).toBeDisabled();
   refreshed.resolve();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Potwierdzony', { exact: true })).toBeVisible();
@@ -653,17 +653,17 @@ test('a status change stays pending until the refreshed cruise arrives', async (
 
 test('a rejected status undo shows the server reason and keeps the cruise status', async ({ page, network }) => {
   const item: CruiseResponse = { ...cruise(), status: 'ended' };
-  const reason = 'Nie można cofnąć statusu rejsu, ponieważ co najmniej jedno zgłoszenie ma już złożony Formularz C.';
+  const reason = 'Nie można cofnąć statusu rejsu, ponieważ co najmniej jedno zgłoszenie ma już złożony formularz C.';
   network.use(
     getGetCruiseMockHandler(item),
     getRemoveCruiseConfirmationMockHandler(fail(400, { status: 400, detail: reason }))
   );
   await page.goto(`/cruises/${item.id}`);
   // The error toast is a dialog too, so find the modal by its title.
-  const dialog = page.getByRole('dialog', { name: `Czy na pewno chcesz cofnąć status rejsu nr. ${item.number}?` });
+  const dialog = page.getByRole('dialog', { name: `Czy na pewno chcesz cofnąć status rejsu nr ${item.number}?` });
 
   await page.getByRole('button', { name: 'Cofnij status', exact: true }).click();
-  await dialog.getByRole('button', { name: `Cofnij status rejsu nr. ${item.number}` }).click();
+  await dialog.getByRole('button', { name: `Cofnij status rejsu nr ${item.number}` }).click();
 
   await expect(page.getByText(reason)).toBeVisible();
   await expect(dialog).toBeHidden();
@@ -689,11 +689,11 @@ test('a stale status undo refetches the cruise so the retry sends the current re
   );
   await page.goto(`/cruises/${server.id}`);
   const stale = server.revision;
-  const dialog = page.getByRole('dialog', { name: `Czy na pewno chcesz cofnąć status rejsu nr. ${server.number}?` });
+  const dialog = page.getByRole('dialog', { name: `Czy na pewno chcesz cofnąć status rejsu nr ${server.number}?` });
 
   for (let attempt = 0; attempt < 2; attempt++) {
     await page.getByRole('button', { name: 'Cofnij status', exact: true }).click();
-    await dialog.getByRole('button', { name: `Cofnij status rejsu nr. ${server.number}` }).click();
+    await dialog.getByRole('button', { name: `Cofnij status rejsu nr ${server.number}` }).click();
     await expect(dialog).toBeHidden();
   }
 

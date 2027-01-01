@@ -90,7 +90,7 @@ test('A cruise goes from the application to the points for its effects', async (
     await choose(page, 'Zastępca kierownika głównego', 'Zastępca Zastępczy');
     await page.getByRole('button', { name: 'Zapisz' }).click();
     await cruise.getByRole('link', { name: 'Szczegóły' }).click();
-    await page.getByRole('button', { name: 'Zatwierdź rejs' }).click();
+    await page.getByRole('button', { name: 'Potwierdź rejs' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Potwierdź rejs' }).click();
     await expect(page.getByRole('button', { name: 'Zakończ rejs' })).toBeVisible();
   });

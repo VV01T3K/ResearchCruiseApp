@@ -77,7 +77,7 @@ test('invalid login submissions show the app errors instead of the browser ones 
   const email = page.getByLabel('E-mail');
   await email.fill('asds@');
   await email.press('Enter');
-  await expect(page.getByText('Nieprawidłowy adres email')).toBeVisible();
+  await expect(page.getByText('Nieprawidłowy adres e-mail')).toBeVisible();
   await expect(email).toHaveAttribute('type', 'email');
   expect(requests.bodies('POST /auth/login')).toEqual([]);
 

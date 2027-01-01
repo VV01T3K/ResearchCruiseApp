@@ -78,7 +78,7 @@ export function ChangePasswordForm() {
 
   return (
     <form className="space-y-4" onSubmit={handleSubmit}>
-      <h2 className="text-xl font-semibold">Zmiana Hasła</h2>
+      <h2 className="text-xl font-semibold">Zmiana hasła</h2>
       <form.AppField name="password">
         {(field) => <field.TextField type="password" label="Aktualne hasło" />}
       </form.AppField>

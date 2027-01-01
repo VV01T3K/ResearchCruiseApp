@@ -146,7 +146,7 @@ function NewCruiseApplicationPage() {
       <UnsavedChangesGuard form={form} recoveryKey={`new/${draft}`} saving={saving} />
 
       <Modal
-        title="Zapisz wersję roboczą Formularza A"
+        title="Zapisz wersję roboczą formularza A"
         isOpen={isSaveDraftModalOpen}
         onClose={() => setIsSaveDraftModalOpen(false)}
       >

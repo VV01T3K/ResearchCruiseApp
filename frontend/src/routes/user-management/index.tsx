@@ -76,20 +76,20 @@ const userColumns: ColumnDef<UserResponse>[] = [
   },
   {
     accessorFn: (row) => row.email,
-    header: 'Email',
+    header: 'E-mail',
     size: 184,
   },
   {
     id: 'accountStatus',
     accessorFn: (row) => (row.accepted ? 'Zaakceptowane' : 'Niezaakceptowane'),
-    header: 'Stan Konta',
+    header: 'Stan konta',
     cell: AccountStatusCell,
     size: 134,
   },
   {
     id: 'emailStatus',
     accessorFn: (row) => (row.emailConfirmed ? 'Zweryfikowany' : 'Niezweryfikowany'),
-    header: 'Stan Emaila',
+    header: 'Stan e-maila',
     cell: EmailStatusCell,
     size: 130,
   },
@@ -154,7 +154,7 @@ function UserManagementPage() {
                 disabled={!visibleSelectedUsers.length}
                 onClick={() => setModalState({ state: 'groupActionsModal' })}
               >
-                Akcje Grupowe
+                Akcje grupowe
               </Button>,
               <Modal
                 key="groupActionsModal"
