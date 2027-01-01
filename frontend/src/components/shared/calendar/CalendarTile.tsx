@@ -6,7 +6,7 @@ import React, { Fragment } from 'react';
 
 import { Link } from '@/components/shared/Link';
 import { toast } from '@/components/shared/layout/toast';
-import { dateToUtcDay } from '@/lib/calendarUtils';
+import { dateToUtcDay, getLastUtcDay } from '@/lib/calendarUtils';
 import { cn } from '@/lib/utils';
 import type { CalendarEventWithRow } from './calendarTypes';
 
@@ -28,7 +28,6 @@ function CalendarEventTiles({
 }: CalendarEventTilesProps) {
   const navigate = useNavigate();
   const dayUtc = dateToUtcDay(date);
-  const nextDayUtc = dayUtc + DAY_MS;
   const rowCount = Math.max(0, ...eventsWithRows.map((event) => event.row + 1));
 
   const eventTiles = [];
@@ -37,12 +36,9 @@ function CalendarEventTiles({
     if (eventsInRow.length === 1) {
       const event = eventsInRow[0];
       const eventStartUtc = dateToUtcDay(event.start);
-      const eventEndUtc = dateToUtcDay(event.end);
+      const eventLastUtc = getLastUtcDay(event.end);
       const start = date.getDay() === 1 || eventStartUtc === dayUtc;
-      const end =
-        date.getDay() === 0 ||
-        eventEndUtc === dayUtc ||
-        (eventEndUtc === nextDayUtc && event.end.getHours() === 0 && event.end.getMinutes() === 0);
+      const end = date.getDay() === 0 || eventLastUtc === dayUtc;
 
       const isDraggable = enableDragAndDrop && !event.dragLockedReason;
       const isLocked = enableDragAndDrop && !!event.dragLockedReason;
@@ -56,8 +52,7 @@ function CalendarEventTiles({
       );
 
       const daysInWeek = 8 - (date.getDay() === 0 ? 7 : date.getDay());
-      const endsAtMidnight = event.end.getHours() === 0 && event.end.getMinutes() === 0;
-      const daysLeft = (eventEndUtc - dayUtc) / DAY_MS + (endsAtMidnight ? 0 : 1);
+      const daysLeft = (eventLastUtc - dayUtc) / DAY_MS + 1;
       const visibleDays = Math.min(daysInWeek, daysLeft);
       const width = visibleDays * tileWidth - 20;
       const textComponent = (

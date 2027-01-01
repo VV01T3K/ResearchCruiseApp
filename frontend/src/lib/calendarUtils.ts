@@ -21,6 +21,11 @@ export function dateToUtcDay(date: Date): number {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+export function getLastUtcDay(end: Date): number {
+  const endsAtMidnight = end.getHours() === 0 && end.getMinutes() === 0;
+  return Date.UTC(end.getFullYear(), end.getMonth(), end.getDate() - (endsAtMidnight ? 1 : 0));
+}
+
 export function getDaysInMonth({ month, year }: { month: number; year: number }): Date[] {
   const date = findClosestMondayBefore(new Date(year, month, 1));
   const days = [];

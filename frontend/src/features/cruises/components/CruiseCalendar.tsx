@@ -98,7 +98,7 @@ export function CruiseCalendar({ cruises }: Props) {
             <div role="status" className="text-right text-sm text-muted-foreground">
               {isCalendarEditMode && (
                 <>
-                  <p>Przeciągnij rejs lub blokadę na nowy termin.</p>
+                  <p className="max-xl:sr-only">Przeciągnij rejs lub blokadę na nowy termin.</p>
                   <p>Zmiany zapisują się od razu.</p>
                 </>
               )}

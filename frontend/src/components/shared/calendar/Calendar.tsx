@@ -17,7 +17,7 @@ import React from 'react';
 
 import { Button } from '@/components/shared/Button';
 import { CalendarTile } from '@/components/shared/calendar/CalendarTile';
-import { dateToUtcDay, getDaysInMonth, weekDays } from '@/lib/calendarUtils';
+import { dateToUtcDay, getDaysInMonth, getLastUtcDay, weekDays } from '@/lib/calendarUtils';
 import { useNow } from '@/lib/dateUtils';
 import { cn } from '@/lib/utils';
 import type { CalendarEvent, CalendarEventWithRow, CalendarEventDropPayload, CalendarMonth } from './calendarTypes';
@@ -25,7 +25,7 @@ import type { CalendarEvent, CalendarEventWithRow, CalendarEventDropPayload, Cal
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMPTY_EVENTS: CalendarEventWithRow[] = [];
 
-function buildEventsByDay(
+export function buildEventsByDay(
   events: CalendarEvent[],
   displayedStartDayUtc: number | undefined,
   displayedEndDayUtc: number | undefined
@@ -35,12 +35,12 @@ function buildEventsByDay(
     return eventsByDay;
   }
 
-  const visible: Array<{ event: CalendarEvent; startUtcDay: number; endUtcDay: number }> = [];
+  const visible: Array<{ event: CalendarEvent; startUtcDay: number; lastUtcDay: number }> = [];
   for (const event of events) {
     const startUtcDay = dateToUtcDay(event.start);
-    const endUtcDay = dateToUtcDay(event.end);
-    if (startUtcDay <= displayedEndDayUtc && endUtcDay >= displayedStartDayUtc) {
-      visible.push({ event, startUtcDay, endUtcDay });
+    const lastUtcDay = getLastUtcDay(event.end);
+    if (startUtcDay <= displayedEndDayUtc && lastUtcDay >= displayedStartDayUtc) {
+      visible.push({ event, startUtcDay, lastUtcDay });
     }
   }
 
@@ -52,12 +52,11 @@ function buildEventsByDay(
     while (row < rowEndDays.length && item.startUtcDay <= rowEndDays[row]) {
       row++;
     }
-    rowEndDays[row] = item.endUtcDay;
+    rowEndDays[row] = item.lastUtcDay;
 
     const eventWithRow: CalendarEventWithRow = { ...item.event, row };
-    const endAtMidnight = item.event.end.getHours() === 0 && item.event.end.getMinutes() === 0;
     const firstDay = Math.max(item.startUtcDay, displayedStartDayUtc);
-    const lastDay = Math.min(endAtMidnight ? item.endUtcDay - DAY_MS : item.endUtcDay, displayedEndDayUtc);
+    const lastDay = Math.min(item.lastUtcDay, displayedEndDayUtc);
     for (let day = firstDay; day <= lastDay; day += DAY_MS) {
       let bucket = eventsByDay.get(day);
       if (!bucket) {
@@ -149,9 +148,7 @@ export function Calendar({ events, renderMonthPicker, actions, onEventDrop }: Pr
 
   function getVisibleSpanDays(calendarEvent: CalendarEvent): number {
     const startDayUtc = dateToUtcDay(calendarEvent.start);
-    const endAtMidnight = calendarEvent.end.getHours() === 0 && calendarEvent.end.getMinutes() === 0;
-    const endDayUtc = dateToUtcDay(calendarEvent.end) - (endAtMidnight ? DAY_MS : 0);
-    return Math.max(1, Math.floor((endDayUtc - startDayUtc) / DAY_MS) + 1);
+    return Math.max(1, Math.floor((getLastUtcDay(calendarEvent.end) - startDayUtc) / DAY_MS) + 1);
   }
 
   function buildDropPreview(activeEventId: string, sourceDayUtc: number, targetDayUtc: number): number[] {
