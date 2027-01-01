@@ -74,27 +74,46 @@ function MonthMenu({
   value: CalendarMonth;
   onSelect: (month: CalendarMonth) => void;
 }) {
-  const [year, setYear] = React.useState(value.year);
+  const [{ year, step }, setShownYear] = React.useState({ year: value.year, step: 0 });
   const counts = countCruisesByMonth(cruises);
   const currentMonth = useNow((now) => now.getFullYear() * 12 + now.getMonth());
 
+  const slideClassName = cn(
+    'transition-[translate] duration-130 ease-out',
+    step === 1 && 'starting:translate-x-6',
+    step === -1 && 'starting:-translate-x-6'
+  );
+
   return (
     <div className="w-85 p-3">
-      <div className="mb-2.5 grid grid-cols-3 gap-1 rounded-lg bg-surface-subtle p-1">
-        {[-1, 0, 1].map((offset) => (
-          <button
-            key={offset}
-            type="button"
-            aria-current={offset === 0 || undefined}
-            className={cn(
-              'cursor-pointer rounded-md py-1.5 text-sm focus-visible:outline-hidden',
-              offset === 0 ? 'bg-surface font-bold shadow-sm' : 'hover:bg-primary-50'
-            )}
-            onClick={() => setYear(year + offset)}
-          >
-            {year + offset}
-          </button>
-        ))}
+      <div className="mb-2.5 flex h-10 items-center rounded-lg bg-surface-subtle p-1 tabular-nums">
+        {[-1, 0, 1].map((offset) =>
+          offset === 0 ? (
+            <h2 key={offset} aria-live="polite" className="flex-2 text-center text-lg font-bold">
+              <span key={year} className={cn('block', slideClassName)}>
+                {year}
+              </span>
+            </h2>
+          ) : (
+            <button
+              key={offset}
+              type="button"
+              aria-label={`${offset === 1 ? 'Następny' : 'Poprzedni'} rok, ${year + offset}`}
+              className={cn(
+                'group flex flex-3 cursor-pointer items-center text-xs text-neutral-600 hover:text-primary focus-visible:ring-0! focus-visible:outline-hidden',
+                offset === 1 && 'flex-row-reverse'
+              )}
+              onClick={() => setShownYear({ year: year + offset, step: offset })}
+            >
+              <span className="flex h-8 w-10 items-center justify-center rounded-md bg-surface text-foreground shadow-sm group-hover:bg-primary-50 group-hover:text-primary group-focus-visible:ring-2 group-focus-visible:ring-primary group-active:bg-primary-100">
+                {offset === 1 ? <CaretRightIcon className="size-5" /> : <CaretLeftIcon className="size-5" />}
+              </span>
+              <span key={year} className={cn('flex-1', slideClassName)}>
+                {year + offset}
+              </span>
+            </button>
+          )
+        )}
       </div>
       <div className="grid grid-cols-3 gap-1.5">
         {months.map((name, month) => {
