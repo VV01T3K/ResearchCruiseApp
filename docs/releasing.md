@@ -22,7 +22,7 @@ The navbar, the Help page (frontend and backend `/version`) and the Sentry relea
 Release images are tagged `vX.Y.Z`, matching the GitHub Release.
 
 Release notes are generated from the merged pull requests between two tags and published as
-[GitHub Releases](https://github.com/VV01T3K/ResearchCruiseApp/releases). `CHANGELOG.md` is kept only
+[GitHub Releases](https://github.com/voitechy/ResearchCruiseApp/releases). `CHANGELOG.md` is kept only
 as history up to 3.0.0.
 
 ## Release

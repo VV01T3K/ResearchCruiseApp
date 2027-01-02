@@ -1,4 +1,4 @@
-Releases after 3.0.0 are published as [GitHub Releases](https://github.com/VV01T3K/ResearchCruiseApp/releases) (see [Releasing](docs/releasing.md)). This file is kept as history.
+Releases after 3.0.0 are published as [GitHub Releases](https://github.com/voitechy/ResearchCruiseApp/releases) (see [Releasing](docs/releasing.md)). This file is kept as history.
 
 ## 3.0.0 - 2026-10-21
 

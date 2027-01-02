@@ -37,7 +37,7 @@ W przypadku rozbieżności:
 Celem sprintu jest zaimplementowanie funkcjonalności:  nowego kafelka, raportu i poprawy elementów formularzy - wskazane przez Armatora.
 
 = 5-6. Backlog sprintu i kryteria akceptacji
-Link do backlogu: #link("https://github.com/VV01T3K/ResearchCruiseApp/issues")[`https://github.com/VV01T3K/ResearchCruiseApp/issues`]\
+Link do backlogu: #link("https://github.com/voitechy/ResearchCruiseApp/issues")[`https://github.com/voitechy/ResearchCruiseApp/issues`]\
 Piorytet reprezentowany jest przez pozycję od góry w tabeli sprintu (na górze najważniejsze, na dole najmniej)\
 Lista elementów backlogu produktu:
 #image("sprint-backlog/task1.png", width: 80%)

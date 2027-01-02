@@ -24,7 +24,7 @@ services:
       retries: 30
       start_period: 30s
   backend:
-    image: ghcr.io/vv01t3k/researchcruiseapp/backend:staging
+    image: ghcr.io/voitechy/researchcruiseapp/backend:staging
     container_name: researchcruiseapp-backend
     restart: unless-stopped
     depends_on:
@@ -42,7 +42,7 @@ services:
       Sentry__Dsn: ${SENTRY_DSN_BACKEND:-${SENTRY_DSN:-}}
       Sentry__TracesSampleRate: ${SENTRY_TRACES_SAMPLE_RATE:-1}
   frontend:
-    image: ghcr.io/vv01t3k/researchcruiseapp/frontend:staging
+    image: ghcr.io/voitechy/researchcruiseapp/frontend:staging
     container_name: researchcruiseapp-frontend
     restart: unless-stopped
     depends_on:
