@@ -41,7 +41,7 @@ public sealed class FormCWriteRequestValidator : AbstractValidator<FormCWriteReq
                 RuleForEach(request => request.Form.Permissions)
                     .Must(permissionFields => permissionFields.Scan is not null)
                     .WithMessage(
-                        "Na etapie Formularza C wymagane jest przesłanie skanów pozwoleń."
+                        "Na etapie formularza C wymagane jest przesłanie skanów pozwoleń."
                     );
 
                 RuleForEach(request => request.Form.Permissions)

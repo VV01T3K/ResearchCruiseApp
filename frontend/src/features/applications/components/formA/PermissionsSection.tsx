@@ -77,7 +77,7 @@ export function PermissionsSection({ context }: { context: FormAViewModel }) {
             <Alert variant="info">
               <span>
                 <span className="font-semibold">Skany pozwoleń dodasz później, w formularzu B,</span> gdy rejs zostanie
-                zatwierdzony w harmonogramie.
+                potwierdzony w harmonogramie.
               </span>
             </Alert>
           </div>

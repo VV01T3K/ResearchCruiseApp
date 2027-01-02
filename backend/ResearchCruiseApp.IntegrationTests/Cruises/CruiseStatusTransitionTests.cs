@@ -13,11 +13,11 @@ namespace ResearchCruiseApp.IntegrationTests.Cruises;
 [Collection(SqlTestCollectionDefinition.Name)]
 public sealed partial class CruiseStatusTransitionTests(SqlFixture fixture) : IAsyncLifetime
 {
-    private const string ConfirmationSubject = "Rejs zaakceptowany";
+    private const string ConfirmationSubject = "Rejs potwierdzony";
     private const string EndedCruiseLocked =
         "Nie można edytować zakończonego rejsu. Aby wprowadzić zmiany, najpierw cofnij status rejsu.";
     private const string ReportedBlocksRevert =
-        "Nie można cofnąć statusu rejsu, ponieważ co najmniej jedno zgłoszenie ma już złożony Formularz C.";
+        "Nie można cofnąć statusu rejsu, ponieważ co najmniej jedno zgłoszenie ma już złożony formularz C.";
 
     public async ValueTask InitializeAsync() => await fixture.ResetAsync();
 

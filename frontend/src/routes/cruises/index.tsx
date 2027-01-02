@@ -195,8 +195,8 @@ function CruisesPage() {
       </Tabs.Root>
 
       <ConfirmationModal
-        title={`Czy na pewno chcesz usunąć rejs nr. ${cruiseSelectedForDeletion?.number}?`}
-        confirmLabel={`Usuń rejs nr. ${cruiseSelectedForDeletion?.number}`}
+        title={`Czy na pewno chcesz usunąć rejs nr ${cruiseSelectedForDeletion?.number}?`}
+        confirmLabel={`Usuń rejs nr ${cruiseSelectedForDeletion?.number}`}
         isOpen={isDeletionModalOpen}
         isPending={deleteCruiseMutation.isPending}
         onConfirm={() => {

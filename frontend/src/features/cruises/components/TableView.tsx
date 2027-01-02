@@ -186,7 +186,7 @@ function ApplicationsCell({ applications }: ApplicationsCellProps) {
             size="sm"
           >
             <div className="flex w-full flex-wrap items-center justify-around gap-2">
-              <div>Zgłoszenie nr.{application.number}</div> <Badge>{application.points} pkt.</Badge>
+              <div>Zgłoszenie nr {application.number}</div> <Badge>{application.points} pkt.</Badge>
             </div>
           </ButtonLink>
         </div>

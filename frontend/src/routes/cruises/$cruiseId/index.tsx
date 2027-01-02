@@ -234,7 +234,7 @@ function CruiseDetailsPage() {
             </Button>
             <Button className="w-36 !justify-center lg:w-48" onClick={() => setIsConfirmAcceptanceModalOpen(true)}>
               <CheckIcon className="h-4 w-4" />
-              Zatwierdź rejs
+              Potwierdź rejs
             </Button>
           </>
         );
@@ -290,7 +290,7 @@ function CruiseDetailsPage() {
 
   return (
     <>
-      <Layout title={`Szczegóły rejsu nr. ${cruiseQuery.data?.number}`}>
+      <Layout title={`Szczegóły rejsu nr ${cruiseQuery.data?.number}`}>
         <form.AppForm>
           <FormView
             cruise={cruiseQuery.data}
@@ -316,8 +316,8 @@ function CruiseDetailsPage() {
       </Modal>
 
       <ConfirmationModal
-        title={`Czy na pewno chcesz zatwierdzić rejs nr. ${cruiseQuery.data?.number}?`}
-        confirmLabel={`Potwierdź rejs nr. ${cruiseQuery.data?.number}`}
+        title={`Czy na pewno chcesz potwierdzić rejs nr ${cruiseQuery.data?.number}?`}
+        confirmLabel={`Potwierdź rejs nr ${cruiseQuery.data?.number}`}
         confirmVariant="primary"
         isOpen={isConfirmAcceptanceModalOpen}
         isPending={confirmCruiseMutation.isPending}
@@ -331,8 +331,8 @@ function CruiseDetailsPage() {
       />
 
       <ConfirmationModal
-        title={`Czy na pewno chcesz usunąć rejs nr. ${cruiseQuery.data?.number}?`}
-        confirmLabel={`Usuń rejs nr. ${cruiseQuery.data?.number}`}
+        title={`Czy na pewno chcesz usunąć rejs nr ${cruiseQuery.data?.number}?`}
+        confirmLabel={`Usuń rejs nr ${cruiseQuery.data?.number}`}
         isOpen={isConfirmDeletionModalOpen}
         isPending={deleteCruiseMutation.isPending}
         onConfirm={() =>
@@ -358,8 +358,8 @@ function CruiseDetailsPage() {
       </ConfirmationModal>
 
       <ConfirmationModal
-        title={`Czy na pewno chcesz oznaczyć rejs nr. ${cruiseQuery.data?.number} jako zakończony?`}
-        confirmLabel={`Oznacz rejs nr. ${cruiseQuery.data?.number} jako zakończony`}
+        title={`Czy na pewno chcesz oznaczyć rejs nr ${cruiseQuery.data?.number} jako zakończony?`}
+        confirmLabel={`Oznacz rejs nr ${cruiseQuery.data?.number} jako zakończony`}
         confirmVariant="primary"
         isOpen={isConfirmEndModalOpen}
         isPending={endCruiseMutation.isPending}
@@ -373,8 +373,8 @@ function CruiseDetailsPage() {
       />
 
       <ConfirmationModal
-        title={`Czy na pewno chcesz cofnąć status rejsu nr. ${cruiseQuery.data?.number}?`}
-        confirmLabel={`Cofnij status rejsu nr. ${cruiseQuery.data?.number}`}
+        title={`Czy na pewno chcesz cofnąć status rejsu nr ${cruiseQuery.data?.number}?`}
+        confirmLabel={`Cofnij status rejsu nr ${cruiseQuery.data?.number}`}
         isOpen={isConfirmRevertModalOpen}
         isPending={revertCruiseStatusMutation.isPending}
         onConfirm={() =>

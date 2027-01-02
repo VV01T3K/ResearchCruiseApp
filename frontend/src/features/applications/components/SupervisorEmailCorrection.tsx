@@ -44,7 +44,7 @@ export function SupervisorEmailCorrection({ applicationId }: { applicationId: st
         toast.error(
           error instanceof ApiError && error.status === 409
             ? 'Zgłoszenie zmieniło się w trakcie edycji. Nie zapisano adresu e-mail. Sprawdź aktualne dane zgłoszenia.'
-            : getErrorMessage(error, 'Nie udało się zmienić adresu e-mail przełożonego.')
+            : getErrorMessage(error, 'Nie udało się zmienić adresu e-mail przełożonego')
         );
         if (error instanceof ApiError && (error.status === 403 || error.status === 409)) {
           setOriginal(undefined);
@@ -66,7 +66,7 @@ export function SupervisorEmailCorrection({ applicationId }: { applicationId: st
       form.reset({ supervisorEmail: email });
       setOriginal({ email, revision: fields.revision ?? null });
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Nie udało się pobrać adresu e-mail przełożonego.'));
+      toast.error(getErrorMessage(error, 'Nie udało się pobrać adresu e-mail przełożonego'));
     } finally {
       setLoading(false);
     }

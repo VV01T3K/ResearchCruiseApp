@@ -47,7 +47,7 @@ test('an administrator creates a user, then edits them and sees the refreshed re
   await page.getByRole('button', { name: 'Dodaj użytkownika' }).click();
   await page.getByLabel('Imię', { exact: true }).fill(deputy.firstName);
   await page.getByLabel('Nazwisko', { exact: true }).fill(deputy.lastName);
-  await page.getByLabel('Email', { exact: true }).fill(deputy.email);
+  await page.getByLabel('E-mail', { exact: true }).fill(deputy.email);
   await page.getByRole('combobox').click();
   await page.getByRole('option', { name: 'Kierownik' }).click();
   await page.getByRole('button', { name: 'Dodaj', exact: true }).click();
@@ -119,14 +119,14 @@ test('repeated invalid Add submissions focus the email field, and a failed add c
   await page.getByRole('button', { name: 'Dodaj użytkownika' }).click();
   await page.getByLabel('Imię', { exact: true }).fill(deputy.firstName);
   await page.getByLabel('Nazwisko', { exact: true }).fill(deputy.lastName);
-  const email = page.getByLabel('Email', { exact: true });
+  const email = page.getByLabel('E-mail', { exact: true });
   await email.fill('x');
   await page.getByRole('combobox').click();
   await page.getByRole('option', { name: 'Kierownik' }).click();
 
   const add = page.getByRole('button', { name: 'Dodaj', exact: true });
   await add.click();
-  await expect(page.getByText('Niepoprawny adres email')).toBeVisible();
+  await expect(page.getByText('Niepoprawny adres e-mail')).toBeVisible();
   await add.click();
   await expect(email).toBeFocused();
   expect(requests.bodies('POST /users')).toEqual([]);
@@ -251,7 +251,7 @@ test('the last administrator cannot be deleted alone or in a group', async ({ pa
   await page.keyboard.press('Escape');
 
   await selectAll(page);
-  await page.getByRole('button', { name: 'Akcje Grupowe' }).click();
+  await page.getByRole('button', { name: 'Akcje grupowe' }).click();
   await dialog.getByRole('button', { name: 'Usuń zaznaczonych użytkowników' }).click();
   await dialog.getByRole('button', { name: 'Na pewno?' }).click();
   await expect(dialog.getByRole('alert')).toBeVisible();
@@ -308,11 +308,11 @@ test('a group deletion warns first, skips users hidden by a filter and keeps the
   );
   await page.goto('/user-management');
   await selectAll(page);
-  await page.getByRole('button', { name: 'Sortuj i filtruj: Stan Konta' }).click();
+  await page.getByRole('button', { name: 'Sortuj i filtruj: Stan konta' }).click();
   await page.getByRole('checkbox', { name: 'Zaakceptowane', exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('row').filter({ hasText: hidden.email })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Akcje Grupowe' }).click();
+  await page.getByRole('button', { name: 'Akcje grupowe' }).click();
   const dialog = page.getByRole('dialog', { name: 'Akcje grupowe' });
   await dialog.getByRole('button', { name: 'Usuń zaznaczonych użytkowników' }).click();
   await expect(dialog.getByRole('alert')).toContainText(`${deputy.firstName} ${deputy.lastName}`);
@@ -346,7 +346,7 @@ test('a group acceptance cannot be repeated until every request and the user lis
   );
   await page.goto('/user-management');
   await selectAll(page);
-  await page.getByRole('button', { name: 'Akcje Grupowe' }).click();
+  await page.getByRole('button', { name: 'Akcje grupowe' }).click();
   const dialog = page.getByRole('dialog', { name: 'Akcje grupowe' });
   const expectDisabledActions = async () => {
     for (const button of await dialog.getByRole('button', { name: /zaznaczonych użytkowników/ }).all())
@@ -386,7 +386,7 @@ test('a group deactivation names the affected user and sends requests only for a
   );
   await page.goto('/user-management');
   await selectAll(page);
-  await page.getByRole('button', { name: 'Akcje Grupowe' }).click();
+  await page.getByRole('button', { name: 'Akcje grupowe' }).click();
   await page.getByRole('button', { name: 'Usuń akceptację zaznaczonych użytkowników' }).click();
   await expect(page.getByRole('alert')).toContainText(`${deputy.firstName} ${deputy.lastName}`);
   expect(requests.bodies(`DELETE /users/${deputy.id}/acceptance`)).toHaveLength(0);
@@ -405,7 +405,7 @@ test('a long filter list scrolls the keyboard-highlighted option into view', asy
     )
   );
   await page.goto('/user-management');
-  const filter = page.getByRole('button', { name: 'Sortuj i filtruj: Email' });
+  const filter = page.getByRole('button', { name: 'Sortuj i filtruj: E-mail' });
   await filter.click();
   const search = page.getByRole('combobox');
   const active = page.locator('[role="option"][data-highlighted]');
@@ -430,7 +430,7 @@ test('select-all under a search changes only the found options', async ({ page, 
     ])
   );
   await page.goto('/user-management');
-  await page.getByRole('button', { name: 'Sortuj i filtruj: Email' }).click();
+  await page.getByRole('button', { name: 'Sortuj i filtruj: E-mail' }).click();
   const alpha = page.getByRole('option', { name: 'alpha@example.com' });
   await alpha.click();
   const search = page.getByRole('combobox');
@@ -453,7 +453,7 @@ test('table sorting, filtering and selection work', async ({ page, network }) =>
   );
   await page.goto('/user-management');
   const rows = page.locator('tbody tr');
-  const actions = page.getByRole('button', { name: 'Akcje Grupowe' });
+  const actions = page.getByRole('button', { name: 'Akcje grupowe' });
   await expect(actions).toBeDisabled();
   // The selection checkbox is the row's last editable checkbox.
   const selection = rows.first().getByRole('checkbox', { disabled: false }).last();
@@ -470,9 +470,9 @@ test('table sorting, filtering and selection work', async ({ page, network }) =>
   await header.uncheck();
   await expect(selection).not.toBeChecked();
 
-  const emailColumn = page.getByRole('columnheader', { name: /^Email/ });
+  const emailColumn = page.getByRole('columnheader', { name: /^E-mail/ });
   await expect(emailColumn).toHaveAttribute('aria-sort', 'none');
-  const emailMenu = page.getByRole('button', { name: 'Sortuj i filtruj: Email' });
+  const emailMenu = page.getByRole('button', { name: 'Sortuj i filtruj: E-mail' });
   await emailMenu.click();
   await page.getByRole('button', { name: 'Sortuj rosnąco' }).click();
   await expect(rows.first()).toContainText('alpha@example.com');

@@ -86,7 +86,7 @@ const FormAInputSchema = z.object({
 
 export type FormAValues = z.input<typeof FormAInputSchema>;
 
-export const supervisorEmailSchema = z.email('Niepoprawny adres email');
+export const supervisorEmailSchema = z.email('Niepoprawny adres e-mail');
 
 export const formADefaultValues: FormAValues = {
   draft: false,

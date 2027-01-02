@@ -72,7 +72,7 @@ export function Navbar() {
           <Anchor
             href="https://outlook.com/ug.edu.pl"
             target="_blank"
-            title="Poczta Uniwersytecka"
+            title="Poczta uniwersytecka"
             variant="white"
             className="text-inverse-foreground"
           >

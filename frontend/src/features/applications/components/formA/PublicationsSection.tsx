@@ -156,7 +156,7 @@ export function PublicationsSection({ context }: { context: FormAViewModel }) {
           Publikacje z ubiegłych 5 lat związane <span className="font-semibold">bezpośrednio</span> tematycznie z
           zadaniami do realizacji na planowanym rejsie{' '}
           <span className="font-semibold">
-            opublikowane przez zespoł zaangażowany w realizację rejsu – z afiliacją UG.
+            opublikowane przez zespół zaangażowany w realizację rejsu – z afiliacją UG.
           </span>
         </p>
         <h3 className="text-lg font-medium">

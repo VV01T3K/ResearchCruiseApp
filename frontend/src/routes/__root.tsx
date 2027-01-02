@@ -134,7 +134,7 @@ function RouteError({ error }: ErrorComponentProps) {
               </div>
             )}
             <div className="text-center">
-              Prosimy o maila na adres <Anchor href="mailto:rejsy.help@ug.edu.pl">rejsy.help@ug.edu.pl</Anchor>.
+              Prosimy o e-mail na adres <Anchor href="mailto:rejsy.help@ug.edu.pl">rejsy.help@ug.edu.pl</Anchor>.
             </div>
             <div className="flex gap-4">
               <Button variant="primaryOutline" className="w-full" onClick={() => void retry()}>

@@ -11,7 +11,7 @@ export function EffectPointsSection() {
         <Input
           name="effectPoints"
           value={evaluation.effectsPoints}
-          label="Liczba punktów przyznanych za zrealizowane efekty rejsów zgłoszone do momentu wysłania Formularza A:"
+          label="Liczba punktów przyznanych za zrealizowane efekty rejsów zgłoszone do momentu wysłania formularza A:"
           disabled
         />
       </div>
