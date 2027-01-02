@@ -1,7 +1,7 @@
 # Copy .env.production.template to .env, fill it in, then: docker compose -f compose.production.yaml --env-file .env up -d
 services:
   backend:
-    image: ghcr.io/vv01t3k/researchcruiseapp/backend:${APP_VERSION:?Set APP_VERSION, e.g. v3.0.0}
+    image: ghcr.io/voitechy/researchcruiseapp/backend:${APP_VERSION:?Set APP_VERSION, e.g. v3.0.0}
     container_name: researchcruiseapp-backend
     restart: unless-stopped
     environment:
@@ -21,7 +21,7 @@ services:
       - 3000:8080
 
   frontend:
-    image: ghcr.io/vv01t3k/researchcruiseapp/frontend:${APP_VERSION:?Set APP_VERSION, e.g. v3.0.0}
+    image: ghcr.io/voitechy/researchcruiseapp/frontend:${APP_VERSION:?Set APP_VERSION, e.g. v3.0.0}
     container_name: researchcruiseapp-frontend
     restart: unless-stopped
     depends_on:

@@ -8,12 +8,12 @@
 
 Research cruise booking and reporting for r/v _Oceanograf_, University of Gdańsk
 
-[![Release](https://img.shields.io/github/v/release/VV01T3K/ResearchCruiseApp?sort=semver)](https://github.com/VV01T3K/ResearchCruiseApp/releases)
-[![Dependency audit](https://img.shields.io/github/actions/workflow/status/VV01T3K/ResearchCruiseApp/dependency-audit.yaml?label=dependency%20audit)](https://github.com/VV01T3K/ResearchCruiseApp/actions/workflows/dependency-audit.yaml)
+[![Release](https://img.shields.io/github/v/release/voitechy/ResearchCruiseApp?sort=semver)](https://github.com/voitechy/ResearchCruiseApp/releases)
+[![Dependency audit](https://img.shields.io/github/actions/workflow/status/voitechy/ResearchCruiseApp/dependency-audit.yaml?label=dependency%20audit)](https://github.com/voitechy/ResearchCruiseApp/actions/workflows/dependency-audit.yaml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 <br>
-[![Staging](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fcruise.wsiwiec.com%2Fapi%2Fversion&query=%24&label=staging&color=orange)](https://github.com/VV01T3K/ResearchCruiseApp/actions/workflows/deploy-staging.yaml)
-[![Production](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Frejsy.ug.edu.pl%2Fapi%2Fversion&query=%24&label=production&color=brightgreen)](https://github.com/VV01T3K/ResearchCruiseApp/releases)
+[![Staging](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fcruise.wsiwiec.com%2Fapi%2Fversion&query=%24&label=staging&color=orange)](https://github.com/voitechy/ResearchCruiseApp/actions/workflows/deploy-staging.yaml)
+[![Production](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Frejsy.ug.edu.pl%2Fapi%2Fversion&query=%24&label=production&color=brightgreen)](https://github.com/voitechy/ResearchCruiseApp/releases)
 
 </div>
 
@@ -67,7 +67,7 @@ installs Bun and the .NET SDK, and Vite+ installs Node.js, at the versions the r
 After installing Vite+, open a new terminal so that it finds `vp`.
 
 ```sh
-git clone https://github.com/VV01T3K/ResearchCruiseApp.git
+git clone https://github.com/voitechy/ResearchCruiseApp.git
 cd ResearchCruiseApp
 mise trust && mise install   # tools, dependencies and the Playwright browser
 mise run seed                # fresh SQL Server container with seed accounts

@@ -79,7 +79,7 @@
 
 = 4-5. Backlog produktu i kryteria akceptacji
   
-Link do backlogu: #link("https://github.com/VV01T3K/ResearchCruiseApp/issues")[`https://github.com/VV01T3K/ResearchCruiseApp/issues`]\
+Link do backlogu: #link("https://github.com/voitechy/ResearchCruiseApp/issues")[`https://github.com/voitechy/ResearchCruiseApp/issues`]\
  
 Rozmiary zadań:
  - XS - Proste zadanie, jedno działanie lub drobna zmiana w systemie.

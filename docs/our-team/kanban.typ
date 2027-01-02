@@ -42,7 +42,7 @@ Wartość ta została wybrana ze względu na 4 uczestników (minimalny limit pow
 Ustaliliśmy, że średnio co drugi programista może mieć dwa zadania w jednym momencie w trakcie wykonywania (4 + $ 4/2$ = 6). Chcemy też tym zapewnić, by zbyt wiele zadań nie było naraz zaczętych i niedokończonych oraz, żeby zbyt wiele zadań nie czekało na review. 
 
 = 4. Tablica Kanban
-Link do tablicy Kanban: #link("https://github.com/users/VV01T3K/projects/8/views/1")[`https://github.com/users/VV01T3K/projects/8/views/1`]\
+Link do tablicy Kanban: #link("https://github.com/users/voitechy/projects/8/views/1")[`https://github.com/users/voitechy/projects/8/views/1`]\
 #image("kanban/kanban1.png", width: 100%)
 
 = 5. Metryki produktywności
@@ -52,7 +52,7 @@ Link do tablicy Kanban: #link("https://github.com/users/VV01T3K/projects/8/views
  - Burn up - pokazuje postęp prac nad elementami projektu w czasie. Przedstawia, ile pracy zostało już wykonane, a ile jeszcze pozostało do zrobienia.
 
  Dashboard z metrykami:
-#link("https://github.com/users/VV01T3K/projects/8/insights/2")[`https://github.com/users/VV01T3K/projects/8/insights/2`]\
+#link("https://github.com/users/voitechy/projects/8/insights/2")[`https://github.com/users/voitechy/projects/8/insights/2`]\
 #image("kanban/kanban2.png", width: 100%)
 #image("kanban/kanban3.png", width: 100%)
 #image("kanban/kanban4.png", width: 100%)

@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "private": true,
-  "repository": "https://github.com/VV01T3K/ResearchCruiseApp",
+  "repository": "https://github.com/voitechy/ResearchCruiseApp",
   "type": "module",
   "scripts": {
     "dev": "vp dev --host",
